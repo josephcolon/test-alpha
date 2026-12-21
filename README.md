@@ -2,6 +2,8 @@
 
 A calm, cooperative board game for two small players sharing one phone held sideways.
 
+**Play it:** https://josephcolon.github.io/road-home/ (open it in Safari on the iPhone, then add it to the Home Screen as described below).
+
 A unicorn (player one) and a truck (player two) travel together along a winding road to their house. They take turns to roll and hop, stop at five stars for tiny activities, and always arrive together. Nobody can lose, there is no score, and one trip takes five to seven minutes. After the trip the game says goodnight by itself, which makes it easier to put the phone down.
 
 The game works fully offline once it has been opened one time, makes no network calls while it runs, and collects nothing.
