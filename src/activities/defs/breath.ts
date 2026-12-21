@@ -86,6 +86,18 @@ const def: ActivityDef = {
     const everyoneHolding = (): boolean => PLAYERS.filter(counts).every((p) => held[p]);
     const someoneHeldLong = (): boolean => buttons.some((b) => b.dataset.long === 'true' && b.dataset.held === 'true');
 
+    /** The hand presses and holds a glowing button nobody is holding yet (taking turns between the two). */
+    let shown = 0;
+    const showHold = (): void => {
+      const free = buttons.filter((b) => counts(b.dataset.player as PlayerId) && b.dataset.held !== 'true');
+      const b = free[shown % Math.max(1, free.length)];
+      shown += 1;
+      if (!b) return;
+      // At the button's inner edge, so the hand hangs over the grass and not the character's face.
+      const c = ctx.centreOf(b);
+      void ctx.demoHold(b, 1500, { x: c.x + (c.x < 347 ? 44 : -44), y: c.y + 26 });
+    };
+
     /** Wait until both hold, one has held for 2 s, or nobody has for `patience` ms. */
     const ready = (patience: number): Promise<void> =>
       new Promise<void>((resolve) => {
@@ -95,9 +107,15 @@ const def: ActivityDef = {
           over = true;
           wake = () => {};
           cancel();
+          cancelShow();
+          ctx.demoStop();
           resolve();
         };
         const cancel = scope.after(patience, go);
+        let cancelShow = scope.after(3200, function again() {
+          showHold();
+          cancelShow = scope.after(3200, again);
+        });
         wake = () => {
           if (everyoneHolding() || someoneHeldLong()) go();
         };
@@ -135,6 +153,8 @@ const def: ActivityDef = {
     };
 
     ctx.caption('breath_intro');
+    // The hand shows the hold straight away: nothing here depends on reading or sound.
+    scope.after(300, showHold, 'anim');
     await scope.wait(motion.reduced ? 1600 : 2000);
     await breathe(false);
     await breathe(true);

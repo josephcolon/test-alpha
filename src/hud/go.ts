@@ -10,7 +10,7 @@ import { onTap } from '../core/input';
 import type { Scope } from '../core/time';
 import type { PlayerId, Roll, Side, TripDecor } from '../core/types';
 import { sideOf } from '../state';
-import { characterSvg } from '../ui/character';
+import { characterSvg, photoOf } from '../ui/character';
 import { popIn, press as pressFx, wobble as wobbleFx } from '../ui/fx';
 import { ZONES } from '../world/layout';
 import { once, transient } from './transient';
@@ -96,6 +96,8 @@ export function createGoButton(scope: Scope, layer: HTMLElement, player: PlayerI
   const zz = el('span', { class: 'hud-go__mark hud-go__mark--zz' });
   zz.innerHTML = iconSvg('zz');
   const face = el('span', { class: 'hud-go__face' });
+  // The photo badge: big enough to find your own face, on the cushion's inner top corner.
+  const photo = el('span', { class: 'hud-go__photo' });
   const pad = el('span', { class: 'hud-go__pad rh-cushion', 'data-player': player }, [
     el('span', { class: 'hud-go__shine' }),
     el('span', { class: 'hud-go__panel' }),
@@ -105,6 +107,7 @@ export function createGoButton(scope: Scope, layer: HTMLElement, player: PlayerI
     clip,
     check,
     zz,
+    photo,
   ]);
   const fx = el('span', { class: 'hud-go__fx' }, [pad]);
   const scaleEl = el('span', { class: 'hud-go__scale' }, [fx]);
@@ -320,7 +323,10 @@ export function createGoButton(scope: Scope, layer: HTMLElement, player: PlayerI
       button.style.left = U(z.x);
       button.style.top = U(z.y);
       portrait.dataset.side = side;
-      flip.innerHTML = characterSvg(player, { decor });
+      const pic = photoOf(player);
+      flip.innerHTML = characterSvg(player, { decor, photo: !pic });
+      photo.style.backgroundImage = pic ? `url("${pic}")` : '';
+      photo.classList.toggle('has-photo', !!pic);
     },
   };
 

@@ -389,6 +389,30 @@ const BUSHES: Array<[TreeTint, number, number, number]> = [
   ['leaf', 704, 300, 10],
 ];
 
+/** Where the pond lies on the board. */
+const POND = { x: 392, y: 172 } as const;
+
+/** A tree's footprint around its base point, before scaling (see the trees in toy.ts). */
+const TREE_FOOT: Record<TreeKind, { l: number; r: number; t: number; b: number }> = {
+  round: { l: -19, r: 19, t: -50, b: 4 },
+  cloud: { l: -24, r: 23, t: -53, b: 4 },
+  cone: { l: -14, r: 14, t: -48, b: 4 },
+};
+
+/**
+ * Where the board's own scenery stands (trees, bushes, the pond), in field
+ * units, so things placed on the meadow during a trip (the flag hill) can keep
+ * clear of it. Left, right, top and bottom edges.
+ */
+export const SCENERY_BOXES: ReadonlyArray<{ l: number; r: number; t: number; b: number }> = [
+  ...SCENERY.map(([kind, , x, y, s]) => {
+    const f = TREE_FOOT[kind];
+    return { l: x + f.l * s, r: x + f.r * s, t: y + f.t * s, b: y + f.b * s };
+  }),
+  ...BUSHES.map(([, x, y, w]) => ({ l: x - w, r: x + w, t: y - w, b: y + 3 })),
+  { l: POND.x - 50, r: POND.x + 50, t: POND.y - 20, b: POND.y + 21.5 },
+];
+
 /** The static board: sky band, hillside, scenery, road ribbon, start place and the unlit house. No pads, stars or characters. */
 export function boardSvg(opts: BoardOpts): string {
   const scenery = [...SCENERY]
@@ -398,7 +422,7 @@ export function boardSvg(opts: BoardOpts): string {
   const body =
     sky(uid('rhsky')) +
     meadow() +
-    at(392, 172, pond()) +
+    at(POND.x, POND.y, pond()) +
     flowers(300, 160, 5, 14) +
     flowers(560, 160, 4, 12) +
     flowers(634, 168, 4, 8) +

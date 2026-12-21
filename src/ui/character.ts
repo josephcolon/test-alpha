@@ -16,6 +16,16 @@ export interface CharacterOpts {
   load?: 'none' | 'dirt';
   /** Unicorn only: the crown is off (hanging on its hook at home). */
   noCrown?: boolean;
+  /**
+   * Draw the photo badge inside the character (default true). Pass false where
+   * the caller shows the photo larger beside the character (see photoOf).
+   */
+  photo?: boolean;
+}
+
+/** A player's photo badge (data URL), or null. Stored only on this device. */
+export function photoOf(player: PlayerId): string | null {
+  return state.photos[player] ?? null;
 }
 
 /** SVG markup (viewBox "0 0 120 100", facing right, standing on y = 92) for a player's character. */
@@ -25,13 +35,13 @@ export function characterSvg(player: PlayerId, opts: CharacterOpts = {}): string
     return unicornSvg(r.p1, {
       decor: opts.decor?.unicorn ?? null,
       noCrown: opts.noCrown ?? false,
-      photo: state.photos.p1,
+      photo: opts.photo === false ? null : state.photos.p1,
     });
   }
   return truckSvg(r.p2, {
     shiny: opts.decor?.truckShiny ?? false,
     mud: opts.mud ?? 0,
     load: opts.load ?? 'none',
-    photo: state.photos.p2,
+    photo: opts.photo === false ? null : state.photos.p2,
   });
 }

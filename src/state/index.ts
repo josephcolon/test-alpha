@@ -49,7 +49,27 @@ const KEYS = {
   patch: 'curriculumPatch',
   session: 'session',
   photo: (p: PlayerId) => `photo.${p}`,
+  pending: 'pendingReset',
 } as const;
+
+/** What the grown-up panel asked to clear on the next page load. */
+export type PendingReset = 'all' | 'trip';
+
+/*
+ * A reset asked for just before a reload is done here, before anything else is
+ * read, so the save the old page makes while it closes cannot bring it back.
+ */
+(function applyPendingReset(): void {
+  const pending = load<PendingReset | null>(KEYS.pending, null);
+  if (pending === 'all') clearAll();
+  else if (pending === 'trip') remove(KEYS.session);
+  remove(KEYS.pending);
+})();
+
+/** Ask for a reset on the next page load: 'all' wipes everything, 'trip' only the saved trip. Reload after calling. */
+export function resetOnReload(what: PendingReset): void {
+  save(KEYS.pending, what);
+}
 
 function merge<T extends object>(base: T, saved: Partial<T> | null | undefined): T {
   const out = { ...base } as Record<string, unknown>;

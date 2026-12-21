@@ -73,13 +73,14 @@ export function countPoint(g: Game): Point {
 }
 
 /**
- * The demo hand taps a big button on its right-hand side, level with the
- * character: the hand hangs down and to the right of its fingertip, so from
- * here it leaves the face and the "GO" (or the little house) uncovered.
+ * The demo hand taps a big button at its inner edge (the side facing the
+ * board), level with the character. The hand hangs from its fingertip towards
+ * the middle of the field (mirrored on the right, see ui/hand.ts), so it stays
+ * off the character's face and the "GO" (or the little house) and inside the field.
  */
 export const goPoint = (g: Game, player: PlayerId): Point => {
   const c = g.hud.go[player].center();
-  return { x: c.x + 34, y: c.y - 6 };
+  return { x: c.x + (sideOf(player) === 'left' ? 53 : -53), y: c.y - 8 };
 };
 
 /** A caption at the house: on the path between the two buttons, so the roof and its stars stay clear. */

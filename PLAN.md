@@ -49,14 +49,18 @@ src/
   engine/                 pure game logic: plan, reduce, adapt, resume, sitting  (unit tested)
   art/                    all SVG art: characters, board, arrival, sprites, icons, drawn pictures, keepsakes
   audio/                  synth effects, limiter, music box, voice slots, iOS unlock
-  activities/             kit (shared framework), host (scene frame), registry, defs/<id>.ts (one per activity)
+  activities/             kit (shared framework), host (scene frame), registry, draw.ts (shared scene art),
+                          defs/<id>.ts (one per activity), draw-<track>-a/b.ts (pure round planning + SVG for
+                          the defs, kept apart so unit tests can import it without the audio module)
   hud/                    GO buttons, turn banner, star rail, lock, roll face, count pop, demo hand
-  scenes/                 board (title + trip), arrival, rest, portrait overlay, ride picker, keepsake picker
+  scenes/                 board (title + trip), arrival, rest, portrait overlay, ride picker, keepsake picker (keepsake.ts)
   game/                   director: maps engine phases to scenes, animation and input; persistence
-  panel/                  grown-up panel
+  panel/                  grown-up panel: index.ts (sheet and sections), edit.ts (pure curriculum edits and
+                          warnings), photo.ts (photo badge from a picked file), panel.css
 scripts/                  vo-check, vo-script, make-icons, vite-vo-manifest
-tests/unit/               vitest: engine, adaptation, resume, layout, curriculum
-tests/e2e/                Playwright (WebKit): trip bots, layout checks, mute audit, offline
+tests/unit/               vitest: engine, adaptation, resume, layout, curriculum, demo hand, panel, keepsake,
+                          and one file per activity's round planning (<id>.test.ts)
+tests/e2e/                (planned) Playwright (WebKit): trip bots, layout checks, mute audit, offline
 dev/                      lane harness pages (art sheet, single activity), dev only
 ```
 
@@ -91,7 +95,7 @@ Every star opens an activity built on one shared kit:
 - **no fail state**: a wrong tap wobbles and fades that choice; after two misses or about 8 seconds idle the teammate's character hints and the answer glows; after one more, the game demonstrates ("Let's do it together"); the star is always awarded;
 - one small, slow celebration (2 seconds at most).
 
-`kit.ts` exports the `ActivityDef` / `ActivityCtx` types and the interaction helpers (`chooseOne`, `tapCount`, `freeTaps`, `pickAny`, buttons and cards). `host.ts` draws the scene frame (backdrop, caption strip, the actor's and the helper's characters in the bottom corners), runs a def, celebrates and cleans up. `registry.ts` discovers `defs/*.ts` with `import.meta.glob`, so adding an activity is adding one file.
+`kit.ts` exports the `ActivityDef` / `ActivityCtx` types, the building blocks (`choice`, `box`, `row`, `portrait`) and the interaction helpers (`chooseOne`, `tapEach`, `freePlay`, `pickAny`, `hopBy`), which carry the shared help rhythm (decision 59). `host.ts` draws the scene frame (backdrop, caption strip, the actor's and the helper's characters in the bottom corners), runs a def, celebrates and cleans up. `registry.ts` discovers `defs/*.ts` with `import.meta.glob`, so adding an activity is adding one file.
 
 | id | track | kind | what happens |
 | --- | --- | --- | --- |
@@ -106,7 +110,7 @@ Every star opens an activity built on one shared kit:
 | `royal-add-up` | p1 | learning | two groups of jewels and the equation; tap the total |
 | `crown-pattern` | p1 | learning | finish a repeating pattern of gems on a crown |
 | `decorate` | p1 | delight | choose a mane colour, crown or sticker; it stays on |
-| `rainbow` | p1 | delight | tap stripes to paint a rainbow; it becomes the bridge ahead |
+| `rainbow` | p1 | delight | tap stripes to paint a rainbow; it stands over the road ahead |
 | `breath` | both | both | both hold their buttons; a lantern swells and drifts up, twice |
 
 Ride style decides the mix: **cozy** is delights only, **mixed** (default) gives each player one learning star and one delight, **school** is learning only. The fifth star is always the breath.

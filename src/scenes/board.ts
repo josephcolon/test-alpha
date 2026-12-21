@@ -32,6 +32,7 @@ import {
   padSvg,
   RAINBOW,
   rainbowSvg,
+  SCENERY_BOXES,
   STAR_STOP,
   starStopSvg,
   timeOfDay,
@@ -478,31 +479,56 @@ export function createBoardView(scope: Scope): BoardView {
     b: where.y,
   });
 
+  /**
+   * Where the flag hill stands: on open meadow beside a straight piece of
+   * road, as near as it can be to where the convoy made it (a touch ahead
+   * wins a tie), on either side of the road. Clear of the convoy, the
+   * rainbow, the board's trees, bushes and pond, the house, the yard, the
+   * start, the GO buttons and the star stops still to come.
+   */
   const flagSpot = (from: number, rainbow: Spot | null): Spot => {
     const gap = spaceGap(plan.spaces);
-    const taken = rainbow ? spotBox(rainbow, RAINBOW) : null;
-    const stand = (c: number): Spot => {
+    const clamp = (c: number): number => Math.min(plan.spaces, Math.max(0, c));
+    const keepOut: Box[] = [
+      ...(rainbow ? [spotBox(rainbow, RAINBOW)] : []),
+      ...SCENERY_BOXES,
+      ...[ZONES.house, ZONES.yard, ZONES.start, ZONES.goLeft, ZONES.goRight].map(rectBox),
+      // Stops still to come when it was made (the one it was made at is earned then; earlier ones are gone).
+      // From the plan, not the live stops, so the hill stands in the same place after a reload.
+      ...plan.stars.filter((st) => st.space > from).map((st) => spotBox(point(st.space), STAR_STOP)),
+      ...[-1, -0.5, 0, 0.5].map((d) => tokenBox(clamp(from + d))),
+    ];
+    /** On the near side of the road (below it) or the far side (above it). */
+    const stand = (c: number, below: boolean): Spot => {
       const p = point(c);
       const scale = p.scale * FLAG_HILL_SCALE;
-      const below = p.y < (ROAD_ROWS.far + ROAD_ROWS.middle) / 2;
       const y = below ? p.y + (ROAD_HALF + 2) * p.scale + FLAG_HILL.h * scale : p.y - (ROAD_HALF - 3) * p.scale;
       return { x: p.x, y, scale };
     };
-    const fits = (c: number): boolean => {
-      if (c < 0 || c > plan.spaces - 0.5) return false;
-      const here = stand(c);
+    const fits = (c: number, below: boolean): boolean => {
+      const here = stand(c, below);
       const half = (FLAG_HILL.w * 0.5 * here.scale) / gap;
+      if (c - half < 0 || c + half > plan.spaces) return false;
       if (Math.abs(point(c - half).y - point(c).y) > 0.5 || Math.abs(point(c + half).y - point(c).y) > 0.5) return false;
       const box = spotBox(here, FLAG_HILL);
-      return !taken || box.r + 4 < taken.l || box.l - 4 > taken.r || box.b + 4 < taken.t || box.t - 4 > taken.b;
+      if (box.t < STAR_CEILING + 4 || box.b > FIELD.h - 4 || box.l < 4 || box.r > FIELD.w - 4) return false;
+      return keepOut.every((k) => box.r + 4 < k.l || box.l - 4 > k.r || box.b + 2 < k.t || box.t - 2 > k.b);
     };
-    // Just ahead for choice, otherwise the nearest place that fits, either way along the road.
-    const first = from + 0.8;
-    for (let step = 0; step <= plan.spaces; step += 0.4) {
-      if (fits(first + step)) return stand(first + step);
-      if (fits(first - 1.2 - step)) return stand(first - 1.2 - step);
+    const at = point(clamp(from));
+    let best: Spot | null = null;
+    let bestScore = Infinity;
+    for (let c = 0; c <= plan.spaces; c += 0.2) {
+      for (const below of [true, false]) {
+        if (!fits(c, below)) continue;
+        const here = stand(c, below);
+        const score = Math.hypot(here.x - at.x, here.y - FLAG_HILL.h * here.scale * 0.5 - at.y) + (c < from ? 12 : 0);
+        if (score < bestScore) {
+          bestScore = score;
+          best = here;
+        }
+      }
     }
-    return stand(Math.min(first, plan.spaces - 1));
+    return best ?? stand(clamp(Math.min(from + 0.8, plan.spaces - 1)), point(from).y < (ROAD_ROWS.far + ROAD_ROWS.middle) / 2);
   };
 
   const drawDecor = (): void => {
@@ -523,9 +549,7 @@ export function createBoardView(scope: Scope): BoardView {
       }
     }
 
-    // The flag hill sits in the meadow beside a straight piece of road, on the
-    // side with room (below the far row, above the others), a little ahead so
-    // the convoy does not stand in front of it, and clear of the rainbow.
+    // The flag hill sits in the meadow beside a straight piece of road, near where it was made (see flagSpot).
     const fAt = decor?.flagHillAt ?? null;
     const fKey = fAt !== null ? `${fAt}:${plan.spaces}:${rKey}` : '';
     if (fKey !== flagKey) {

@@ -22,12 +22,12 @@ import { animate, EASE, EASE_OUT, motion } from '../core/anim';
 import { el, sprite, U } from '../core/dom';
 import { onTap } from '../core/input';
 import type { Rng } from '../core/rng';
-import { ms, type Scope } from '../core/time';
+import { clock, ms, type Scope } from '../core/time';
 import type { ActivityKind, Curriculum, PlayerId, Side, TripDecor } from '../core/types';
 import { sideOf } from '../state';
 import { characterSvg } from '../ui/character';
 import { bounce, popIn, press, wobble } from '../ui/fx';
-import type { DemoHand, Point } from '../ui/hand';
+import { handFlip, type DemoHand, type Point, type TapOpts } from '../ui/hand';
 import { FIELD, ZONES, type Rect } from '../world/layout';
 import { sparkleSvg } from './draw';
 import type { ActivityRequest } from './index';
@@ -100,10 +100,24 @@ export interface ActivityCtx {
   markAssisted(): void;
   /** The teammate's hint: their character reacts, sparkles travel to `target`, and it glows. */
   hintAt(target: HTMLElement): void;
-  /** The shared demonstration hand taps the centre of `target`. */
-  demoTap(target: HTMLElement): Promise<void>;
+  /**
+   * The shared demonstration hand taps `target` (low on it and to one side,
+   * so the finger leaves its letter or picture visible). `opts.onPress` runs
+   * the moment the fingertip touches, so what it demonstrates can happen
+   * under the finger. Resolves when the hand has gone again.
+   */
+  demoTap(target: HTMLElement, opts?: TapOpts): Promise<void>;
   /** The demonstration hand taps a point (root units). */
-  demoAt(point: Point): Promise<void>;
+  demoAt(point: Point, opts?: TapOpts): Promise<void>;
+  /**
+   * The hand presses `target` (at `point`, root units, when given; else its centre)
+   * and keeps holding for `holdMs` (for holds, like the shared breath).
+   */
+  demoHold(target: HTMLElement, holdMs?: number, point?: Point): Promise<void>;
+  /** "One of these": the hand glides over the targets without pressing (does not give the answer away). */
+  demoSweep(targets: HTMLElement[]): Promise<void>;
+  /** Hide the hand at once (a promise it was showing then never settles, like a closed scope's). */
+  demoStop(): void;
   /** Count out loud and on screen: a big numeral pops near `near` (or mid-screen). */
   count(n: number, near?: HTMLElement): void;
   /** A few sparkles rise slowly and the actor's character gives one hop. */
@@ -197,6 +211,128 @@ export interface CtxHandle {
   assisted(): boolean;
 }
 
+/**
+ * What the helpers share with the frame, per activity. Keyed by the root
+ * element, because defs may wrap the ctx in a copy (`{ ...ctx, hintAt }`).
+ */
+interface Inner {
+  hand: DemoHand;
+  /** Choices tapped before any helper was listening to them (the entrance), oldest first. */
+  early: Array<{ el: HTMLElement; point: Point; at: number }>;
+  /** Choices a helper is listening to right now. */
+  live: Set<Element>;
+  /** The hand is showing a gesture that a child's tap may cut short (never a demonstration). */
+  gesture: number;
+  /** The "this is how" gesture at the start has been offered. */
+  introDone: boolean;
+  /** A demonstration (demoTap/demoAt/demoHold/demoSweep) is running: its token, or 0. */
+  demo: number;
+  /** Clock time after which a demonstration that never settled no longer blocks gestures. */
+  demoUntil: number;
+  /** Run a demonstration (no gesture may interrupt it until it settles or `longest` design ms pass). */
+  demoRun(run: () => Promise<void>, longest: number): Promise<void>;
+}
+const inners = new WeakMap<HTMLElement, Inner>();
+const innerOf = (ctx: ActivityCtx): Inner | undefined => inners.get(ctx.root);
+let gestures = 0;
+
+/** An early tap is kept this long (design ms) for a helper that starts listening. */
+const EARLY_KEEP = 1500;
+/** With no input at all, the hand shows how this long (idle ms) after the choices go live. */
+const INTRO_AFTER = 2000;
+
+/**
+ * Where the hand taps an element: low and towards the side the hand hangs
+ * from, so the finger never covers the letter, number or picture on it.
+ */
+function aim(root: HTMLElement, target: Element, c: Point): Point {
+  const o = root.getBoundingClientRect();
+  const u = o.width / FIELD.w || 1;
+  const r = target.getBoundingClientRect();
+  const w = r.width / u;
+  const h = r.height / u;
+  const dx = Math.min(w * 0.22, 24);
+  const dy = Math.min(h * 0.24, 24);
+  return { x: c.x + (handFlip(c.x) ? -dx : dx), y: c.y + dy };
+}
+
+/** Show a gesture that a child's tap may cut short. It never interrupts a demonstration. */
+function gesture(ctx: ActivityCtx, run: (hand: DemoHand) => Promise<void>): void {
+  const i = innerOf(ctx);
+  if (!i || (i.demo && clock.now() < i.demoUntil)) return;
+  gestures += 1;
+  const id = (i.gesture = gestures);
+  void run(i.hand).then(() => {
+    if (i.gesture === id) i.gesture = 0;
+  });
+}
+
+/** A child acted: a gesture still showing goes away (a demonstration never does). */
+function quiet(ctx: ActivityCtx): void {
+  const i = innerOf(ctx);
+  if (!i || !i.gesture) return;
+  i.gesture = 0;
+  i.hand.stop();
+}
+
+/** Start listening to `els`: returns the taps that landed on them before (oldest first). */
+function goLive(ctx: ActivityCtx, s: Scope, els: HTMLElement[]): Array<{ el: HTMLElement; point: Point }> {
+  const i = innerOf(ctx);
+  if (!i) return [];
+  for (const e of els) i.live.add(e);
+  s.add(() => {
+    for (const e of els) i.live.delete(e);
+  });
+  const now = clock.now();
+  const mine = i.early.filter((t) => els.includes(t.el) && now - t.at <= EARLY_KEEP);
+  i.early = i.early.filter((t) => !els.includes(t.el));
+  return mine;
+}
+
+/** Offer the opening "this is how" once per activity, if nobody has touched anything by then. */
+function intro(ctx: ActivityCtx, s: Scope, touched: () => boolean, show: () => void): void {
+  const i = innerOf(ctx);
+  if (!i || i.introDone) return;
+  s.after(INTRO_AFTER, () => {
+    if (i.introDone || touched()) return;
+    i.introDone = true;
+    show();
+  });
+}
+
+/**
+ * The hint's hand: it taps the target once the target glows (a def's own
+ * hintAt may glow it later). It gives up once `over()` says help has moved
+ * on (the demonstration started, or the task is done), or when cancelled.
+ */
+function handWhenGlowing(ctx: ActivityCtx, s: Scope, target: HTMLElement, over: () => boolean): () => void {
+  let tries = 0;
+  let cancelled = false;
+  const check = (): void => {
+    if (cancelled || !s.alive || over() || target.classList.contains('is-wrong')) return;
+    if (target.classList.contains('is-hint') || target.classList.contains('rh-glow')) {
+      gesture(ctx, (hand) => {
+        const c = aim(ctx.root, target, ctx.centreOf(target));
+        return hand.tap(c.x, c.y);
+      });
+      return;
+    }
+    tries += 1;
+    if (tries < 40) s.after(200, check, 'anim');
+  };
+  s.after(700, check, 'anim');
+  return () => {
+    cancelled = true;
+  };
+}
+
+/**
+ * A demonstration's result must always arrive: if the hand is cut short and
+ * its promise somehow never settles, this delivers it anyway (design ms,
+ * comfortably after the hand's own press).
+ */
+const DEMO_FALLBACK = 3200;
+
 export function createCtx(p: CtxParts): CtxHandle {
   const { req, def, scope, root, fx } = p;
   const owner = req.owner;
@@ -224,6 +360,41 @@ export function createCtx(p: CtxParts): CtxHandle {
     helperChar = h.char;
     helperNode = h.node;
   }
+
+  let demos = 0;
+  /** Mark a demonstration as running until it settles, so no gesture interrupts it. */
+  const demoRun = (run: () => Promise<void>, longest: number): Promise<void> => {
+    inner.gesture = 0;
+    demos += 1;
+    const id = (inner.demo = demos);
+    inner.demoUntil = clock.now() + longest;
+    const pr = run();
+    void pr.then(() => {
+      if (inner.demo === id) inner.demo = 0;
+    });
+    return pr;
+  };
+  const inner: Inner = { hand: p.hand, early: [], live: new Set(), gesture: 0, introDone: false, demo: 0, demoUntil: 0, demoRun };
+  inners.set(root, inner);
+  scope.add(() => inners.delete(root));
+  // The entrance: a choice tapped before its helper listens is answered at once with a press,
+  // and handed to the helper when it starts (a right one counts, a wrong one is never a miss).
+  scope.listen(
+    root,
+    'pointerdown',
+    (ev: PointerEvent) => {
+      const t = ev.target instanceof Element ? ev.target.closest('[data-tap="choice"]') : null;
+      if (!(t instanceof HTMLElement) || !root.contains(t) || inner.live.has(t)) return;
+      if (t.dataset.used === 'true' || t.classList.contains('is-wrong')) return;
+      if (inner.early.some((e) => e.el === t)) return;
+      const o = root.getBoundingClientRect();
+      const u = o.width / FIELD.w || 1;
+      const point = ev.clientX || ev.clientY ? { x: (ev.clientX - o.left) / u, y: (ev.clientY - o.top) / u } : centreOf(t);
+      inner.early.push({ el: t, point, at: clock.now() });
+      void press(t, scope);
+    },
+    true,
+  );
 
   const centreOf = (target: Element): Point => {
     const r = target.getBoundingClientRect();
@@ -326,13 +497,28 @@ export function createCtx(p: CtxParts): CtxHandle {
       scope.after(700, land, 'anim');
     },
 
-    demoTap(target) {
-      const c = centreOf(target);
-      return p.hand.tap(c.x, c.y);
+    demoTap(target, opts) {
+      const c = aim(root, target, centreOf(target));
+      return demoRun(() => p.hand.tap(c.x, c.y, opts), 4000);
     },
 
-    demoAt(point) {
-      return p.hand.tap(point.x, point.y);
+    demoAt(point, opts) {
+      return demoRun(() => p.hand.tap(point.x, point.y, opts), 4000);
+    },
+
+    demoHold(target, holdMs, point) {
+      const c = point ?? centreOf(target);
+      return demoRun(() => p.hand.hold(c.x, c.y, holdMs), (holdMs ?? 1800) + 3000);
+    },
+
+    demoSweep(targets) {
+      return demoRun(() => p.hand.sweep(targets.map((t) => aim(root, t, centreOf(t)))), 2000 + 900 * targets.length);
+    },
+
+    demoStop() {
+      inner.gesture = 0;
+      inner.demo = 0;
+      p.hand.stop();
     },
 
     count(n, near) {
@@ -381,8 +567,16 @@ export function createCtx(p: CtxParts): CtxHandle {
 
 /* ---------- Interaction helpers ---------- */
 
+/*
+ * Help escalates the same way everywhere:
+ *   ~2 s with no input   the hand shows how (once per activity; never gives the answer away)
+ *   2 misses or 8 s idle  the teammate's character hints, the answer glows and the hand taps it
+ *   1 more miss or 8 s    "Let's do it together": the hand does it, and it counts
+ */
 const HINT_AFTER = 8000;
 const DEMO_AFTER = 8000;
+/** After a demonstration in tapEach, the child gets this long before the hand does the next one. */
+const DEMO_NEXT = 900;
 
 export interface ChooseOpts {
   /** Idle time before the hint, and again before the demonstration (design ms). */
@@ -391,12 +585,14 @@ export interface ChooseOpts {
 
 /**
  * One right answer among a few choices. A wrong tap wobbles and fades that
- * choice. After two misses or 8 s idle the teammate hints; after one more miss
- * or 8 more seconds the game demonstrates and the answer counts as chosen.
+ * choice. After two misses or 8 s idle the teammate hints (the answer glows
+ * and the hand taps it); after one more miss or 8 more seconds the game
+ * demonstrates and the answer counts as chosen.
  *
  * The right answer is taken the moment it is tapped, also while a wrong
  * choice is still wobbling (a quick self-correction, or two fingers landing
- * together). Only a choice that is itself mid-wobble ignores taps.
+ * together). Only a choice that is itself mid-wobble ignores taps. A right
+ * choice tapped during the entrance counts; a wrong one then is never a miss.
  */
 export function chooseOne(
   ctx: ActivityCtx,
@@ -413,9 +609,11 @@ export function chooseOne(
     const idle = opts.idleMs ?? HINT_AFTER;
     const wobbling = new Set<HTMLButtonElement>();
     let done = false;
+    let touched = false;
     let misses = 0;
     let help: 0 | 1 | 2 = 0;
     let cancelIdle: () => void = () => {};
+    let cancelHintHand: () => void = () => {};
 
     const armIdle = (): void => {
       cancelIdle();
@@ -423,6 +621,7 @@ export function chooseOne(
     };
 
     const finish = async (): Promise<void> => {
+      if (done && answer.el.dataset.chosen === 'true') return;
       done = true;
       cancelIdle();
       audio.sfx('right');
@@ -435,13 +634,22 @@ export function chooseOne(
       s.dispose();
     };
 
-    const demonstrate = async (): Promise<void> => {
+    const demonstrate = (): void => {
       done = true;
       cancelIdle();
+      cancelHintHand();
       ctx.markAssisted();
       ctx.caption('together');
-      await ctx.demoTap(answer.el);
-      await finish();
+      // The answer is taken under the finger; a wrapped demoTap without onPress, or a hand
+      // cut short, still ends it.
+      let taken = false;
+      const take = (): void => {
+        if (taken || !s.alive) return;
+        taken = true;
+        void finish();
+      };
+      s.after(DEMO_FALLBACK, take, 'anim');
+      void ctx.demoTap(answer.el, { onPress: take }).then(take);
     };
 
     function escalate(): void {
@@ -451,40 +659,56 @@ export function chooseOne(
         misses = 0;
         ctx.markAssisted();
         ctx.hintAt(answer.el);
+        cancelHintHand = handWhenGlowing(ctx, s, answer.el, () => done || help === 2);
         armIdle();
       } else {
         help = 2;
-        void demonstrate();
+        demonstrate();
       }
     }
 
-    for (const c of choices) {
-      onTap(
-        c.el,
-        () => {
-          if (done || wobbling.has(c.el) || c.el.classList.contains('is-wrong')) return;
-          if (c.correct) {
-            void finish();
-            return;
-          }
-          wobbling.add(c.el);
-          cancelIdle();
-          audio.sfx('wobble');
-          void wobble(c.el, s).then(() => {
-            wobbling.delete(c.el);
-            c.el.classList.add('is-wrong');
-            c.el.setAttribute('aria-disabled', 'true');
-            // The answer may have been tapped while this one was still wobbling.
-            if (done) return;
-            misses += 1;
-            if ((help === 0 && misses >= 2) || (help === 1 && misses >= 1)) escalate();
-            else if (wobbling.size === 0) armIdle();
-          });
-        },
-        s,
-      );
+    const tapped = (c: { el: HTMLButtonElement; correct: boolean }, early: boolean): void => {
+      if (done || wobbling.has(c.el) || c.el.classList.contains('is-wrong')) return;
+      touched = true;
+      quiet(ctx);
+      if (c.correct) {
+        void finish();
+        return;
+      }
+      // A tap while the scene was still arriving was already pressed: it is not a miss.
+      if (early) return;
+      wobbling.add(c.el);
+      cancelIdle();
+      audio.sfx('wobble');
+      void wobble(c.el, s).then(() => {
+        wobbling.delete(c.el);
+        c.el.classList.add('is-wrong');
+        c.el.setAttribute('aria-disabled', 'true');
+        // The answer may have been tapped while this one was still wobbling.
+        if (done) return;
+        misses += 1;
+        if ((help === 0 && misses >= 2) || (help === 1 && misses >= 1)) escalate();
+        else if (wobbling.size === 0) armIdle();
+      });
+    };
+
+    for (const c of choices) onTap(c.el, () => tapped(c, false), s);
+    const early = goLive(ctx, s, choices.map((c) => c.el));
+    for (const e of early) {
+      const c = choices.find((x) => x.el === e.el);
+      if (c) tapped(c, true);
     }
+    if (done) return;
     armIdle();
+    intro(
+      ctx,
+      s,
+      () => touched || done,
+      () =>
+        gesture(ctx, (hand) =>
+          hand.sweep(choices.filter((c) => !c.el.classList.contains('is-wrong')).map((c) => aim(ctx.root, c.el, ctx.centreOf(c.el)))),
+        ),
+    );
   });
 }
 
@@ -494,8 +718,10 @@ export interface TapEachOpts {
 
 /**
  * Any target is right until `need` have been tapped (counting, loading).
- * 8 s idle: the teammate hints at one that is left; 8 s more: the hand does
- * one, and keeps going every few seconds, so it always completes.
+ * About 2 s with nothing tapped: the hand shows a tap on one. 8 s idle: the
+ * teammate hints at one that is left and the hand taps it; 8 s more: the hand
+ * does one ("Let's do it together"), and keeps going every couple of seconds,
+ * so it always completes.
  *
  * No tap is dropped: a target is taken the moment it is tapped (it presses
  * and gets `data-used` and `data-queued`), and `onEach` then runs for the
@@ -531,6 +757,7 @@ export function tapEach(
       cancelIdle();
       if (!done) cancelIdle = s.after(wait, onIdle);
     };
+    const nextWait = (): number => (help === 2 ? DEMO_NEXT : help === 1 ? DEMO_AFTER : idle);
 
     /** Take a target at once, so the tap is answered and cannot be given twice. */
     const reserve = (target: HTMLButtonElement): void => {
@@ -558,7 +785,7 @@ export function tapEach(
         s.dispose();
         return;
       }
-      if (!showing) armIdle(help === 2 ? 2600 : idle);
+      if (!showing) armIdle(nextWait());
     };
 
     function onIdle(): void {
@@ -569,37 +796,82 @@ export function tapEach(
         help = 1;
         ctx.markAssisted();
         ctx.hintAt(next);
+        const hinted = next;
+        handWhenGlowing(ctx, s, next, () => done || help === 2 || used.has(hinted));
         armIdle(DEMO_AFTER);
         return;
       }
+      if (help === 1) ctx.caption('together');
       help = 2;
       showing = true;
       ctx.markAssisted();
-      reserve(next);
-      void ctx.demoTap(next).then(() => {
-        showing = false;
-        queue.push(next);
+      // "Let's do it together": the hand loads every one still needed in one go, each
+      // taken under the finger (the child may join in; ones she takes are skipped).
+      const todo = left().slice(0, goal - used.size);
+      const i = innerOf(ctx);
+      const give = (t: HTMLButtonElement): void => {
+        if (!s.alive || used.has(t) || used.size >= goal) return;
+        reserve(t);
+        queue.push(t);
         void drain();
-      });
+      };
+      let ended = false;
+      let cancelFallback: () => void = () => {};
+      const end = (): void => {
+        if (ended || !s.alive) return;
+        ended = true;
+        cancelFallback();
+        // Whatever the hand did not reach (cut short) is offered again shortly.
+        showing = false;
+        if (!running && !done) armIdle(nextWait());
+      };
+      cancelFallback = s.after(
+        DEMO_FALLBACK + 1000 * todo.length,
+        () => {
+          for (const t of todo) give(t);
+          end();
+        },
+        'anim',
+      );
+      const points = todo.map((t) => aim(ctx.root, t, ctx.centreOf(t)));
+      const run = i
+        ? i.demoRun(
+            () => i.hand.chain(points, { onPress: (k) => give(todo[k]), until: () => done || used.size >= goal }),
+            DEMO_FALLBACK + 1000 * todo.length,
+          )
+        : ctx.demoTap(next, { onPress: () => give(next) });
+      void run.then(end);
     }
 
-    for (const t of targets) {
-      onTap(
-        t,
-        () => {
-          if (done || used.has(t)) return;
-          void press(t, s);
-          // Spare ones still answer the finger, but only `need` are taken.
-          if (used.size >= goal) return;
-          help = 0;
-          reserve(t);
-          queue.push(t);
-          void drain();
-        },
-        s,
-      );
-    }
-    armIdle(idle);
+    const take = (t: HTMLButtonElement, pressed: boolean): void => {
+      if (done || used.has(t)) return;
+      quiet(ctx);
+      if (!pressed) void press(t, s);
+      // Spare ones still answer the finger, but only `need` are taken.
+      if (used.size >= goal) return;
+      // A child who joins in after a demonstration is waited for again, patiently.
+      if (help === 2 && !showing) help = 1;
+      else if (help === 1) help = 0;
+      reserve(t);
+      queue.push(t);
+      void drain();
+    };
+
+    for (const t of targets) onTap(t, () => take(t, false), s);
+    for (const e of goLive(ctx, s, targets)) take(e.el as HTMLButtonElement, true);
+    if (used.size === 0) armIdle(idle);
+    intro(
+      ctx,
+      s,
+      () => used.size > 0 || done,
+      () => {
+        const first = left()[0];
+        if (first) gesture(ctx, (hand) => {
+          const c = aim(ctx.root, first, ctx.centreOf(first));
+          return hand.tap(c.x, c.y);
+        });
+      },
+    );
   });
 }
 
@@ -616,8 +888,10 @@ export interface FreePlayOpts {
 }
 
 /**
- * A delight: every tap counts, nothing is wrong, never assisted. If nobody
- * taps for a while the game adds a tap itself, so it always completes.
+ * A delight: every tap counts, nothing is wrong, never assisted. About 2 s
+ * with no tap: the hand makes the first one itself, so the effect shows how.
+ * After that, if nobody taps for a while the game adds a tap itself, so it
+ * always completes.
  */
 export function freePlay(ctx: ActivityCtx, area: HTMLElement, opts: FreePlayOpts): Promise<void> {
   return new Promise<void>((resolve) => {
@@ -655,7 +929,8 @@ export function freePlay(ctx: ActivityCtx, area: HTMLElement, opts: FreePlayOpts
         s.dispose();
         return;
       }
-      armIdle(byGame ? 2200 : first);
+      // After the opening demonstration the child gets the full wait; after that the game keeps a gentle pace.
+      armIdle(byGame && n > 1 ? 1200 : first);
     };
 
     function auto(): void {
@@ -663,8 +938,15 @@ export function freePlay(ctx: ActivityCtx, area: HTMLElement, opts: FreePlayOpts
       const c = ctx.centreOf(area);
       const pt = opts.autoPoint?.(n + 1) ?? c;
       cancelIdle();
-      void ctx.demoAt(pt).then(() => add(pt, true));
-      // If the hand is interrupted by a real tap, that tap re-arms the idle timer.
+      // The tap lands under the finger; a wrapped demoAt without onPress still delivers it.
+      let landed = false;
+      const land = (): void => {
+        if (landed || !s.alive) return;
+        landed = true;
+        add(pt, true);
+      };
+      s.after(DEMO_FALLBACK, land, 'anim');
+      void ctx.demoAt(pt, { onPress: land }).then(land);
     }
 
     // Ten fingers landing together count as one tap.
@@ -693,7 +975,9 @@ export function freePlay(ctx: ActivityCtx, area: HTMLElement, opts: FreePlayOpts
     s.listen(area, 'pointerup', up);
     s.listen(area, 'pointercancel', up);
     s.listen(area, 'pointerleave', up);
-    armIdle(first);
+    const early = goLive(ctx, s, [area]);
+    if (early[0]) add(early[0].point, false);
+    if (n === 0) armIdle(Math.min(first, INTRO_AFTER));
   });
 }
 
@@ -710,9 +994,10 @@ export interface PickAnyOpts {
 
 /**
  * Any option is right. The player may change their mind until the pick
- * settles. 10 s idle: the hand shows how; 18 s idle: the game picks one.
- * Nothing waits for ever: after `maxPicks` picks, or `maxMs` after the first
- * one, the current pick stays and the scene moves on.
+ * settles. About 2 s idle: the hand glides over the options ("one of
+ * these"); 8 s idle: it taps one; 14 s idle: the game picks it. Nothing
+ * waits for ever: after `maxPicks` picks, or `maxMs` after the first one,
+ * the current pick stays and the scene moves on.
  */
 export function pickAny(ctx: ActivityCtx, options: HTMLButtonElement[], opts: PickAnyOpts = {}): Promise<number> {
   return new Promise<number>((resolve) => {
@@ -738,6 +1023,7 @@ export function pickAny(ctx: ActivityCtx, options: HTMLButtonElement[], opts: Pi
     const pick = (i: number, byGame: boolean): void => {
       // Tapping the same one again changes nothing, so mashing cannot hold the scene open.
       if (done || locked || i === picked) return;
+      if (!byGame) quiet(ctx);
       cancelShow();
       cancelAuto();
       cancelSettle();
@@ -772,14 +1058,34 @@ export function pickAny(ctx: ActivityCtx, options: HTMLButtonElement[], opts: Pi
         s,
       );
     });
+    const early = goLive(ctx, s, options);
+    const last = early[early.length - 1];
+    if (last) pick(options.indexOf(last.el as HTMLButtonElement), false);
 
     const auto = ctx.rng.int(0, Math.max(0, options.length - 1));
-    cancelShow = s.after(10000, () => {
-      if (picked < 0 && options[auto]) void ctx.demoTap(options[auto]);
-    });
-    cancelAuto = s.after(18000, () => {
+    intro(
+      ctx,
+      s,
+      () => picked >= 0 || done,
+      () => gesture(ctx, (hand) => hand.sweep(options.map((o) => aim(ctx.root, o, ctx.centreOf(o))))),
+    );
+    cancelShow = s.after(HINT_AFTER, () => {
       if (picked >= 0 || !options[auto]) return;
-      void ctx.demoTap(options[auto]).then(() => pick(auto, true));
+      gesture(ctx, (hand) => {
+        const c = aim(ctx.root, options[auto], ctx.centreOf(options[auto]));
+        return hand.tap(c.x, c.y);
+      });
+    });
+    cancelAuto = s.after(HINT_AFTER + 6000, () => {
+      if (picked >= 0 || !options[auto]) return;
+      let given = false;
+      const give = (): void => {
+        if (given || !s.alive) return;
+        given = true;
+        pick(auto, true);
+      };
+      s.after(DEMO_FALLBACK, give, 'anim');
+      void ctx.demoTap(options[auto], { onPress: give }).then(give);
     });
     if (options.length === 0) finish();
   });

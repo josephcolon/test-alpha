@@ -1,0 +1,64 @@
+/*
+ * The keepsake picker: a soft card in the picker's own colour at their end of
+ * the field, standing where their big button was. Tiles are 82 x 80 units,
+ * 18 apart. Only transform and opacity animate.
+ */
+.rh-keepsake-card {
+  position: absolute;
+  z-index: var(--z-scene);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: auto;
+  will-change: transform, opacity;
+}
+/* The card's paper is a layer of its own, so it can fade while the chosen drawing stays. */
+.rh-keepsake-paper {
+  position: absolute;
+  inset: 0;
+  border-radius: 3.4rem;
+  background: var(--mine-soft, var(--paper));
+  box-shadow:
+    0 0.6rem 0 var(--mine-deep, #e6dcc8),
+    0 1.1rem 0.4rem rgba(74, 68, 102, 0.16);
+  pointer-events: none;
+}
+.rh-keepsake-card[data-player='p1'] {
+  --mine: var(--p1);
+  --mine-soft: var(--p1-soft);
+  --mine-deep: var(--p1);
+}
+.rh-keepsake-card[data-player='p2'] {
+  --mine: var(--p2);
+  --mine-soft: var(--p2-soft);
+  --mine-deep: var(--p2);
+}
+
+.rh-keepsake-tile {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+/* The tile's paper (the shared rh-tile look), behind the drawing. */
+.rh-keepsake-face {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.rh-keepsake-pic {
+  position: relative;
+  display: block;
+  pointer-events: none;
+}
+.rh-keepsake-pic > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}

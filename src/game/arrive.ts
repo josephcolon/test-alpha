@@ -194,6 +194,8 @@ export const rest: PhaseDef = {
     hud.rail.setVisible(false);
     const scene = await openArrival(g, s, 'rest');
     scene.rest();
+    // A keepsake that was just picked lands by the house first.
+    await during(s, scene.keepsakeLanded());
     homeCaption(g, 'all_done');
     await s.idle(REST_MS);
     // The title decides what comes next: buckle up again, or the resting road.

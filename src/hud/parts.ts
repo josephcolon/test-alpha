@@ -12,7 +12,7 @@ import { stage } from '../core/stage';
 import type { Scope } from '../core/time';
 import { PLAYERS, type PlayerId, type Side, type TripDecor, type Who } from '../core/types';
 import { nameOf, sideOf } from '../state';
-import { characterSvg } from '../ui/character';
+import { characterSvg, photoOf } from '../ui/character';
 import { popIn, popOut } from '../ui/fx';
 import { FIELD, ZONES } from '../world/layout';
 import { once, transient } from './transient';
@@ -113,18 +113,19 @@ export function createBanner(scope: Scope, layer: HTMLElement): Banner {
   const handlers = new Set<(player: PlayerId) => void>();
   const make = (player: PlayerId) => {
     const portrait = el('span', { class: 'hud-banner__portrait hud-flip' });
+    const photo = el('span', { class: 'hud-banner__photo' });
     const name = el('span', { class: 'hud-banner__name' });
     const star = el('span', { class: 'hud-banner__icon hud-banner__icon--star' });
     star.innerHTML = starSvg(player, true);
     const swap = el('span', { class: 'hud-banner__icon hud-banner__icon--swap' });
     swap.innerHTML = iconSvg('swap');
-    const pill = el('span', { class: 'hud-banner__pill' }, [portrait, name, star, swap]);
+    const pill = el('span', { class: 'hud-banner__pill' }, [portrait, photo, name, star, swap]);
     const node = el('button', { class: 'hud-banner', type: 'button', 'data-player': player, 'data-mode': 'hidden' }, [pill]);
     node.disabled = true;
     node.style.opacity = '0';
     layer.append(node);
     scope.add(() => node.remove());
-    const b = { player, node, portrait, name, mode: 'hidden' as BannerMode, run: null as Scope | null };
+    const b = { player, node, portrait, photo, name, mode: 'hidden' as BannerMode, run: null as Scope | null };
     onTap(
       node,
       () => {
@@ -181,7 +182,10 @@ export function createBanner(scope: Scope, layer: HTMLElement): Banner {
       b.node.style.left = U(z.x);
       b.node.style.top = U(z.y);
       b.portrait.dataset.side = side;
-      b.portrait.innerHTML = characterSvg(p, { decor });
+      const pic = photoOf(p);
+      b.portrait.innerHTML = characterSvg(p, { decor, photo: !pic });
+      b.photo.style.backgroundImage = pic ? `url("${pic}")` : '';
+      b.photo.classList.toggle('has-photo', !!pic);
       b.name.textContent = nameOf(p);
       b.node.setAttribute('aria-label', nameOf(p));
       fitText(b.name, 22, 12);

@@ -109,3 +109,13 @@
     animation: none;
   }
 }
+
+/* Where a keepsake has just landed: a soft gold ring that glows once and goes. */
+.rh-arrival-keepsake-ring {
+  position: absolute;
+  border-radius: 50%;
+  border: 0.5rem solid var(--gold);
+  background: rgba(255, 241, 201, 0.35);
+  pointer-events: none;
+  will-change: transform, opacity;
+}
