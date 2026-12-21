@@ -328,14 +328,22 @@ const archViewBox = (a: Arch): string => {
   return `0 0 ${n(b.w)} ${n(b.h)}`;
 };
 
-/** The unpainted rainbow: pale stripes with soft gaps between them, ready to colour. */
+/**
+ * The unpainted rainbow: pale stripes with soft gaps between them, ready to
+ * colour. Each stripe carries a faint wash of the colour its first tap gives,
+ * over a soft lilac band, so the stripes read as "something to colour in" at
+ * once on the cream sky, before the hand has painted one (no outlines).
+ */
 export function rainbowOutlineSvg(a: Arch): string {
   const band = bandOf(a);
   let body = '';
-  // A soft shadow band behind the whole arch.
-  body += `<path d="${arcPath(a, (a.outer + a.inner) / 2, ARCH_PAD)}" fill="none" stroke="${SHADOW}" stroke-opacity="0.08" stroke-width="${n(a.outer - a.inner + 8)}" transform="translate(0 5)"/>`;
+  // A soft shadow band behind the whole arch, and a pale band that shows the gaps between the stripes.
+  body += `<path d="${arcPath(a, (a.outer + a.inner) / 2, ARCH_PAD)}" fill="none" stroke="${SHADOW}" stroke-opacity="0.1" stroke-width="${n(a.outer - a.inner + 8)}" transform="translate(0 5)"/>`;
+  body += `<path d="${arcPath(a, (a.outer + a.inner) / 2, ARCH_PAD)}" fill="none" stroke="${SHADOW}" stroke-opacity="0.12" stroke-width="${n(a.outer - a.inner + 2)}"/>`;
   for (let i = 0; i < a.stripes; i += 1) {
-    body += `<path d="${arcPath(a, stripeRadius(a, i), ARCH_PAD)}" fill="none" stroke="#fffaf0" stroke-opacity="0.92" stroke-width="${n(band - 3)}"/>`;
+    const r = stripeRadius(a, i);
+    body += `<path d="${arcPath(a, r, ARCH_PAD)}" fill="none" stroke="#fffaf0" stroke-width="${n(band - 3)}"/>`;
+    body += `<path d="${arcPath(a, r, ARCH_PAD)}" fill="none" stroke="${RAINBOW_CLASSIC[i % RAINBOW_CLASSIC.length]}" stroke-opacity="0.22" stroke-width="${n(band - 3)}"/>`;
   }
   return svg(archViewBox(a), body, ' style="overflow:visible"');
 }

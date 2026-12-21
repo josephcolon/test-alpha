@@ -69,10 +69,13 @@ The words themselves live in `src/content/voice-lines.json`. If you change a lin
 npm install
 npm run dev        # local development server
 npm run check      # type check, unit tests, voice-slot check
-npm run e2e        # Playwright bots that play whole trips in WebKit
+npm run e2e        # Playwright bots that play whole trips (WebKit, plus Chromium for multi-touch and offline)
+npm run e2e:quick  # a few quick trips in WebKit
 npm run build      # production build in dist/
 npm run icons      # re-render the app icons from the in-repo artwork
 ```
+
+The end-to-end suite needs Playwright's browsers once (`npx playwright install webkit chromium`). What each spec covers, and the `RH_PORT`, `RH_OUTDIR` and `RH_RESULTS` settings, are in `PLAN.md` section 3.7.
 
 Useful address flags while testing: `?seed=7` (the same trip every time), `?fast=1` (short animations), `?fresh=1` (forget saved state), `?style=cozy|mixed|school`, `?day=sat|mon`.
 

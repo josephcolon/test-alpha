@@ -132,14 +132,19 @@ function planSight(c: Curriculum, level: number, rng: Rng): WordRound | null {
 }
 
 function planCvc(c: Curriculum, level: number, rng: Rng): WordRound | null {
-  const targets = cvcPictureTargets(c);
-  if (targets.length === 0) return null;
   const n = plankCount(level);
+  const all = cvcPool(c).map((w) => w.toLowerCase());
+  /** Words that may stand on a wrong plank beside `word`. */
+  const wrongFor = (word: string): string[] => {
+    const banned = new Set([word, ...(SAME_PICTURE[word] ?? []), ...RARE_WORDS]);
+    return all.filter((w) => !banned.has(w) && w.length === word.length);
+  };
+  // Only pictures that have enough wrong words beside them, so whether a round exists never depends on the draw.
+  const targets = cvcPictureTargets(c).filter((p) => wrongFor(p.word.toLowerCase()).length >= n - 1);
+  if (targets.length === 0) return null;
   const picture = rng.pick(targets);
   const word = picture.word.toLowerCase();
-  const banned = new Set([word, ...(SAME_PICTURE[word] ?? []), ...RARE_WORDS]);
-  const pool = rng.shuffle(cvcPool(c).map((w) => w.toLowerCase()).filter((w) => !banned.has(w) && w.length === word.length));
-  if (pool.length < n - 1) return null;
+  const pool = rng.shuffle(wrongFor(word));
   const wrong: string[] = [];
   /** Add up to `most` words that pass `ok` (never past the planks there are). */
   const take = (ok: (w: string) => boolean, most = n - 1): void => {

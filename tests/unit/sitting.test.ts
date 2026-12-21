@@ -6,6 +6,7 @@ import {
   REST_MS,
   SITTING_GAP_MS,
   addKeepsake,
+  applyTripLimit,
   canStartTrip,
   keepsakeChoices,
   recordTripFinished,
@@ -23,6 +24,24 @@ describe('trips per sitting', () => {
     expect(REST_MS).toBe(10 * MIN);
     expect(SITTING_GAP_MS).toBe(30 * MIN);
     expect(MAX_KEEPSAKES).toBe(12);
+  });
+
+  it('lowering the limit after a trip rests the road now; a new sitting is left alone', () => {
+    const p = recordTripFinished(progress(), settings(), T0);
+    const one = { ...settings(), tripsPerSitting: 1 };
+    const rested = applyTripLimit(p, one, T0 + MIN);
+    expect(rested.sitting).toEqual({ count: 0, lastEndedAt: T0, restUntil: T0 + MIN + REST_MS });
+    expect(canStartTrip(rested, T0 + MIN + 1)).toBe(false);
+    expect(applyTripLimit(p, settings(), T0 + MIN)).toBe(p);
+    expect(applyTripLimit(p, one, T0 + SITTING_GAP_MS + 1)).toBe(p);
+    expect(applyTripLimit(progress(), one, T0)).toEqual(progress());
+  });
+
+  it('a rest set while the clock ran ahead ends once the clock is put right', () => {
+    const ahead = T0 + 24 * 60 * MIN;
+    const p = recordTripFinished(recordTripFinished(progress(), settings(), ahead), settings(), ahead + MIN);
+    expect(canStartTrip(p, ahead + 2 * MIN)).toBe(false);
+    expect(canStartTrip(p, T0)).toBe(true);
   });
 
   it('a new install may start a trip', () => {

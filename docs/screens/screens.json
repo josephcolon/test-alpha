@@ -1,0 +1,1633 @@
+[
+ {
+  "file": "01-title-first-run.png",
+  "group": "trip",
+  "note": "first run, title caption",
+  "phase": "title",
+  "turn": "p2",
+  "pos": "0",
+  "stars": "0",
+  "captions": [
+   "Road Home."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [
+   "go:p1",
+   "go:p2"
+  ],
+  "wrong": 0,
+  "go": {
+   "p1": "buckle",
+   "p2": "buckle"
+  }
+ },
+ {
+  "file": "02-title-hand.png",
+  "group": "trip",
+  "note": "the hand shows a button to buckle",
+  "phase": "title",
+  "turn": "p2",
+  "pos": "0",
+  "stars": "0",
+  "captions": [
+   "Buckle up. Tap your button."
+  ],
+  "cards": [],
+  "hand": true,
+  "glow": [
+   "go:p1",
+   "go:p2"
+  ],
+  "wrong": 0,
+  "go": {
+   "p1": "buckle",
+   "p2": "buckle"
+  }
+ },
+ {
+  "file": "03-ride-picker-hand.png",
+  "group": "trip",
+  "note": "picker left alone ~6 s: the hand taps a ride",
+  "phase": "title",
+  "turn": "p2",
+  "pos": "0",
+  "stars": "0",
+  "captions": [
+   "Pick your ride."
+  ],
+  "cards": [],
+  "hand": true,
+  "glow": [
+   "go:p1",
+   "go:p2"
+  ],
+  "wrong": 0,
+  "go": {
+   "p1": "buckle",
+   "p2": "buckle"
+  }
+ },
+ {
+  "file": "04-title-one-buckled.png",
+  "group": "trip",
+  "note": "one buckled, waiting for the other",
+  "phase": "title",
+  "turn": "p2",
+  "pos": "0",
+  "stars": "0",
+  "captions": [
+   "Buckle up. Tap your button."
+  ],
+  "cards": [],
+  "hand": true,
+  "glow": [
+   "go:p1"
+  ],
+  "wrong": 0,
+  "go": {
+   "p1": "buckle",
+   "p2": "buckled"
+  }
+ },
+ {
+  "file": "05-title-solo-offered.png",
+  "group": "trip",
+  "note": "after 6 s a ride alone is offered",
+  "phase": "title",
+  "turn": "p2",
+  "pos": "0",
+  "stars": "0",
+  "captions": [
+   "Tap again to ride now."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [
+   "go:p1",
+   "go:p2"
+  ],
+  "wrong": 0,
+  "go": {
+   "p1": "buckle",
+   "p2": "buckled"
+  }
+ },
+ {
+  "file": "06-announce-starts.png",
+  "group": "trip",
+  "note": "\"x starts today\" card",
+  "phase": "announce",
+  "turn": "p2",
+  "pos": "0",
+  "stars": "0",
+  "captions": [],
+  "cards": [
+   "Jojo starts today."
+  ],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "buckled",
+   "p2": "buckled"
+  }
+ },
+ {
+  "file": "08-announce-off-we-go.png",
+  "group": "trip",
+  "note": "off we go caption",
+  "phase": "announce",
+  "turn": "p2",
+  "pos": "0",
+  "stars": "0",
+  "captions": [
+   "Off we go, together."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "buckled",
+   "p2": "buckled"
+  }
+ },
+ {
+  "file": "09-await-go.png",
+  "group": "trip",
+  "note": "first turn: GO glows, hand shows it",
+  "phase": "awaitGo",
+  "turn": "p2",
+  "pos": "0",
+  "stars": "0",
+  "captions": [
+   "Jojo, your turn."
+  ],
+  "cards": [],
+  "hand": true,
+  "glow": [
+   "go:p2"
+  ],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "go"
+  }
+ },
+ {
+  "file": "10-await-go-reminder.png",
+  "group": "trip",
+  "note": "10 s with no tap: the reminder",
+  "phase": "awaitGo",
+  "turn": "p2",
+  "pos": "0",
+  "stars": "0",
+  "captions": [
+   "Tap your big button."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [
+   "go:p2"
+  ],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "go"
+  }
+ },
+ {
+  "file": "11-rolling.png",
+  "group": "trip",
+  "note": "the roll grows on the button",
+  "phase": "rolling",
+  "turn": "p2",
+  "pos": "0",
+  "stars": "0",
+  "captions": [],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "roll"
+  }
+ },
+ {
+  "file": "12-await-hop.png",
+  "group": "trip",
+  "note": "tap your half to hop",
+  "phase": "awaitHop",
+  "turn": "p2",
+  "pos": "0",
+  "stars": "0",
+  "captions": [
+   "Tap to hop."
+  ],
+  "cards": [],
+  "hand": true,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "roll"
+  }
+ },
+ {
+  "file": "13-hop-count.png",
+  "group": "trip",
+  "note": "the convoy hops, the count pops",
+  "phase": "awaitHop",
+  "turn": "p2",
+  "pos": "1",
+  "stars": "0",
+  "captions": [
+   "Tap to hop."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "roll"
+  }
+ },
+ {
+  "file": "15-await-hop-p1.png",
+  "group": "trip",
+  "note": "player one: roll shown as two groups",
+  "phase": "awaitHop",
+  "turn": "p1",
+  "pos": "2",
+  "stars": "0",
+  "captions": [
+   "Tap to hop."
+  ],
+  "cards": [],
+  "hand": true,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "roll",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "17-star-announce.png",
+  "group": "trip",
+  "note": "whose star card",
+  "phase": "starAnnounce",
+  "turn": "p1",
+  "pos": "5",
+  "stars": "0",
+  "captions": [],
+  "cards": [
+   "This star is for Jojo."
+  ],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "19-star-earned.png",
+  "group": "trip",
+  "note": "star landed, caption",
+  "phase": "starAward",
+  "turn": "p1",
+  "pos": "5",
+  "stars": "0",
+  "captions": [
+   "A star for the road home."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "20-almost-home.png",
+  "group": "trip",
+  "note": "after the fourth star: almost home",
+  "phase": "turnPass",
+  "turn": "p1",
+  "pos": "18",
+  "stars": "4",
+  "captions": [
+   "Almost home."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "21-golden-hour-go.png",
+  "group": "trip",
+  "note": "golden hour, a later turn: hand comes later",
+  "phase": "awaitGo",
+  "turn": "p2",
+  "pos": "13",
+  "stars": "3",
+  "captions": [
+   "Jojo, your turn."
+  ],
+  "cards": [],
+  "hand": true,
+  "glow": [
+   "go:p2"
+  ],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "go"
+  }
+ },
+ {
+  "file": "22-dusk-go.png",
+  "group": "trip",
+  "note": "warm dusk, last turn",
+  "phase": "awaitGo",
+  "turn": "p2",
+  "pos": "23",
+  "stars": "5",
+  "captions": [
+   "Jojo, your turn."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [
+   "go:p2"
+  ],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "go"
+  }
+ },
+ {
+  "file": "30-car-wash-1-start.png",
+  "group": "trip",
+  "note": "car-wash: as it opens",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "5",
+  "stars": "0",
+  "captions": [
+   "Wash the muddy truck."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "30-car-wash-2-show-how.png",
+  "group": "trip",
+  "note": "car-wash: ~3 s idle, the hand shows how",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "5",
+  "stars": "0",
+  "captions": [
+   "Wash the muddy truck."
+  ],
+  "cards": [],
+  "hand": true,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "30-car-wash-3-hint.png",
+  "group": "trip",
+  "note": "car-wash: idle, the hint",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "5",
+  "stars": "0",
+  "captions": [
+   "Wash the muddy truck."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "30-car-wash-4-together.png",
+  "group": "trip",
+  "note": "car-wash: idle again, \"let's do it together\"",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "5",
+  "stars": "0",
+  "captions": [
+   "Wash the muddy truck."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "31-decorate-1-start.png",
+  "group": "trip",
+  "note": "decorate: as it opens",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "8",
+  "stars": "1",
+  "captions": [
+   "Dress up your unicorn."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "31-decorate-2-show-how.png",
+  "group": "trip",
+  "note": "decorate: ~3 s idle, the hand shows how",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "8",
+  "stars": "1",
+  "captions": [
+   "Dress up your unicorn."
+  ],
+  "cards": [],
+  "hand": true,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "31-decorate-3-hint.png",
+  "group": "trip",
+  "note": "decorate: idle, the hint",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "8",
+  "stars": "1",
+  "captions": [
+   "Dress up your unicorn."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "31-decorate-4-together.png",
+  "group": "trip",
+  "note": "decorate: idle again, \"let's do it together\"",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "8",
+  "stars": "1",
+  "captions": [
+   "Good teamwork."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [
+   "choice:right"
+  ],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "32-load-truck-1-start.png",
+  "group": "trip",
+  "note": "load-truck: as it opens",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "13",
+  "stars": "2",
+  "captions": [
+   "Load the truck."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "32-load-truck-2-show-how.png",
+  "group": "trip",
+  "note": "load-truck: ~3 s idle, the hand shows how",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "13",
+  "stars": "2",
+  "captions": [
+   "Load the truck."
+  ],
+  "cards": [],
+  "hand": true,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "32-load-truck-3-hint.png",
+  "group": "trip",
+  "note": "load-truck: idle, the hint",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "13",
+  "stars": "2",
+  "captions": [
+   "Load the truck."
+  ],
+  "cards": [],
+  "hand": true,
+  "glow": [
+   "choice:right"
+  ],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "32-load-truck-4-together.png",
+  "group": "trip",
+  "note": "load-truck: idle again, \"let's do it together\"",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "13",
+  "stars": "2",
+  "captions": [
+   "Let's do it together."
+  ],
+  "cards": [],
+  "hand": true,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "33-crown-pattern-1-start.png",
+  "group": "trip",
+  "note": "crown-pattern: as it opens",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "18",
+  "stars": "3",
+  "captions": [
+   "What comes next?"
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "33-crown-pattern-2-show-how.png",
+  "group": "trip",
+  "note": "crown-pattern: ~3 s idle, the hand shows how",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "18",
+  "stars": "3",
+  "captions": [
+   "What comes next?"
+  ],
+  "cards": [],
+  "hand": true,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "33-crown-pattern-3-hint.png",
+  "group": "trip",
+  "note": "crown-pattern: idle, the hint",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "18",
+  "stars": "3",
+  "captions": [
+   "What comes next?"
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [
+   "choice:right"
+  ],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "33-crown-pattern-4-together.png",
+  "group": "trip",
+  "note": "crown-pattern: idle again, \"let's do it together\"",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "18",
+  "stars": "3",
+  "captions": [
+   "Let's do it together."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [
+   "choice:right"
+  ],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "34-breath-1-start.png",
+  "group": "trip",
+  "note": "breath: as it opens",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "23",
+  "stars": "4",
+  "captions": [
+   "Big belly breath, together."
+  ],
+  "cards": [],
+  "hand": true,
+  "glow": [
+   "hold:p1",
+   "hold:p2"
+  ],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "34-breath-2-show-how.png",
+  "group": "trip",
+  "note": "breath: ~3 s idle, the hand shows how",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "23",
+  "stars": "4",
+  "captions": [
+   "Hold your button. Breathe in."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [
+   "hold:p1",
+   "hold:p2"
+  ],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "34-breath-3-hint.png",
+  "group": "trip",
+  "note": "breath: idle, the hint",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "23",
+  "stars": "4",
+  "captions": [
+   "Hold your button. Breathe in."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [
+   "hold:p1",
+   "hold:p2"
+  ],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "34-breath-4-together.png",
+  "group": "trip",
+  "note": "breath: idle again, \"let's do it together\"",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "23",
+  "stars": "4",
+  "captions": [
+   "Hold your button. Breathe in."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [
+   "hold:p1",
+   "hold:p2"
+  ],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "40-arrive-garage-wait.png",
+  "group": "trip",
+  "note": "player two: tap to park (button shows a house)",
+  "phase": "arriveGarage",
+  "turn": "p2",
+  "pos": "26",
+  "stars": "5",
+  "captions": [
+   "Jojo, park the truck."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [
+   "go:p2"
+  ],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "home"
+  }
+ },
+ {
+  "file": "42-arrive-stable-wait.png",
+  "group": "trip",
+  "note": "player one: tap to walk to the stable",
+  "phase": "arriveStable",
+  "turn": "p2",
+  "pos": "26",
+  "stars": "5",
+  "captions": [
+   "Lina, walk your unicorn home."
+  ],
+  "cards": [],
+  "hand": true,
+  "glow": [
+   "go:p1"
+  ],
+  "wrong": 0,
+  "go": {
+   "p1": "home",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "44-arrive-stars.png",
+  "group": "trip",
+  "note": "the stars settle over the roof",
+  "phase": "arriveStars",
+  "turn": "p2",
+  "pos": "26",
+  "stars": "5",
+  "captions": [
+   "The stars are home too."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "45-home-together.png",
+  "group": "trip",
+  "note": "home together, high five",
+  "phase": "arriveStars",
+  "turn": "p2",
+  "pos": "26",
+  "stars": "5",
+  "captions": [
+   "Home together. High five!"
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "46-keepsake.png",
+  "group": "trip",
+  "note": "keepsake card at the picker's end",
+  "phase": "keepsake",
+  "turn": "p2",
+  "pos": "26",
+  "stars": "5",
+  "captions": [
+   "Pick one for your house."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "hidden",
+   "p2": "hidden"
+  }
+ },
+ {
+  "file": "47-keepsake-hand.png",
+  "group": "trip",
+  "note": "keepsake, ~4.5 s: hand?",
+  "phase": "keepsake",
+  "turn": "p2",
+  "pos": "26",
+  "stars": "5",
+  "captions": [
+   "Pick one for your house."
+  ],
+  "cards": [],
+  "hand": true,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "hidden",
+   "p2": "hidden"
+  }
+ },
+ {
+  "file": "48-rest.png",
+  "group": "trip",
+  "note": "all done, see you next time",
+  "phase": "rest",
+  "turn": "p2",
+  "pos": "26",
+  "stars": "5",
+  "captions": [
+   "All done. See you next time."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "hidden",
+   "p2": "hidden"
+  }
+ },
+ {
+  "file": "49-resting-road.png",
+  "group": "trip",
+  "note": "trips for this sitting used: the sleeping road",
+  "phase": "title",
+  "turn": "p2",
+  "pos": "0",
+  "stars": "0",
+  "captions": [
+   "The road is resting now."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "50-fix-truck-1-start.png",
+  "group": "activity",
+  "note": "fix-truck: as it opens",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "3",
+  "stars": "0",
+  "captions": [
+   "Which one fits?"
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "50-fix-truck-2-show-how.png",
+  "group": "activity",
+  "note": "fix-truck: ~3 s idle, the hand shows how",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "3",
+  "stars": "0",
+  "captions": [
+   "Which one fits?"
+  ],
+  "cards": [],
+  "hand": true,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "50-fix-truck-3-hint.png",
+  "group": "activity",
+  "note": "fix-truck: idle, the hint",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "3",
+  "stars": "0",
+  "captions": [
+   "Which one fits?"
+  ],
+  "cards": [],
+  "hand": true,
+  "glow": [
+   "choice:right"
+  ],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "50-fix-truck-4-together.png",
+  "group": "activity",
+  "note": "fix-truck: idle again, \"let's do it together\"",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "3",
+  "stars": "0",
+  "captions": [
+   "Let's do it together."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "51-sound-gems-1-start.png",
+  "group": "activity",
+  "note": "sound-gems: as it opens",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "8",
+  "stars": "1",
+  "captions": [
+   "Tap the first letter."
+  ],
+  "cards": [
+   "🦆"
+  ],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "51-sound-gems-2-wrong.png",
+  "group": "activity",
+  "note": "sound-gems: after one wrong tap (wobbled and faded)",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "8",
+  "stars": "1",
+  "captions": [
+   "Tap the first letter."
+  ],
+  "cards": [
+   "🦆"
+  ],
+  "hand": false,
+  "glow": [],
+  "wrong": 1,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "51-sound-gems-3-hint.png",
+  "group": "activity",
+  "note": "sound-gems: idle, the hint",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "8",
+  "stars": "1",
+  "captions": [
+   "Tap the first letter."
+  ],
+  "cards": [
+   "🦆"
+  ],
+  "hand": true,
+  "glow": [
+   "choice:right"
+  ],
+  "wrong": 1,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "51-sound-gems-4-together.png",
+  "group": "activity",
+  "note": "sound-gems: idle again, \"let's do it together\"",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "8",
+  "stars": "1",
+  "captions": [
+   "Let's do it together."
+  ],
+  "cards": [
+   "🦆"
+  ],
+  "hand": true,
+  "glow": [
+   "choice:right"
+  ],
+  "wrong": 1,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "52-dump-it-1-start.png",
+  "group": "activity",
+  "note": "dump-it: as it opens",
+  "phase": "activity",
+  "turn": "p2",
+  "pos": "14",
+  "stars": "2",
+  "captions": [
+   "Tap to tip the dirt."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "52-dump-it-2-show-how.png",
+  "group": "activity",
+  "note": "dump-it: ~3 s idle, the hand shows how",
+  "phase": "activity",
+  "turn": "p2",
+  "pos": "14",
+  "stars": "2",
+  "captions": [
+   "Tap to tip the dirt."
+  ],
+  "cards": [],
+  "hand": true,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "52-dump-it-3-hint.png",
+  "group": "activity",
+  "note": "dump-it: idle, the hint",
+  "phase": "activity",
+  "turn": "p2",
+  "pos": "14",
+  "stars": "2",
+  "captions": [
+   "Tap to tip the dirt."
+  ],
+  "cards": [],
+  "hand": true,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "52-dump-it-4-together.png",
+  "group": "activity",
+  "note": "dump-it: idle again, \"let's do it together\"",
+  "phase": "activity",
+  "turn": "p2",
+  "pos": "14",
+  "stars": "2",
+  "captions": [
+   "Tap to tip the dirt."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "53-rainbow-1-start.png",
+  "group": "activity",
+  "note": "rainbow: as it opens",
+  "phase": "activity",
+  "turn": "p2",
+  "pos": "18",
+  "stars": "3",
+  "captions": [
+   "Paint the rainbow."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "53-rainbow-2-show-how.png",
+  "group": "activity",
+  "note": "rainbow: ~3 s idle, the hand shows how",
+  "phase": "activity",
+  "turn": "p2",
+  "pos": "18",
+  "stars": "3",
+  "captions": [
+   "Paint the rainbow."
+  ],
+  "cards": [],
+  "hand": true,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "53-rainbow-3-hint.png",
+  "group": "activity",
+  "note": "rainbow: idle, the hint",
+  "phase": "activity",
+  "turn": "p2",
+  "pos": "18",
+  "stars": "3",
+  "captions": [
+   "Paint the rainbow."
+  ],
+  "cards": [],
+  "hand": true,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "60-find-name-1-start.png",
+  "group": "activity",
+  "note": "find-name: as it opens",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "4",
+  "stars": "0",
+  "captions": [
+   "Find your name, Jojo."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "60-find-name-2-show-how.png",
+  "group": "activity",
+  "note": "find-name: ~3 s idle, the hand shows how",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "4",
+  "stars": "0",
+  "captions": [
+   "Find your name, Jojo."
+  ],
+  "cards": [],
+  "hand": true,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "60-find-name-3-hint.png",
+  "group": "activity",
+  "note": "find-name: idle, the hint",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "4",
+  "stars": "0",
+  "captions": [
+   "Find your name, Jojo."
+  ],
+  "cards": [],
+  "hand": true,
+  "glow": [
+   "choice:right"
+  ],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "60-find-name-4-together.png",
+  "group": "activity",
+  "note": "find-name: idle again, \"let's do it together\"",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "4",
+  "stars": "0",
+  "captions": [
+   "Let's do it together."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [
+   "choice:right"
+  ],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "61-royal-add-up-1-start.png",
+  "group": "activity",
+  "note": "royal-add-up: as it opens",
+  "phase": "activity",
+  "turn": "p2",
+  "pos": "10",
+  "stars": "1",
+  "captions": [
+   "How many jewels in all?"
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "61-royal-add-up-2-show-how.png",
+  "group": "activity",
+  "note": "royal-add-up: ~3 s idle, the hand shows how",
+  "phase": "activity",
+  "turn": "p2",
+  "pos": "10",
+  "stars": "1",
+  "captions": [
+   "How many jewels in all?"
+  ],
+  "cards": [],
+  "hand": true,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "61-royal-add-up-3-hint.png",
+  "group": "activity",
+  "note": "royal-add-up: idle, the hint",
+  "phase": "activity",
+  "turn": "p2",
+  "pos": "10",
+  "stars": "1",
+  "captions": [
+   "How many jewels in all?"
+  ],
+  "cards": [],
+  "hand": true,
+  "glow": [
+   "choice:right"
+  ],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "61-royal-add-up-4-together.png",
+  "group": "activity",
+  "note": "royal-add-up: idle again, \"let's do it together\"",
+  "phase": "activity",
+  "turn": "p2",
+  "pos": "10",
+  "stars": "1",
+  "captions": [
+   "Let's do it together."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [
+   "choice:right"
+  ],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "62-color-garage-1-start.png",
+  "group": "activity",
+  "note": "color-garage: as it opens",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "13",
+  "stars": "2",
+  "captions": [
+   "Find the matching door."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "62-color-garage-2-wrong.png",
+  "group": "activity",
+  "note": "color-garage: after one wrong tap (wobbled and faded)",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "13",
+  "stars": "2",
+  "captions": [
+   "Find the matching door."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 1,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "62-color-garage-3-hint.png",
+  "group": "activity",
+  "note": "color-garage: idle, the hint",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "13",
+  "stars": "2",
+  "captions": [
+   "Find the matching door."
+  ],
+  "cards": [],
+  "hand": true,
+  "glow": [
+   "choice:right"
+  ],
+  "wrong": 1,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "62-color-garage-4-together.png",
+  "group": "activity",
+  "note": "color-garage: idle again, \"let's do it together\"",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "13",
+  "stars": "2",
+  "captions": [
+   "Let's do it together."
+  ],
+  "cards": [],
+  "hand": true,
+  "glow": [
+   "choice:right"
+  ],
+  "wrong": 1,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "63-word-bridge-1-start.png",
+  "group": "activity",
+  "note": "word-bridge: as it opens",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "18",
+  "stars": "3",
+  "captions": [
+   "Find the same word."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "63-word-bridge-2-show-how.png",
+  "group": "activity",
+  "note": "word-bridge: ~3 s idle, the hand shows how",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "18",
+  "stars": "3",
+  "captions": [
+   "Find the same word."
+  ],
+  "cards": [],
+  "hand": true,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "63-word-bridge-3-hint.png",
+  "group": "activity",
+  "note": "word-bridge: idle, the hint",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "18",
+  "stars": "3",
+  "captions": [
+   "Find the same word."
+  ],
+  "cards": [],
+  "hand": true,
+  "glow": [
+   "choice:right"
+  ],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "63-word-bridge-4-together.png",
+  "group": "activity",
+  "note": "word-bridge: idle again, \"let's do it together\"",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "18",
+  "stars": "3",
+  "captions": [
+   "Let's do it together."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "90-portrait.png",
+  "group": "portrait",
+  "note": "phone held upright",
+  "captions": [
+   "Road Home."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [
+   "go:p1",
+   "go:p2"
+  ],
+  "wrong": 0,
+  "go": {
+   "p1": "buckle",
+   "p2": "buckle"
+  }
+ }
+]

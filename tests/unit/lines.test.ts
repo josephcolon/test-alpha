@@ -141,6 +141,11 @@ describe('voice-lines.json', () => {
     }
   });
 
+  it('keeps every line short enough to be a caption or card: 6 words or fewer', () => {
+    // Every line's text is also shown on screen (a caption, or the star card), and those hold 6 words at most.
+    for (const l of LINES) expect(wordCount(l.text), `${l.id}: "${l.text}"`).toBeLessThanOrEqual(6);
+  });
+
   it('has the numbers one to five', () => {
     expect(NUMBER_LINE_IDS).toEqual(['one', 'two', 'three', 'four', 'five']);
     for (const id of NUMBER_LINE_IDS) expect(findLine(LINES, id), id).toBeDefined();

@@ -66,7 +66,8 @@ const def: ActivityDef = {
     const { root, scope, rng } = ctx;
     const plate = plateNameFor(ctx.curriculum, state.patch.playerTwoName, nameOf('p2'));
     const round = planPlates(ctx.curriculum, ctx.level, rng, plate);
-    ctx.caption('act_find_name');
+    // The caption says the name only when the plate spells it, so the child is never asked to find a name that is not there.
+    ctx.caption(plate === nameOf('p2').trim().toUpperCase() ? 'act_find_name' : 'act_find_name_plain');
 
     const n = round.plates.length;
     const carH = (CAR_W * PLATE_CAR.h) / PLATE_CAR.w;

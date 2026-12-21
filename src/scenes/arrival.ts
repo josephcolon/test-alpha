@@ -132,8 +132,14 @@ export function createArrivalScene(
   // Characters stand on the ground line; they face right unless flipped.
   const charAnchorY = CHAR.groundY / CHAR.h;
   const half = (scale: number): number => (CHAR.w * scale) / 2;
-  /** Keep a whole character inside the field, whatever the anchor says. */
-  const insideX = (x: number, scale: number): number => clamp(x, half(scale), FIELD.w - half(scale));
+  /**
+   * Keep a whole character inside the field, whatever the anchor says, with a
+   * little air at the edge: on the smallest screen the field is the whole
+   * width, and a tail or ladder flush with the glass reads as cut off.
+   */
+  const EDGE_AIR = 14;
+  const insideX = (x: number, scale: number): number =>
+    clamp(x, half(scale) + EDGE_AIR, FIELD.w - half(scale) - EDGE_AIR);
 
   const truckScale = ARRIVAL.truck.scale;
   const truckFlip = !mirrored; // drives towards the garage

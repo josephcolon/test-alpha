@@ -1,8 +1,9 @@
 /*
  * The ride picker: a soft panel over one player's half of the field.
- * Tiles are 96 x 136 units, 18 apart, in the upper part of the panel: they end
- * (shadow included) above y 250, so none of them lies over the big button the
- * player has just tapped to open the picker. Only transform and opacity animate.
+ * Tiles are 96 x 130 units, 18 apart, in the upper part of the panel: they
+ * start 18 units below the player's turn banner (whose tap area reaches y 90),
+ * and end (shadow included) above y 250, so none of them lies over the big
+ * button the player has just tapped to open the picker. Only transform and opacity animate.
  */
 .rh-ride-picker {
   position: absolute;
@@ -10,7 +11,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding-top: 3.2rem;
+  padding-top: 4.3rem;
   border-radius: 3.4rem;
   /*
    * Opaque, so the big button underneath cannot show through as a smudge, and
@@ -45,7 +46,7 @@
   position: relative;
   flex: none;
   width: 9.6rem;
-  height: 13.6rem;
+  height: 13rem;
 }
 /* A soft patch of the player's colour behind each ride, so that a pale ride still stands out. */
 .rh-ride-tile::after {

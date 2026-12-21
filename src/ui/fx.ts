@@ -33,7 +33,7 @@ export function press(node: Element, scope?: Scope): Promise<void> {
   return animate(
     node,
     [{ transform: 'scale(1)' }, { transform: 'scale(0.94)', offset: 0.4 }, { transform: 'scale(1)' }],
-    { duration: 260, easing: EASE, hold: false },
+    { duration: 300, easing: EASE, hold: false },
     scope,
   );
 }

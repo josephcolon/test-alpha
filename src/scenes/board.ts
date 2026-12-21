@@ -656,16 +656,19 @@ export function createBoardView(scope: Scope): BoardView {
     pos = to;
     const lead = tokens[who];
     const follow = tokens[other(who)];
-    const leadMs = passed ? LEAP_MS : HOP_MS;
+    // Motion slows as the day winds down (decision 89): a hop takes 480 ms at noon and 600 ms at dusk.
+    const hopMs = Math.round(HOP_MS * (1 + 0.25 * progress));
+    const followMs = Math.round(FOLLOW_DELAY_MS * (1 + progress));
+    const leadMs = passed ? LEAP_MS : hopMs;
     const jobs: Array<Promise<void>> = [];
     if (passed) {
       // The turn passed: the new leader stands behind and hops over the other.
       follow.el.style.zIndex = depth(follow, point(follow.idx).y);
       jobs.push(move(lead, to, { duration: LEAP_MS, lift: LEAP_LIFT, over: true, lightTo: to }));
     } else {
-      jobs.push(move(lead, to, { duration: HOP_MS, lift: HOP_LIFT, lightTo: to }));
+      jobs.push(move(lead, to, { duration: hopMs, lift: HOP_LIFT, lightTo: to }));
     }
-    jobs.push(move(follow, to - 1, { duration: HOP_MS, lift: HOP_LIFT, delay: FOLLOW_DELAY_MS }));
+    jobs.push(move(follow, to - 1, { duration: hopMs, lift: HOP_LIFT, delay: followMs }));
     // A star the convoy has left goes back to its pad; one it lands on steps ahead.
     const star = stars.find((s) => s.status === 'road' && s.space === to);
     for (const s of stars) if (s.status === 'road') standStar(s, false);

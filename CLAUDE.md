@@ -13,7 +13,7 @@ The game has one job: **a calm ten minutes that two tired children can share wit
 - Look: flat pastel shapes, chunky and rounded, soft shadows, **no hard black outlines**. Friendly vehicles and animals with big simple eyes. World and characters are original art drawn in SVG. Emoji only for the small picture cards inside activities, and only when unambiguous; a picture a child would name with a different word is worse than no picture.
 - No insects or spiders anywhere, backgrounds included. No storms, no scary faces, no blaring sirens (the fire truck's light may turn; its sound is a soft two-note chime).
 - Praise effort and teamwork, briefly ("You kept trying." "Good teamwork."). Never "smart".
-- Children see very little text. Captions are 6 words or fewer. All text uses the self-hosted Andika font (single-storey a and g), lowercase by default. Text colour is the soft `--ink`, never pure black.
+- Children see very little text. Captions are 6 words or fewer. All text uses the self-hosted Andika font (single-storey a and g). Learning text (letters, words, planks, gems) is lowercase by default; captions are short sentences in sentence case (DECISIONS 82). Text colour is the soft `--ink`, never pure black.
 - Everything is original (or CC0 with the licence noted). No existing characters, brands, logos or licensed music.
 
 ## Sound

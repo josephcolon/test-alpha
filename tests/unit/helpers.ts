@@ -267,9 +267,11 @@ export function shouldAccept(state: GameState, ev: GameEvent): boolean {
   if (ev.type === 'RESET') return true;
   if (state.phase === 'title') {
     if (ev.type === 'START') return state.ready !== null;
-    if (ev.type !== 'BUCKLE' || state.ready !== null) return false;
+    if (ev.type !== 'BUCKLE') return false;
     const mine = state.buckled[ev.player];
     const theirs = state.buckled[ev.player === 'p1' ? 'p2' : 'p1'];
+    // A solo ride about to start still takes the other player in (decision 43).
+    if (state.ready !== null) return state.ready.solo !== null && state.ready.solo !== ev.player && mine === null;
     return mine === null || (theirs === null && ev.at - mine >= SOLO_WAIT_MS);
   }
   if (ev.type !== ACCEPTS[state.phase]) return false;

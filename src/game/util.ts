@@ -3,6 +3,7 @@ import type { Scope } from '../core/time';
 import type { PlayerId, Side, TripPlan } from '../core/types';
 import type { Point } from '../hud';
 import type { BoardPlan } from '../scenes/board';
+import { progressFraction } from '../engine';
 import { playerAt, sideOf, state } from '../state';
 import type { Game } from './types';
 
@@ -29,6 +30,13 @@ export function hint(g: Game, s: Scope, where: () => Point | null, opts: { first
   g.hud.hand.loop(where, { firstMs: opts.firstMs, everyMs: opts.everyMs ?? 3600 });
   s.add(() => g.hud.hand.stop());
 }
+
+/**
+ * A beat that lengthens as the day winds down: `ms` at the start of the road,
+ * `ms * (1 + more)` at home. The trip gets calmer towards dusk instead of
+ * keeping the same brisk rhythm all afternoon (it is still a beat, never a countdown).
+ */
+export const duskMs = (g: Game, ms: number, more: number): number => Math.round(ms * (1 + more * progressFraction(g.state)));
 
 /** Sounds lean gently towards the player they belong to. */
 export const panOf = (player: PlayerId): number => (sideOf(player) === 'left' ? -0.5 : 0.5);

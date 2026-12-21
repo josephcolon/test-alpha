@@ -148,7 +148,16 @@ describe('buckling up', () => {
       expect(reduce(both, ev)).toBe(both);
     }
     const solo = run(initialState(), buckle('p1', 0), buckle('p1', SOLO_WAIT_MS));
-    for (const ev of [buckle('p1', 99_999), buckle('p2', 99_999)]) expect(reduce(solo, ev)).toBe(solo);
+    expect(reduce(solo, buckle('p1', 99_999))).toBe(solo);
+  });
+
+  it('a solo ride that has not started yet still takes the other player in (decision 43)', () => {
+    const solo = run(initialState(), buckle('p1', 0), buckle('p1', SOLO_WAIT_MS));
+    const joined = reduce(solo, buckle('p2', SOLO_WAIT_MS + 100));
+    expect(joined.ready).toEqual({ solo: null });
+    expect(joined.buckled).toEqual({ p1: 0, p2: SOLO_WAIT_MS + 100 });
+    // Once both are in, nothing more changes.
+    for (const ev of [buckle('p1', 99_999), buckle('p2', 99_999)]) expect(reduce(joined, ev)).toBe(joined);
   });
 
   it('a clock that runs backwards never starts a solo ride', () => {

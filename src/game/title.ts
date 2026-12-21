@@ -115,16 +115,32 @@ function watchSolo(g: Game): void {
 function startTrip(g: Game): void {
   const ready = g.state.ready;
   if (!ready) return;
+  if (L(g).picking?.p1 || L(g).picking?.p2) {
+    // A picker opened during the beat: start once it has closed.
+    L(g).starting = false;
+    return;
+  }
   g.dispatch({ type: 'START', plan: g.plan(ready.solo) });
 }
 
-/** Both belts are clicked (or one rides alone): after a beat for the click, the trip begins. */
+/**
+ * Both belts are clicked (or one rides alone): after a beat for the click, the
+ * trip begins. A ride picker that is still open is never pulled away: the trip
+ * waits until it has closed (it closes by itself if nobody chooses).
+ */
 function maybeStart(g: Game, s: Scope): void {
   const l = L(g);
   if (!g.state.ready || l.starting) return;
+  if (l.picking?.p1 || l.picking?.p2) return;
   l.starting = true;
   g.hud.hand.stop();
   s.after(BUCKLED_BEAT_MS, () => startTrip(g), 'anim');
+}
+
+/** True when `player` has not buckled up yet and the other player's solo ride has not started: they may still join. */
+function joinsSolo(g: Game, player: PlayerId): boolean {
+  const { ready, buckled } = g.state;
+  return ready !== null && ready.solo === other(player) && buckled[player] === null;
 }
 
 function buckle(g: Game, player: PlayerId): void {
@@ -158,10 +174,12 @@ async function pickRide(g: Game, player: PlayerId, thenBuckle: boolean): Promise
   if (ride === null) {
     // Nobody chose: the usual ride will do, and the picker is offered again next time.
     l.skipPicker = { ...l.skipPicker, [player]: true };
-    return;
+  } else {
+    updateProgress((p) => ({ ...p, rides: { ...p.rides, [player]: ride } }));
+    if (thenBuckle) buckle(g, player);
   }
-  updateProgress((p) => ({ ...p, rides: { ...p.rides, [player]: ride } }));
-  if (thenBuckle) buckle(g, player);
+  // Both may already be buckled, waiting only for this picker to close.
+  if (s.alive) maybeStart(g, s);
 }
 
 export const title: PhaseDef = {
@@ -229,6 +247,12 @@ export const title: PhaseDef = {
     const l = L(g);
     if (l.resting) {
       g.notNow(player);
+      return;
+    }
+    if (joinsSolo(g, player)) {
+      // A solo ride is about to start and the other player has just come: they buckle up and ride too,
+      // with their usual ride (the banner still offers the picker on the next trip).
+      buckle(g, player);
       return;
     }
     if (g.state.ready) return;

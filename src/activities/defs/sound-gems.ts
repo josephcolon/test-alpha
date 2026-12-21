@@ -6,7 +6,7 @@
 import { pictureSvg } from '../../art';
 import { knownLetters, soundTargets } from '../../content/curriculum';
 import { el, esc, U } from '../../core/dom';
-import type { Rng } from '../../core/rng';
+import { makeRng, type Rng } from '../../core/rng';
 import type { Curriculum, PictureRef } from '../../core/types';
 import { popIn } from '../../ui/fx';
 import { gemSvg } from '../draw';
@@ -47,18 +47,25 @@ export interface GemRound {
 
 const drawable = (p: PictureRef): boolean => Boolean(p.emoji) || (p.art ? pictureSvg(p.art) !== null : false);
 
-/** Choose the target letter, its picture and two wrong letters. Pure apart from the rng. */
+/** Letters of this week that may be a wrong gem for `letter`. */
+const wrongFor = (c: Curriculum, letter: string): string[] =>
+  knownLetters(c).filter((l) => l !== letter && !(SAME_SOUND[letter] ?? '').includes(l) && l.length === 1);
+
+/**
+ * Choose the target letter, its picture and two wrong letters. Pure apart from
+ * the rng. Every gem is a letter of this week: a letter the grown-up removed
+ * is never shown, not even as a wrong choice (decision 53), so a target needs
+ * two other letters to stand beside it. Null when no letter has them.
+ */
 export function planRound(c: Curriculum, level: number, rng: Rng): GemRound | null {
   const usable = (l: string): PictureRef[] => (c.bank.firstSounds[l] ?? []).filter(drawable);
-  const targets = soundTargets(c).filter((l) => usable(l).length > 0);
+  const targets = soundTargets(c).filter((l) => usable(l).length > 0 && wrongFor(c, l).length >= 2);
   if (targets.length === 0) return null;
   const newest = c.playerOne.newestLetter;
   const letter = targets.includes(newest) && rng.chance(0.4) ? newest : rng.pick(targets);
   const picture = rng.pick(usable(letter));
 
-  const pool = rng.shuffle(
-    knownLetters(c).filter((l) => l !== letter && !(SAME_SOUND[letter] ?? '').includes(l) && l.length === 1),
-  );
+  const pool = rng.shuffle(wrongFor(c, letter));
   const wrong: string[] = [];
   const take = (ok: (l: string) => boolean): void => {
     for (const l of pool) {
@@ -74,11 +81,6 @@ export function planRound(c: Curriculum, level: number, rng: Rng): GemRound | nu
     take((l) => alike(l, letter));
   }
   take(() => true);
-  // A fallback alphabet for a very small curriculum.
-  for (const l of 'smtapn') {
-    if (wrong.length >= 2) break;
-    if (l !== letter && !wrong.includes(l)) wrong.push(l);
-  }
   return { letter, picture, letters: rng.shuffle([letter, ...wrong.slice(0, 2)]) };
 }
 
@@ -96,6 +98,7 @@ const def: ActivityDef = {
   id: 'sound-gems',
   track: 'p1',
   kind: 'learning',
+  playable: (c) => planRound(c, 1, makeRng(1)) !== null,
 
   async run(ctx) {
     const { root, scope, rng } = ctx;

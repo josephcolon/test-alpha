@@ -9,7 +9,7 @@ import { other, type PlayerId } from '../core/types';
 import { currentRoll, isAuto, progressFraction } from '../engine';
 import { sideOf } from '../state';
 import type { Game, PhaseDef } from './types';
-import { boardPlan, caption, countPoint, during, goPoint, halfPoint, hint, panOf, respondToken, rollOpts } from './util';
+import { boardPlan, caption, countPoint, duskMs, during, goPoint, halfPoint, hint, panOf, respondToken, rollOpts } from './util';
 
 /** The convoy takes a stalled hop by itself after this long. */
 const AUTO_HOP_MS = 5000;
@@ -46,9 +46,9 @@ export const announce: PhaseDef = {
 
     const first = trip.firstRoller;
     await s.wait(300);
-    await during(s, hud.card.show({ lineId: lineFor('starts', first), portrait: first, holdMs: 2200 }));
+    await during(s, hud.card.show({ lineId: lineFor('starts', first), portrait: first, holdMs: 2600 }));
     if (trip.solo === null) {
-      await during(s, hud.card.show({ lineId: lineFor('next', other(first)), portrait: other(first), holdMs: 2200 }));
+      await during(s, hud.card.show({ lineId: lineFor('next', other(first)), portrait: other(first), holdMs: 2600 }));
     }
     // Long enough to be read before the first "your turn" takes its place.
     caption(g, 'off_we_go', { ms: 2600 });
@@ -69,16 +69,18 @@ export const awaitGo: PhaseDef = {
     hud.halves.setActive(null);
     hud.banner.show(turn, 'turn');
     hud.go[other(turn)].setState('asleep');
-    hud.go[turn].setState('go');
 
     if (isAuto(g.state, turn)) {
-      // Nobody sits here: the character rolls for itself.
+      // Nobody sits here: the character rolls for itself. Its button does not glow or bob, so a seat
+      // nobody holds never looks like it is asking someone to press it.
+      hud.go[turn].setState('buckled');
       await s.idle(SIBLING_GO_MS);
       hud.go[turn].press();
       g.dispatch({ type: 'GO', player: turn });
       return;
     }
 
+    hud.go[turn].setState('go');
     caption(g, lineFor('turn', turn), { ms: 3200 });
     const early = g.memory.goHelp[turn] < EARLY_TURNS;
     g.memory.goHelp[turn] += 1;
@@ -186,9 +188,11 @@ export const awaitHop: PhaseDef = {
 
   half(g, side, point) {
     const { turn } = g.state;
+    const tok = g.board.tokenAt(point.x, point.y);
     // The waiting player's own character answers a tap wherever the convoy stands; it never spends a hop.
-    if (g.board.tokenAt(point.x, point.y) === other(turn)) g.board.respond(other(turn));
-    else if (side === sideOf(turn) && !isAuto(g.state, turn)) hop(g, turn);
+    if (tok === other(turn)) g.board.respond(other(turn));
+    // The roller's own character hops them wherever it stands, even over on the other half.
+    else if ((side === sideOf(turn) || tok === turn) && !isAuto(g.state, turn)) hop(g, turn);
   },
 };
 
@@ -226,7 +230,8 @@ export const hopping: PhaseDef = {
       if (numberLine) void audio.say(numberLine);
       // The afternoon moves on with the convoy.
       board.setProgress(progressFraction(st));
-      await s.wait(240);
+      // The landing beat grows towards dusk (240 ms at noon, about 640 ms at home).
+      await s.wait(duskMs(g, 240, 1.7));
     }
     g.dispatch({ type: 'HOP_DONE' });
   },
@@ -238,8 +243,9 @@ export const hopping: PhaseDef = {
 
   half(g, side, point) {
     const { turn } = g.state;
-    if (g.board.tokenAt(point.x, point.y) === other(turn)) g.board.respond(other(turn));
-    else if (side === sideOf(turn)) queueHop(g);
+    const tok = g.board.tokenAt(point.x, point.y);
+    if (tok === other(turn)) g.board.respond(other(turn));
+    else if (side === sideOf(turn) || tok === turn) queueHop(g);
   },
 };
 
@@ -264,7 +270,8 @@ export const turnPass: PhaseDef = {
         caption(g, 'almost_home', { ms: 3200 });
         await s.wait(1500);
       } else {
-        await s.wait(500);
+        // The handover: the banner changes sides before the next button glows, more slowly late in the day.
+        await s.wait(duskMs(g, 800, 0.75));
       }
     }
     g.dispatch({ type: 'TURN_PASSED' });

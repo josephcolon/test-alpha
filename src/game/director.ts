@@ -20,6 +20,7 @@ import { clock, Scope } from '../core/time';
 import { PLAYERS, type GameEvent, type GameState, type Phase, type PlayerId, type TripDecor, type TripPlan } from '../core/types';
 import {
   canStartTrip,
+  isAuto,
   isWeekend,
   planTrip,
   progressFraction,
@@ -351,6 +352,12 @@ export function createDirector(): void {
     hasArrival: () => arrivalScene !== null,
     arrival,
     notNow(player) {
+      // On a solo ride nobody sits in the other seat. A child who comes late and presses it is not
+      // told "not now" for the whole trip: their character on the road gives them a small hello instead.
+      if (isAuto(state, player)) {
+        board.respond(player);
+        return;
+      }
       const now = clock.now();
       if (now - lastNotNow[player] < NOT_NOW_GAP_MS) return;
       lastNotNow[player] = now;

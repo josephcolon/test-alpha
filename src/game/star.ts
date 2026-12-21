@@ -9,7 +9,7 @@ import type { GameState, PlayerId, StarStop, TripDecor, Who } from '../core/type
 import { effectiveLevel, recordActivity } from '../engine';
 import { state as saved, updateProgress } from '../state';
 import type { PhaseDef } from './types';
-import { caption, convoyUnderCaption, during } from './util';
+import { caption, convoyUnderCaption, duskMs, during } from './util';
 
 /** The rainbow bridge stands this many spaces ahead of where it was painted. */
 const RAINBOW_AHEAD = 2;
@@ -50,10 +50,16 @@ export const starAnnounce: PhaseDef = {
     audio.sfx('starStop');
     await during(s, board.liftStar(index));
     hud.banner.show(star.owner, 'star');
-    await s.wait(400);
+    await s.wait(duskMs(g, 700, 0.4));
     await during(
       s,
-      hud.card.show({ lineId: starLine(star.owner), portrait: star.owner, star: star.owner, holdMs: 2400, low: convoyUnderCaption(g) }),
+      hud.card.show({
+        lineId: starLine(star.owner),
+        portrait: star.owner,
+        star: star.owner,
+        holdMs: duskMs(g, 2800, 0.25),
+        low: convoyUnderCaption(g),
+      }),
     );
     g.dispatch({ type: 'STAR_ANNOUNCED' });
   },
@@ -113,8 +119,9 @@ export const starAward: PhaseDef = {
       audio.sfx('star');
       await during(s, hud.flyStar(star.owner, from, { ...hud.rail.slotPoint(index), size: 30 }, { duration: 1000 }));
       hud.rail.land(index);
-      caption(g, 'star_earned', { ms: 2600 });
-      await s.wait(1400);
+      caption(g, 'star_earned', { ms: 3000 });
+      // Long enough to read "A star for the road home." before the next turn.
+      await s.wait(duskMs(g, 2000, 0.3));
     }
     g.dispatch({ type: 'STAR_AWARDED' });
   },

@@ -19,6 +19,7 @@ import { audio } from '../../audio';
 import { animate, EASE, motion } from '../../core/anim';
 import { el, U } from '../../core/dom';
 import { onTap } from '../../core/input';
+import { makeRng } from '../../core/rng';
 import { characterSvg } from '../../ui/character';
 import {
   BANNER,
@@ -57,10 +58,13 @@ const def: ActivityDef = {
   id: 'word-bridge',
   track: 'p1',
   kind: 'learning',
+  playable: (c) => planWordRound(c, 1, makeRng(1)) !== null,
 
   async run(ctx) {
     const { root, scope, rng } = ctx;
-    const round = planWordRound(ctx.curriculum, ctx.level, rng);
+    // A small week may not fill three planks: the round steps down a level rather than stand empty.
+    let round = null;
+    for (let lv = ctx.level; lv >= 1 && !round; lv -= 1) round = planWordRound(ctx.curriculum, lv, rng);
     ctx.caption(round?.mode === 'cvc' ? 'act_word_picture' : 'act_word_match');
     if (!round) return;
 

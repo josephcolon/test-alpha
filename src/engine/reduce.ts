@@ -75,9 +75,17 @@ const isPlayer = (p: unknown): p is PlayerId => p === 'p1' || p === 'p2';
 
 /** Title phase: a buckle tap. */
 function buckle(state: GameState, player: PlayerId, at: number): GameState {
-  if (state.ready || !isPlayer(player) || !Number.isFinite(at)) return state;
+  if (!isPlayer(player) || !Number.isFinite(at)) return state;
   const mine = state.buckled[player];
   const theirs = state.buckled[other(player)];
+  // A solo ride that is only about to start still takes the other player in:
+  // nobody who is here is left behind (decision 43), even in the click's beat.
+  if (state.ready) {
+    if (state.ready.solo === other(player) && mine === null) {
+      return { ...state, buckled: { ...state.buckled, [player]: at }, ready: { solo: null } };
+    }
+    return state;
+  }
   if (mine === null) {
     return { ...state, buckled: { ...state.buckled, [player]: at }, ready: theirs === null ? null : { solo: null } };
   }

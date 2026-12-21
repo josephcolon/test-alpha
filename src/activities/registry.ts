@@ -3,6 +3,7 @@
  * ActivityDef. Adding an activity is adding one file.
  */
 import type { ActivityKind } from '../core/types';
+import { curriculum } from '../state';
 import type { ActivityPools } from './index';
 import type { ActivityDef } from './kit';
 
@@ -18,9 +19,12 @@ export const findDef = (id: string): ActivityDef | undefined => defs.get(id);
 
 export const allDefs = (): ActivityDef[] => [...defs.values()];
 
+/** The activities as the trip planner groups them, leaving out any this week's curriculum cannot fill. */
 export function pools(): ActivityPools {
   const out: ActivityPools = { p1: { learning: [], delight: [] }, p2: { learning: [], delight: [] }, both: [] };
+  const c = curriculum();
   for (const def of [...defs.values()].sort((a, b) => a.id.localeCompare(b.id))) {
+    if (def.playable && !def.playable(c)) continue;
     if (def.track === 'both') out.both.push(def.id);
     else if (def.kind === 'learning') out[def.track].learning.push(def.id);
     else out[def.track].delight.push(def.id);

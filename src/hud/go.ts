@@ -262,7 +262,8 @@ export function createGoButton(scope: Scope, layer: HTMLElement, player: PlayerI
       await s.wait(340);
     }
     await popIn(f.text, s, 300);
-    await s.wait(1200);
+    // Long enough to count the dots (or the jewels) aloud before the button settles.
+    await s.wait(1700);
     if (!motion.reduced) {
       await animate(scaleEl, [{ transform: 'scale(1.5)' }, { transform: 'scale(1)' }], { duration: 450, easing: EASE }, s);
     }

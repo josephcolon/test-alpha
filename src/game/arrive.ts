@@ -66,6 +66,8 @@ function awaitTap(g: Game, s: Scope, player: PlayerId, lineId: string): Promise<
       if (done || !s.alive) return;
       done = true;
       hud.hand.stop();
+      // The ask has been answered: it leaves with the button's glow, so nothing invites a second tap.
+      hud.caption.hide();
       hud.go[player].setState('asleep');
       resolve();
     };
@@ -112,7 +114,7 @@ export const arriveGarage: PhaseDef = {
     await s.wait(900);
     await awaitTap(g, s, 'p2', 'park_p2');
     await during(s, scene.playGarage());
-    await s.wait(900);
+    await s.wait(1300);
     g.dispatch({ type: 'ARRIVE_STEP_DONE' });
   },
 };
@@ -127,7 +129,7 @@ export const arriveStable: PhaseDef = {
     const scene = await openArrival(g, s, 'stable');
     await awaitTap(g, s, 'p1', 'stable_p1');
     await during(s, scene.playStable());
-    await s.wait(900);
+    await s.wait(1300);
     g.dispatch({ type: 'ARRIVE_STEP_DONE' });
   },
 };
@@ -158,7 +160,7 @@ export const arriveStars: PhaseDef = {
       ),
     );
     // Time to read it, and for the high five.
-    await s.wait(3600);
+    await s.wait(4400);
     g.dispatch({ type: 'ARRIVE_STEP_DONE' });
   },
 };

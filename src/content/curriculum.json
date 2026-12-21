@@ -26,15 +26,13 @@
         { "word": "moon", "emoji": "🌙" },
         { "word": "mouse", "emoji": "🐭" },
         { "word": "monkey", "emoji": "🐵" },
-        { "word": "milk", "emoji": "🥛" },
         { "word": "mermaid", "emoji": "🧜‍♀️" },
         { "word": "mushroom", "emoji": "🍄" }
       ],
       "a": [
         { "word": "apple", "emoji": "🍎" },
         { "word": "astronaut", "emoji": "🧑‍🚀" },
-        { "word": "ambulance", "emoji": "🚑" },
-        { "word": "ax", "emoji": "🪓" }
+        { "word": "ambulance", "emoji": "🚑" }
       ],
       "s": [
         { "word": "sun", "emoji": "☀️" },
@@ -71,7 +69,6 @@
       "n": [
         { "word": "nose", "emoji": "👃" },
         { "word": "nest", "emoji": "🪺" },
-        { "word": "ninja", "emoji": "🥷" },
         { "word": "necklace", "art": "necklace" }
       ],
       "c": [

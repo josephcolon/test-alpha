@@ -60,7 +60,8 @@ src/
 scripts/                  vo-check, vo-script, make-icons, vite-vo-manifest
 tests/unit/               vitest: engine, adaptation, resume, layout, curriculum, demo hand, panel, keepsake,
                           and one file per activity's round planning (<id>.test.ts)
-tests/e2e/                (planned) Playwright (WebKit): trip bots, layout checks, mute audit, offline
+tests/e2e/                Playwright (WebKit, plus Chromium for multi-touch and offline): trip bots, layout
+                          audit, mashing, resume, offline (section 3.7)
 dev/                      lane harness pages (art sheet, single activity), dev only
 ```
 
@@ -129,6 +130,36 @@ Pure functions returning SVG markup strings, exported from `src/art/index.ts`. C
 - `window.__rh.getState()` returns the current `GameState`; `window.__rh.dispatch(event)` exists in development and with `?fast=1` or `?debug=1`.
 - Buttons: `[data-tap="go"][data-player][data-side][data-state]`, `[data-tap="lock"]`, activity choices `[data-tap="choice"][data-correct]`, the activity root `[data-activity="<id>"]`.
 - URL flags: `?seed=`, `?fast=1`, plus `?fresh=1`, `?day=weekday|weekend`, `?style=cozy|mixed|school`, `?safe=l,r,b` for the bots.
+
+### 3.7 Tests
+
+Unit tests (`tests/unit`, vitest, `npm test`) cover the pure code: the engine reducer, planner, adaptation, sitting and trip limits, resume, saved-state loading, layout geometry, curriculum and panel edits, keepsakes, voice lines and captions, the demo hand, a purity check (no DOM in pure modules) and one file per activity's round planning.
+
+End-to-end tests (`tests/e2e`, Playwright) run the production build through `vite preview`. The config builds and serves it itself. Two projects: `webkit` (every spec not tagged `@chromium`; WebKit automation is single-touch, so the bot dispatches PointerEvents in the page) and `chromium-touch` (only `@chromium` specs: real multi-touch through CDP, and the network-off trip).
+
+| Spec | What it covers |
+| --- | --- |
+| `coverage.spec.ts` | No browser. The trip matrix, as the pure planner predicts it, opens all thirteen activities and plays each one wrong-first somewhere; every matrix trip has a sound plan. |
+| `trips.spec.ts` | Whole trips at `?fast=1` in cozy, mixed and school at 667x375, 844x390, 932x430 and 1920x1080, with random and deliberately wrong inputs; solo rides for each player, swapped sides, a weekend start. Each must reach the rest with five stars, no errors, and exactly the planned road and activities. |
+| `layout.spec.ts` | Three trips (all thirteen activities) at each size, and at 844x390 and 932x430 with simulated safe-area insets. Every new screen is measured: targets >= 80 units, GO >= 104, gaps >= 18, grown-up controls >= 44 px, no text overflow, captions of six words or fewer, and with insets every target clear of them and 24 units above the bottom. Plus the portrait "turn me sideways" card. `RH_LAYOUT_SHOTS=1` saves a screenshot per screen. |
+| `mash.spec.ts` | WebKit: pointer storms in every phase while a trip plays; an in-page watcher checks turns alternate, no roll is hopped past and the convoy only moves forward. A single child starting a solo ride and mashing. Chromium (`@chromium`): ten real touches at once in every phase. |
+| `resume.spec.ts` | Reloading at every kind of moment resumes the same turn and the trip completes; more than 30 minutes away starts fresh, less resumes; backgrounding pauses and coming back carries on. |
+| `offline.spec.ts` | Online, a whole trip requests nothing from any other origin; the precache holds everything a trip loads (WebKit). Chromium (`@chromium`): the precached build plays a whole trip with the network off. |
+| `pace.spec.ts` | Skipped unless `RH_PACE=1`. Plays trips at a small child's speed at real timing (minutes each) and reports how long each part takes. |
+
+Helpers: `bot.ts` (the trip bot), `matrix.ts` (the trip matrix and the planner's prediction), `lifecycle.ts` (backgrounding, freezing, the invariant watcher, pointer storms).
+
+How to run:
+
+```
+npm run typecheck && npm test && npm run vo:check
+npx playwright test --trace off --workers 2             # everything, both projects (about 18 min on 4 shared cores)
+npm run e2e:quick                                       # the @quick subset in WebKit
+npx playwright test trips --trace off --project=webkit  # one spec
+RH_PACE=1 npx playwright test pace --trace off          # the child-speed pace run
+```
+
+Settings: `RH_PORT` (preview port, default 4173; outside CI a server already on that port is reused, so pick a free one), `RH_OUTDIR` (build somewhere other than `dist/`), `RH_RESULTS` (results folder, default `test-results/e2e`; runs side by side need one each). Playwright's WebKit and Chromium must be installed (`npx playwright install webkit chromium`).
 
 ## 4. Order of work
 

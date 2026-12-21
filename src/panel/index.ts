@@ -17,7 +17,7 @@ import { BASE_CURRICULUM } from '../content/curriculum';
 import { el } from '../core/dom';
 import { clock, Scope } from '../core/time';
 import { type LevelSetting, type PlayerId, type RideStyle } from '../core/types';
-import { wakeRoad } from '../engine';
+import { applyTripLimit, wakeRoad } from '../engine';
 import {
   curriculum,
   DEFAULT_SETTINGS,
@@ -618,7 +618,11 @@ function tripsSection(scope: Scope, updaters: Updater[]): HTMLElement {
     'panel-trips',
     TRIP_CHOICES.map((n) => ({ value: n, label: String(n) })),
     () => state.settings.tripsPerSitting,
-    (v) => updateSettings({ tripsPerSitting: v }),
+    (v) => {
+      updateSettings({ tripsPerSitting: v });
+      // A sitting that has already had this many trips rests now.
+      updateProgress((p) => applyTripLimit(p, state.settings, Date.now()));
+    },
   );
   updaters.push(trips.update);
 

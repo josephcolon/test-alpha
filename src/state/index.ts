@@ -71,14 +71,33 @@ export function resetOnReload(what: PendingReset): void {
   save(KEYS.pending, what);
 }
 
-function merge<T extends object>(base: T, saved: Partial<T> | null | undefined): T {
+/**
+ * True when a saved value has the shape of the default it replaces. A damaged
+ * or older save can hold null where an object belongs, or a number where a
+ * name belongs; such a value is left out and the default stays, so start-up
+ * never breaks on it. A null default takes anything (a ride, a name not set
+ * yet). Under a `mixed` key (a level is 'auto' or 1-3) any plain value fits.
+ */
+function fits(base: unknown, value: unknown, mixed: boolean): boolean {
+  if (base === null) return true;
+  if (Array.isArray(base)) return Array.isArray(value);
+  if (typeof base === 'object') return value !== null && typeof value === 'object' && !Array.isArray(value);
+  if (mixed) return value === null || typeof value !== 'object';
+  return typeof value === typeof base;
+}
+
+/** Keys whose values may be of more than one plain type. */
+const MIXED_KEYS = new Set(['level']);
+
+function merge<T extends object>(base: T, saved: Partial<T> | null | undefined, mixed = false): T {
   const out = { ...base } as Record<string, unknown>;
-  if (saved && typeof saved === 'object') {
+  if (saved && typeof saved === 'object' && !Array.isArray(saved)) {
     for (const [k, v] of Object.entries(saved)) {
       const b = (base as Record<string, unknown>)[k];
       if (v === undefined) continue;
-      if (b && typeof b === 'object' && !Array.isArray(b) && v && typeof v === 'object' && !Array.isArray(v)) {
-        out[k] = { ...(b as object), ...(v as object) };
+      if (k in base && !fits(b, v, mixed)) continue;
+      if (b && typeof b === 'object' && !Array.isArray(b)) {
+        out[k] = merge(b as object, v as object, MIXED_KEYS.has(k));
       } else {
         out[k] = v;
       }

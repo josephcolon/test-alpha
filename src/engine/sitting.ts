@@ -23,9 +23,15 @@ const KIND_ORDER: Record<KeepsakeKind, number> = { flowerBox: 0, flag: 1, tireSw
 /** Every keepsake kind, in a fixed order (so a seed always offers the same three). */
 export const KEEPSAKE_KINDS = Object.keys(KIND_ORDER) as KeepsakeKind[];
 
-/** False while the road is resting. */
+/**
+ * False while the road is resting. A rest can never have more than REST_MS
+ * left: one that claims more was set while the device clock ran ahead, and
+ * once the clock is put right it is over (it would otherwise last as long as
+ * the clock was wrong).
+ */
 export function canStartTrip(progress: Progress, now: number): boolean {
-  return now >= progress.sitting.restUntil;
+  const until = progress.sitting.restUntil;
+  return now >= until || until - now > REST_MS;
 }
 
 /**
@@ -53,6 +59,18 @@ export function recordTripFinished(progress: Progress, settings: Settings, now: 
       restUntil: rests ? now + REST_MS : sitting.restUntil,
     },
   };
+}
+
+/**
+ * Call when the grown-up changes the trips per sitting. A sitting that has
+ * already had as many trips as the new limit allows rests now, as it would
+ * have done had the limit been set before; otherwise nothing changes.
+ */
+export function applyTripLimit(progress: Progress, settings: Settings, now: number): Progress {
+  const { sitting } = progress;
+  const limit = settings.tripsPerSitting;
+  if (limit <= 0 || sitting.count < limit || now - sitting.lastEndedAt > SITTING_GAP_MS) return progress;
+  return { ...progress, sitting: { ...sitting, count: 0, restUntil: now + REST_MS } };
 }
 
 /** A grown-up wakes the road: the rest ends and a new sitting begins. */

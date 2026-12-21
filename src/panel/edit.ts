@@ -5,6 +5,7 @@
  */
 import { soundTargets } from '../content/curriculum';
 import type { Curriculum, CurriculumPatch, Progress } from '../core/types';
+import { canStartTrip } from '../engine';
 
 const uniq = <T>(items: T[]): T[] => [...new Set(items)];
 const without = <T>(items: T[], item: T): T[] => items.filter((x) => x !== item);
@@ -141,7 +142,7 @@ export function coverCrop(w: number, h: number): { sx: number; sy: number; size:
 /** Whether the road is resting, and until when (wall-clock ms). */
 export function restStatus(progress: Progress, now: number): { resting: boolean; until: number } {
   const until = progress.sitting.restUntil;
-  return { resting: now < until, until };
+  return { resting: !canStartTrip(progress, now), until };
 }
 
 /** Trips per sitting the panel offers. */

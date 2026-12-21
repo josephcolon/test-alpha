@@ -306,7 +306,8 @@ export function createStarRail(scope: Scope, layer: HTMLElement): StarRail {
 
 /* ---------- Lock and the muted-speaker mark ---------- */
 
-const LOCK = { w: 52, h: 44, ring: 28 } as const;
+// 46 units high so the hold area is 44 px even on the smallest screen (scale 0.96).
+const LOCK = { w: 52, h: 46, ring: 28 } as const;
 
 export function createLock(scope: Scope, layer: HTMLElement, onLock: () => void): void {
   const c = ZONES.lock;

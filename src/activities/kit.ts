@@ -73,6 +73,12 @@ export interface ActivityDef {
   id: string;
   track: PlayerId | 'both';
   kind: ActivityKind;
+  /**
+   * False when this week's curriculum leaves the activity nothing to ask (the
+   * grown-up removed too many letters or words). The trip planner then picks
+   * another stop instead of opening an empty one. Omitted means always playable.
+   */
+  playable?(c: Curriculum): boolean;
   run(ctx: ActivityCtx): Promise<ActivityOutcome | void>;
 }
 
