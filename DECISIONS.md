@@ -48,3 +48,28 @@ Calls made where the brief left room, each made for a calm ten minutes that two 
 30. **The garage door comes down like a sleepy eyelid**: far enough to tuck the truck in, not so far that its face and the blanket on its hood are hidden.
 31. **Captions sit in one place**, a paper pill just under the star rail, on the board and in activities. The turn banner, lock and star rail stay visible above every scene.
 32. **Changing ride later** is done from the player's own name banner on the title screen; the first time, the first tap on the big button opens the picker and the pick also buckles up.
+
+## Added with the director
+
+33. **Captions step aside.** The standard place is still the pill under the star rail. While the convoy stands on the far road the caption rests just below that road instead, and at the house it rests on the path between the two buttons, so a caption never covers the characters, the roof or its stars. The title's "buckle up" follows the same rule.
+34. **The hop count never enters the sky band.** It pops above the leader's head; on the far road, where that would cover the star rail, it pops just ahead of the leader instead.
+35. **The title shows the road of the trip to come.** One seed is drawn per trip, so the road on the title screen is the road that is driven. A solo ride keeps that road and only recolours the stars.
+36. **A lone rider rolls first**, and a solo ride leaves the alternating starter alone.
+37. **The button that shows the roll hops too.** It lies in its player's half, and a small player taps what glows. The waiting player's sleeping button only tilts, at most once every half second however many fingers land on it.
+38. **Only your own character answers your tap**, so nobody can set off the other player's truck or unicorn.
+39. **A ride picker that closes by itself changes nothing.** The next tap on the big button buckles up with the usual ride, and the picker is offered again on the next trip.
+40. **A trip counts once the convoy is home**, not after the ritual: the sitting limit holds even if the phone is put down during the arrival.
+41. **"Almost home." is said once, as the convoy leaves the fourth star.**
+42. **`?fresh=1` wipes everything on the device** (saved trip, rides, levels, sitting count), so every bot run starts as a first run. Half an hour with the page hidden but not closed also starts fresh at the title.
+
+## Added after the director review
+
+43. **Nobody who is here is left behind.** A ride alone is offered only after six seconds with no sign of the other player: an open ride picker, or any touch on their own button or banner, starts that wait again. The glow must have been up for a second before a tap on it counts, and while it is up the hand still shows the empty seat's button too.
+44. **Hop taps are kept, not dropped.** Taps by the roller while a hop is playing become the next hops of the same roll (never more than the roll has left, never into the next roll), so tapping "one, two, three" at counting pace gives three hops.
+45. **The waiting player's character answers its tap anywhere**, with a small hop on the spot, and such a tap never spends the roller's hop. This narrows decision 38: on the roller's side a tap on the other character is treated as the waiting player's.
+46. **A trip saved during its last hop is counted when it resumes**, so decision 40 holds across a reload.
+47. **One caption size.** Board captions use the same large pill as the activities. The announcement card also steps down a little while the convoy is on the far road.
+48. **Corner portraits in activities are not cushions.** The characters stand on the ground with a soft shadow, so nothing that cannot be pressed looks like the big buttons.
+49. **The moon keeps out of the star rail's row** (high in the gap on the board, low over the garage at the house), and a star that flies home takes its rail slot with it, so the rail never shows un-earned outlines at the end.
+50. **"High five!" has a picture**: two open hands meet on the path above the line.
+51. **A pressed button that has nothing to do stays silent** unless it is asleep, in which case it tilts ("not now").

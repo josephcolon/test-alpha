@@ -503,6 +503,11 @@
   width: 3rem;
   height: 3rem;
   flex: none;
+  transition: opacity 300ms var(--ease);
+}
+/* Its star has flown home: the slot goes with it, leaving no empty outline behind. */
+.hud-rail__slot[data-gone='true'] {
+  opacity: 0;
 }
 .hud-rail__slot > span {
   position: absolute;
@@ -567,6 +572,10 @@
   margin-left: -0.85rem;
   color: var(--ink-soft);
   opacity: 0.75;
+  /* A pale disc behind the icon keeps it visible on the dusk sky as well as the afternoon one. */
+  border-radius: 50%;
+  background: rgba(255, 250, 240, 0.6);
+  box-shadow: 0 0 0 0.4rem rgba(255, 250, 240, 0.6);
 }
 .hud-lock__icon > svg,
 .hud-muted > svg {
@@ -593,6 +602,14 @@
   z-index: var(--z-top);
   opacity: 0;
 }
+/* Between the far and the middle road, clear of a convoy that stands on the far one. */
+.hud-caption[data-place='low'] {
+  top: 13.2rem;
+}
+/* On the path between the two big buttons (the arrival: see ARRIVAL.caption in the art). */
+.hud-caption[data-place='ground'] {
+  top: 29.9rem;
+}
 
 /* ---------- Announcement card ---------- */
 .hud-card-wrap {
@@ -605,6 +622,10 @@
   display: flex;
   align-items: center;
   justify-content: center;
+}
+/* Clear of the convoy and its lifted star while they stand on the far road. */
+.hud-card-wrap[data-place='low'] {
+  top: 13.4rem;
 }
 .hud-card {
   min-width: 30rem;
@@ -676,6 +697,25 @@
 }
 .hud-count[data-player='p2'] {
   color: var(--p2-deep);
+}
+
+/* ---------- The high five: two open hands and the ring where they meet ---------- */
+.hud-highfive {
+  z-index: var(--z-fx);
+  pointer-events: none;
+}
+.hud-highfive-ring {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 4.4rem;
+  height: 4.4rem;
+  margin: -2.2rem 0 0 -2.2rem;
+  border-radius: 50%;
+  border: 0.4rem solid var(--gold);
+  pointer-events: none;
+  will-change: transform;
+  z-index: var(--z-fx);
 }
 
 /* ---------- Top layer: flying stars and the demo hand ---------- */

@@ -92,13 +92,35 @@
   height: 100%;
   overflow: visible;
 }
-/* The helper waits quietly: smaller, on a paler cushion. */
-.act-portrait--helper {
-  --c: var(--c-soft);
-  opacity: 0.94;
+/*
+ * A portrait that is not a button must not look like one: the big buttons
+ * were in these corners a moment ago. The characters simply stand in the
+ * grass on a soft shadow, with no cushion to press.
+ */
+div.act-portrait {
+  background: none;
+  box-shadow: none;
+  pointer-events: none;
 }
-.act-portrait--helper .act-portrait-face {
-  background: rgba(255, 250, 240, 0.8);
+div.act-portrait .act-portrait-face {
+  background: none;
+}
+div.act-portrait .act-portrait-face::before {
+  content: '';
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  bottom: 9%;
+  height: 12%;
+  border-radius: 50%;
+  background: rgba(74, 68, 102, 0.12);
+}
+div.act-portrait .act-portrait-char {
+  position: relative;
+}
+/* The helper waits quietly: smaller. */
+.act-portrait--helper {
+  opacity: 0.94;
 }
 
 /* ---------- Effects ---------- */

@@ -2,7 +2,7 @@
  * The smaller HUD parts: half zones, turn banners, star rail, lock, caption,
  * announcement card, count pop and the flying star. Views only.
  */
-import { iconSvg, starStopSvg, starSvg } from '../art';
+import { iconSvg, PALM, palmSvg, starStopSvg, starSvg } from '../art';
 import { audio } from '../audio';
 import { line } from '../content/lines';
 import { animate, EASE, EASE_OUT, fade, motion } from '../core/anim';
@@ -210,7 +210,7 @@ export interface StarRail {
   setEarned(n: number): void;
   /** Fill slot i with a small pulse. */
   land(i: number): void;
-  /** Empty slot i at once. */
+  /** The star in slot i has left the rail: the whole slot fades away (it comes back with the next setEarned). */
   take(i: number): void;
   /** Centre of slot i in field units. */
   slotPoint(i: number): Point;
@@ -238,7 +238,7 @@ export function createStarRail(scope: Scope, layer: HTMLElement): StarRail {
   scope.add(() => root.remove());
 
   const count = (): void => {
-    root.dataset.earned = String(slots.filter((s) => s.slot.dataset.filled === 'true').length);
+    root.dataset.earned = String(slots.filter((s) => s.slot.dataset.filled === 'true' && s.slot.dataset.gone !== 'true').length);
   };
   const fill = (i: number, on: boolean): void => {
     const s = slots[i];
@@ -259,7 +259,10 @@ export function createStarRail(scope: Scope, layer: HTMLElement): StarRail {
   return {
     setOwners,
     setEarned(n) {
-      slots.forEach((_, i) => fill(i, i < n));
+      slots.forEach((s, i) => {
+        s.slot.dataset.gone = 'false';
+        fill(i, i < n);
+      });
     },
     land(i) {
       const s = slots[i];
@@ -280,7 +283,11 @@ export function createStarRail(scope: Scope, layer: HTMLElement): StarRail {
       );
     },
     take(i) {
-      fill(i, false);
+      const s = slots[i];
+      if (!s) return;
+      // No empty outline is left behind: a star that flies home has not been un-earned.
+      s.slot.dataset.gone = 'true';
+      count();
     },
     slotPoint(i) {
       const gap = (z.w - RAIL_SLOTS * RAIL_STAR) / (RAIL_SLOTS - 1);
@@ -354,14 +361,22 @@ export function createLock(scope: Scope, layer: HTMLElement, onLock: () => void)
 
 /* ---------- Caption ---------- */
 
+export type CaptionPlace = 'top' | 'low' | 'ground';
+
 export interface Caption {
-  /** Show a line in the standard place and say it (unless `say` is false). With `ms` it fades by itself after that much idle time. */
-  show(lineId: string, opts?: { ms?: number; say?: boolean }): void;
+  /**
+   * Show a line and say it (unless `say` is false). With `ms` it fades by itself after that much idle time.
+   * `place` is 'top' by default, the standard place under the star rail. 'low' rests the line below the far
+   * road, for when the convoy stands under the standard place; 'ground' rests it between the two big
+   * buttons, for the arrival, where the roof and its stars fill the top.
+   */
+  show(lineId: string, opts?: { ms?: number; say?: boolean; place?: CaptionPlace }): void;
   hide(): void;
 }
 
 export function createCaption(scope: Scope, layer: HTMLElement): Caption {
-  const node = el('div', { class: 'rh-caption rh-caption--top hud-caption', 'data-caption': '' });
+  // One size of caption everywhere: the board uses the same large pill as the activities.
+  const node = el('div', { class: 'rh-caption rh-caption--big rh-caption--top hud-caption', 'data-caption': '' });
   layer.append(node);
   scope.add(() => node.remove());
   let run: Scope | null = null;
@@ -391,6 +406,7 @@ export function createCaption(scope: Scope, layer: HTMLElement): Caption {
       shown = true;
       node.textContent = text;
       node.dataset.caption = lineId;
+      node.dataset.place = opts.place ?? 'top';
       fitCaption(node);
       if (fresh) void fade(node, 1, 300, s);
       node.style.opacity = '1';
@@ -400,12 +416,18 @@ export function createCaption(scope: Scope, layer: HTMLElement): Caption {
   };
 }
 
-/** A caption wider than the field shrinks instead of running off the screen. */
+/** The caption's type size in units (`rh-caption--big`), and the least room it keeps from a big button. */
+const CAPTION_SIZE = 28;
+const CAPTION_GAP = 18;
+
+/** A caption wider than its place shrinks instead of running off the screen or under a button. */
 function fitCaption(node: HTMLElement): void {
   node.style.fontSize = '';
-  const room = (FIELD.w - 24) * stage.u;
+  // On the ground the line rests between the two big buttons.
+  const units = node.dataset.place === 'ground' ? ZONES.goRight.x - (ZONES.goLeft.x + ZONES.goLeft.w) - 2 * CAPTION_GAP : FIELD.w - 24;
+  const room = units * stage.u;
   const need = node.getBoundingClientRect().width;
-  if (need > room) node.style.fontSize = U(Math.max(14, Math.floor((22 * room) / need)));
+  if (need > room) node.style.fontSize = U(Math.max(14, Math.floor((CAPTION_SIZE * room) / need)));
 }
 
 /* ---------- Announcement card ---------- */
@@ -416,6 +438,8 @@ export interface CardOpts {
   star?: Who;
   /** How long the card rests before it leaves (default 2400 ms). */
   holdMs?: number;
+  /** Rest a little lower, clear of a convoy (and its lifted star) on the far road. */
+  low?: boolean;
   say?: boolean;
 }
 
@@ -468,6 +492,7 @@ export function createCard(scope: Scope, layer: HTMLElement): Card {
         pics.childNodes.length ? pics : null,
         text,
       ]);
+      wrap.dataset.place = opts.low ? 'low' : 'mid';
       wrap.append(card);
       fitText(text, 28, 18);
       if (opts.say !== false) void audio.say(opts.lineId);
@@ -521,6 +546,60 @@ export function countPop(scope: Scope, layer: HTMLElement, n: number, x: number,
       { duration: 400, easing: EASE },
       s,
     );
+    s.dispose();
+  })();
+}
+
+/**
+ * The picture of a high five: two open hands come together over a field
+ * point, a small gold ring opens where they meet, and they fade. It is the
+ * visible twin of the spoken "High five!".
+ */
+export function highFive(scope: Scope, layer: HTMLElement, x: number, y: number): void {
+  const s = transient(scope);
+  const apart = 46;
+  // Together the hands lean in and overlap palm on palm, the way two raised hands meet.
+  const gap = 13;
+  const lean = -18;
+  const hands = ([-1, 1] as const).map((dir) => {
+    const node = sprite(palmSvg(), PALM.w, PALM.h, 0.5, 0.5);
+    node.classList.add('hud-highfive');
+    node.style.opacity = '0';
+    layer.append(node);
+    s.add(() => node.remove());
+    // The left hand is the drawing as it is; the right one is its mirror image.
+    const pose = (dx: number, tilt: number): string =>
+      `translate(${U(x + dir * dx)}, ${U(y)}) rotate(${dir * tilt}deg) scaleX(${-dir})`;
+    return { node, pose };
+  });
+  const ring = el('div', { class: 'hud-highfive-ring' });
+  ring.style.opacity = '0';
+  layer.append(ring);
+  s.add(() => ring.remove());
+  const ringAt = (scale: number): string => `translate(${U(x)}, ${U(y - 10)}) scale(${scale})`;
+
+  void (async () => {
+    if (motion.reduced) {
+      await Promise.all(hands.map((h) => animate(h.node, [{ transform: h.pose(gap, lean), opacity: 0 }, { transform: h.pose(gap, lean), opacity: 1 }], { duration: 400 }, s)));
+    } else {
+      await Promise.all(
+        hands.map((h) =>
+          animate(
+            h.node,
+            [
+              { transform: h.pose(apart, 6), opacity: 0 },
+              { transform: h.pose(apart - 6, 4), opacity: 1, offset: 0.35 },
+              { transform: h.pose(gap, lean), opacity: 1 },
+            ],
+            { duration: 600, easing: EASE },
+            s,
+          ),
+        ),
+      );
+      void animate(ring, [{ transform: ringAt(0.4), opacity: 0.9 }, { transform: ringAt(1.5), opacity: 0 }], { duration: 600, easing: EASE }, s);
+    }
+    await s.wait(1300);
+    await Promise.all(hands.map((h) => animate(h.node, [{ opacity: 1 }, { opacity: 0 }], { duration: 500, easing: EASE }, s)));
     s.dispose();
   })();
 }

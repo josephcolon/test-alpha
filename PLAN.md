@@ -121,8 +121,8 @@ Pure functions returning SVG markup strings, exported from `src/art/index.ts`. C
 
 ### 3.6 Test hooks
 
-- `<html data-phase data-turn data-pos data-stars data-scene>` reflects the engine on every change.
-- `window.__rh.getState()` returns the current `GameState`.
+- `<html data-phase data-turn data-pos data-stars data-scene data-solo data-resting>` reflects the engine on every change (`data-solo` is the rider or `none`; `data-resting` is `true` while the title shows the resting road).
+- `window.__rh.getState()` returns the current `GameState`; `window.__rh.dispatch(event)` exists in development and with `?fast=1` or `?debug=1`.
 - Buttons: `[data-tap="go"][data-player][data-side][data-state]`, `[data-tap="lock"]`, activity choices `[data-tap="choice"][data-correct]`, the activity root `[data-activity="<id>"]`.
 - URL flags: `?seed=`, `?fast=1`, plus `?fresh=1`, `?day=weekday|weekend`, `?style=cozy|mixed|school`, `?safe=l,r,b` for the bots.
 

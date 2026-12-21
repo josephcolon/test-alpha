@@ -101,6 +101,7 @@ const STAR_STEP_MS = 320;
 const FADE_MS = 600;
 const TOD_MS = 1500;
 const RESPOND_GAP_MS = 1200;
+const RESPOND_HOP_MS = 480;
 const TOUCH_RADIUS = 46;
 
 /** Where a character's feet are inside its box (0..1 from the top). */
@@ -848,6 +849,20 @@ export function createBoardView(scope: Scope): BoardView {
       if (tok.respondScope) drop(tok.respondScope);
       const sc = (tok.respondScope = sub());
       audio.sfx('tap', { gain: 0.3 });
+      // A small hop on the spot, so the answer can be seen at token size (not while the convoy is moving).
+      if (!motion.reduced && !tok.el.classList.contains('is-rolling')) {
+        const dir = tok.facing;
+        void animate(
+          tok.face,
+          [
+            { transform: `scaleX(${dir}) translateY(0)` },
+            { transform: `scaleX(${dir}) translateY(-9%)`, offset: 0.45 },
+            { transform: `scaleX(${dir}) translateY(0)` },
+          ],
+          { duration: RESPOND_HOP_MS, easing: EASE, hold: false },
+          sc,
+        );
+      }
       if (player === 'p2') {
         // The truck's lights blink twice.
         void (async () => {

@@ -478,8 +478,9 @@ export function todLayerSvg(which: 'golden' | 'dusk'): string {
         )
           .map(([x, y, r]) => circle(x, y, r, '#fff6d8', { opacity: 0.85 }))
           .join('') +
-        circle(222, 30, 9.5, '#fff6d8', { opacity: 0.92 }) +
-        circle(226, 27.4, 7.8, '#8a6cc0', { opacity: 0.5 })
+        // the moon rides high in the gap, above the star rail's row and larger than its stars
+        circle(222, 15, 11.5, '#fff6d8', { opacity: 0.92 }) +
+        circle(227, 12, 9.4, '#8a6cc0', { opacity: 0.5 })
       : '';
   const body =
     `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">${stops}</linearGradient></defs>` +

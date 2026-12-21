@@ -1,7 +1,13 @@
 /**
- * Game entry point. `startGame()` builds the scenes and HUD inside the stage
- * and hands control to the director. (Filled in by the shell lane.)
+ * Game entry point. `startGame()` builds the scenes and the HUD inside the
+ * stage and hands control to the director (see director.ts).
  */
+import { createDirector } from './director';
+
+let started = false;
+
 export function startGame(): void {
-  /* placeholder until the shell lands */
+  if (started) return;
+  started = true;
+  createDirector();
 }

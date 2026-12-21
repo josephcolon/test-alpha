@@ -73,6 +73,42 @@ export function handSvg(): string {
 }
 
 /* ------------------------------------------------------------------ */
+/* The open hand (for the high five)                                   */
+/* ------------------------------------------------------------------ */
+
+export const PALM = { w: 44, h: 54 } as const;
+
+function palmPieces(fill: string): string {
+  const finger = (x: number, top: number): string =>
+    `<path d="M${x} ${top}V34" fill="none" stroke="${fill}" stroke-width="8.400" stroke-linecap="round"/>`;
+  return (
+    // four fingers, the middle ones longest
+    finger(11.500, 15) +
+    finger(20, 8.500) +
+    finger(28.500, 9.500) +
+    finger(36.500, 15.500) +
+    // thumb, out to the left
+    `<path d="M14 40L6.500 31" fill="none" stroke="${fill}" stroke-width="9" stroke-linecap="round"/>` +
+    // palm
+    `<rect x="7.300" y="24" width="33.400" height="26" rx="12" fill="${fill}"/>`
+  );
+}
+
+/** A soft open mitten hand, fingers up, seen flat: the same skin and shading as the demonstration hand. */
+export function palmSvg(): string {
+  return (
+    `<svg viewBox="0 0 ${PALM.w} ${PALM.h}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">` +
+    `<g transform="translate(1.200 2.400)" opacity="0.16">${palmPieces(C.ink)}</g>` +
+    `<g transform="translate(0.300 1.800)">${palmPieces(C.skinShade)}</g>` +
+    palmPieces(C.skin) +
+    // highlight across the top of the palm, and a shade patch low down
+    `<path d="M14 30Q24 26.500 34 30" fill="none" stroke="${C.skinLight}" stroke-width="3" stroke-linecap="round"/>` +
+    `<path d="M40 40Q40 50 28 50H22Q35 48 40 40Z" fill="${C.skinShade}" opacity="0.7"/>` +
+    '</svg>'
+  );
+}
+
+/* ------------------------------------------------------------------ */
 /* One-colour icons                                                    */
 /* ------------------------------------------------------------------ */
 

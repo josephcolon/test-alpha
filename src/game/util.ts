@@ -1,0 +1,88 @@
+/** Small helpers shared by the phase presentations. */
+import type { Scope } from '../core/time';
+import type { PlayerId, Side, TripPlan } from '../core/types';
+import type { Point } from '../hud';
+import type { BoardPlan } from '../scenes/board';
+import { playerAt, sideOf, state } from '../state';
+import type { Game } from './types';
+
+/**
+ * A promise from a view (a hop, a card, a flying star) tied to a phase: once
+ * the phase's scope has gone it never settles, so the flow that awaited it
+ * simply stops, exactly as a Scope's own waits do.
+ */
+export function during<T>(s: Scope, p: Promise<T>): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    p.then(
+      (v) => {
+        if (s.alive) resolve(v);
+      },
+      (err) => {
+        if (s.alive) reject(err);
+      },
+    );
+  });
+}
+
+/** The demo hand keeps showing where to tap until the phase ends. */
+export function hint(g: Game, s: Scope, where: () => Point | null, opts: { firstMs: number; everyMs?: number }): void {
+  g.hud.hand.loop(where, { firstMs: opts.firstMs, everyMs: opts.everyMs ?? 3600 });
+  s.add(() => g.hud.hand.stop());
+}
+
+/** Sounds lean gently towards the player they belong to. */
+export const panOf = (player: PlayerId): number => (sideOf(player) === 'left' ? -0.5 : 0.5);
+
+export const rollOpts = (): { plainDots: boolean } => ({ plainDots: state.settings.plainDotsRoll });
+
+export const boardPlan = (plan: TripPlan): BoardPlan => ({
+  spaces: plan.spaces,
+  start: plan.start,
+  stars: plan.stars.map((s) => ({ space: s.space, owner: s.owner })),
+});
+
+/** A child who taps their own character gets a small, harmless answer (the board limits how often). */
+export function respondToken(g: Game, side: Side, point: Point): void {
+  const who = g.board.tokenAt(point.x, point.y);
+  if (who && who === playerAt(side)) g.board.respond(who);
+}
+
+/** A spot in the middle of a player's half, for the "tap anywhere here" demonstration. */
+export const halfPoint = (player: PlayerId): Point => ({ x: sideOf(player) === 'left' ? 196 : 498, y: 188 });
+
+/** Below this height (field units) a head is on the far road, right where captions usually sit. */
+const FAR_ROW_HEAD_Y = 112;
+
+/** True while the convoy stands on the far road, under the standard caption place. */
+export const convoyUnderCaption = (g: Game): boolean => g.board.leaderHead().y < FAR_ROW_HEAD_Y;
+
+/**
+ * A caption on the board. It sits in the standard place under the star rail,
+ * and drops below the far road while the convoy is up there, so a caption
+ * never covers the characters.
+ */
+export function caption(g: Game, lineId: string, opts: { ms?: number; say?: boolean } = {}): void {
+  g.hud.caption.show(lineId, { ...opts, place: convoyUnderCaption(g) ? 'low' : 'top' });
+}
+
+/** Where the hop count pops: above the leader's head, or just ahead of it on the far road, clear of the HUD strip. */
+export function countPoint(g: Game): Point {
+  const head = g.board.leaderHead();
+  // The bubble is 60 units tall and hangs above its point; the far road runs left to right.
+  return head.y - 4 >= 124 ? { x: head.x, y: head.y - 4 } : { x: head.x + 60, y: 126 };
+}
+
+/**
+ * The demo hand taps a big button on its right-hand side, level with the
+ * character: the hand hangs down and to the right of its fingertip, so from
+ * here it leaves the face and the "GO" (or the little house) uncovered.
+ */
+export const goPoint = (g: Game, player: PlayerId): Point => {
+  const c = g.hud.go[player].center();
+  return { x: c.x + 34, y: c.y - 6 };
+};
+
+/** A caption at the house: on the path between the two buttons, so the roof and its stars stay clear. */
+export function homeCaption(g: Game, lineId: string, opts: { ms?: number; say?: boolean } = {}): void {
+  g.hud.caption.show(lineId, { ...opts, place: 'ground' });
+}

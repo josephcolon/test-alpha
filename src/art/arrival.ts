@@ -273,9 +273,9 @@ function duskSky(id: string): string {
     `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6660b8"/><stop offset="0.36" stop-color="#9c7fcb"/><stop offset="0.68" stop-color="#e9a3bb"/><stop offset="1" stop-color="#ffd2ac"/></linearGradient></defs>` +
     rect(L, 0, R - L, G + 2, 0, `url(#${id})`) +
     stars.map(([x, y, r]) => circle(x, y, r, '#fff6d8', { opacity: 0.85 })).join('') +
-    // a pale moon in the gap between the star rail and the banner
-    circle(471, 34, 11, '#fff6d8', { opacity: 0.95 }) +
-    circle(476, 31, 9, '#8f74c6', { opacity: 0.55 }) +
+    // a pale moon low in the open sky over the garage, well below the HUD band so it never reads as a sixth rail star
+    circle(628, 84, 14, '#fff6d8', { opacity: 0.95 }) +
+    circle(634.500, 80, 11.500, '#9a7cc9', { opacity: 0.6 }) +
     duskCloud(84, 128, 1.1) +
     duskCloud(616, 138, 1.2) +
     duskCloud(-30, 168, 0.9)

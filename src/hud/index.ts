@@ -19,6 +19,7 @@ import {
   createLock,
   createStarRail,
   flyStar,
+  highFive,
   type Banner,
   type Caption,
   type Card,
@@ -28,7 +29,7 @@ import {
 } from './parts';
 
 export type { GoButton, GoState, RollOpts } from './go';
-export type { Banner, BannerMode, Caption, Card, CardOpts, FlyPoint, HalfZones, Point, StarRail } from './parts';
+export type { Banner, BannerMode, Caption, CaptionPlace, Card, CardOpts, FlyPoint, HalfZones, Point, StarRail } from './parts';
 export type { DemoHand } from '../ui/hand';
 
 export interface Hud {
@@ -47,6 +48,8 @@ export interface Hud {
   refresh(decor?: TripDecor | null): void;
   /** A big numeral above a field point (the hop count). */
   countPop(n: number, x: number, y: number, player: PlayerId): void;
+  /** Two open hands meet over a field point: the picture of "High five!". */
+  highFive(x: number, y: number): void;
   /** A gold star flies between two field points, above everything. */
   flyStar(owner: Who, from: FlyPoint, to: FlyPoint, opts?: { duration?: number }): Promise<void>;
 }
@@ -86,6 +89,9 @@ export function mountHud(scope: Scope, opts: { onLock(): void }): Hud {
     },
     countPop(n, x, y, player) {
       countPop(scope, root, n, x, y, player);
+    },
+    highFive(x, y) {
+      highFive(scope, root, x, y);
     },
     flyStar(owner, from, to, o) {
       return flyStar(scope, top, owner, from, to, o);
