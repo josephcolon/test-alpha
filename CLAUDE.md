@@ -1,0 +1,56 @@
+# Road Home: working rules
+
+Road Home is a calm, cooperative board game for two small players sharing one phone held sideways. Lina rides a unicorn (player one track: letters, words, sums). Jojo drives a truck (player two track: colours, shapes, counting, his printed name). They travel as one convoy along a winding road to their house, taking turns to roll and hop, stopping at five stars for tiny activities. They always arrive, together. Nobody can lose and there is no score.
+
+The game has one job: **a calm ten minutes that two tired children can share without fighting.** They clash when bored or competing and get along when each has their own job inside one shared goal. Every choice serves that. Read `PLAN.md` for the architecture and `DECISIONS.md` for calls already made (add to it when you make a new one).
+
+## Feel (never break these)
+
+- Calm is the brief. Animations run 300-600 ms with ease-in-out. Nothing flashes, shakes or counts down.
+- No timers, scores, lives, streaks, levels shown to children, red Xs or failure sounds. No fail states: a wrong tap makes that choice wobble and fade; help escalates (the answer glows, then the game demonstrates); the star is always awarded.
+- No competition: one shared convoy position, never two tokens to compare, never compare the players.
+- The trip winds down: bright afternoon, golden hour, warm dusk with lit windows at home. Motion slows with it.
+- Look: flat pastel shapes, chunky and rounded, soft shadows, **no hard black outlines**. Friendly vehicles and animals with big simple eyes. World and characters are original art drawn in SVG. Emoji only for the small picture cards inside activities, and only when unambiguous; a picture a child would name with a different word is worse than no picture.
+- No insects or spiders anywhere, backgrounds included. No storms, no scary faces, no blaring sirens (the fire truck's light may turn; its sound is a soft two-note chime).
+- Praise effort and teamwork, briefly ("You kept trying." "Good teamwork."). Never "smart".
+- Children see very little text. Captions are 6 words or fewer. All text uses the self-hosted Andika font (single-storey a and g), lowercase by default. Text colour is the soft `--ink`, never pure black.
+- Everything is original (or CC0 with the licence noted). No existing characters, brands, logos or licensed music.
+
+## Sound
+
+- **Nothing depends on sound.** Every instruction is a caption plus an animated demonstration, and every audio cue has a visible twin. The game must be fully playable on mute.
+- Effects are synthesized in code: soft, short, mid-to-high pitched, through a limiter. Nothing sudden or loud. A low rumble is never the only signal.
+- Music is off by default; when on it is a slow music-box loop that drops to silence under voice.
+- Voice is slots, not speech: lines live in `src/content/voice-lines.json` (`{id, text, when}`, 8 words or fewer). `public/audio/vo/<id>.mp3` plays when it exists and is skipped silently when it does not. No text-to-speech. The same `text` is the on-screen caption.
+
+## Platform
+
+- iPhone Safari 16+, **landscape only**, installed to the Home Screen as a PWA. 667x375 up to 932x430 CSS px, scaling cleanly to 1920x1080. Portrait shows a "turn me sideways" picture.
+- Layout uses design units: the play field is 694 x 390 units, always fully visible and centred; **1rem = 10 units** (`U(n)` in `src/core/dom.ts`). All controls live inside the field; wider screens show scenery bleed only, which keeps controls clear of the notch. Keep controls at least 24 units above the bottom edge (home-indicator strip; see `--safe-b`).
+- Touch: Pointer Events, true multi-touch, act on pointer down (`onTap`). Real sizes: targets >= 72 px, GO buttons >= 96 px, >= 16 px apart. The smallest screen scales units by 0.96, so in design units use **targets >= 80, GO >= 104, gaps >= 18**. The grown-up panel is the only exception (>= 44 px).
+- Children never swipe, drag, double tap or long press. The shared breath and the grown-up lock are the only holds.
+- Mashing, resting palms and ten fingers at once must never break state or skip a turn: every input becomes an engine event, and invalid events are ignored.
+- Zoom, text selection, callouts, pull-to-refresh and rubber-banding are disabled (`installGuards`).
+- Fully offline: everything is precached, fonts and audio included. **No network calls at runtime**, no analytics, no external fonts or CDNs, no links out, no ads.
+- State is saved continuously. The same turn resumes after backgrounding; after 30 minutes away the game starts fresh at the title.
+- Honour `prefers-reduced-motion` and the grown-up setting (`motion.reduced`).
+- Performance: hold 60 fps on an iPhone 12. Animate **only `transform` and `opacity`**. Big SVG backgrounds are static; anything that moves is its own sprite element. No SVG filters or masks; gradients need unique ids (`uid()`).
+- Stack: Vite + TypeScript, DOM + SVG, CSS transforms, minimal dependencies. `?seed=` gives a deterministic trip; `?fast=1` shortens animations and idle timers for tests.
+
+## Privacy (the repository is public)
+
+- The only personal details allowed anywhere (code, docs, commit messages, voice script, test names) are the first names **Lina** and **Jojo**. No surname, school, town, birthday, age, grade, photo, or anything about either child beyond what the game displays.
+- Write docs in terms of "player one track" and "player two track".
+- Photo badges are stored only on the device. Never commit photos.
+- Never commit the original build prompt.
+
+## Code conventions
+
+- TypeScript strict. No frameworks. Pure logic (`src/engine`, `src/world/layout.ts`, `src/content/*.ts`) has no DOM access and is unit tested.
+- All timing goes through `src/core/time.ts`: use a `Scope` (`scope.wait`, `scope.idle`, `scope.after`, `scope.listen`) so scenes clean up after themselves and `?fast=1` and pausing work. Never use bare `setTimeout`, and never wait on `transitionend` / `animationend` for logic.
+- One-shot motion uses `animate()` from `src/core/anim.ts`; looping decoration uses CSS classes. Check `motion.reduced`.
+- All randomness goes through `Rng` (`src/core/rng.ts`). Never `Math.random()` in game code.
+- Sound goes through `src/audio` (`audio.sfx`, `audio.say`). Text shown to children comes from `voice-lines.json` via `line(id)` so captions and clips cannot drift apart.
+- Every tappable element is a `<button data-tap="...">`; activity choices also carry `data-correct="true|false"` so the test bots can play right and wrong on purpose.
+- Each module imports its own CSS file. Do not edit another lane's files; shared contracts are `src/core/*`, `src/world/layout.ts`, `src/state/index.ts`, `src/art/index.ts`, `src/audio/index.ts`, `src/activities/kit.ts`.
+- Checks: `npm run typecheck`, `npm test` (unit), `npm run e2e` (Playwright, WebKit), `npm run vo:check`.

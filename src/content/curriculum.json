@@ -1,0 +1,231 @@
+{
+  "version": 1,
+  "playerOne": {
+    "letters": ["m", "a", "s", "p", "t", "i", "n", "c", "o", "d"],
+    "lettersEarlier": ["b", "f", "u"],
+    "newestLetter": "d",
+    "sightWords": ["I", "can", "the", "we", "see", "a", "like", "to", "go", "you", "do"],
+    "math": {
+      "sumsTo": 5,
+      "compareTo": 10,
+      "shapes": ["circle", "square", "triangle", "rectangle"],
+      "patterns": ["AB", "AAB"]
+    }
+  },
+  "playerTwo": {
+    "name": "JOJO",
+    "colors": ["red", "blue", "yellow", "green", "orange", "purple"],
+    "shapes": ["circle", "square", "triangle"],
+    "countStart": 3,
+    "countMax": 5,
+    "sizes": ["big", "small"]
+  },
+  "bank": {
+    "firstSounds": {
+      "m": [
+        { "word": "moon", "emoji": "🌙" },
+        { "word": "mouse", "emoji": "🐭" },
+        { "word": "monkey", "emoji": "🐵" },
+        { "word": "milk", "emoji": "🥛" },
+        { "word": "mermaid", "emoji": "🧜‍♀️" },
+        { "word": "mushroom", "emoji": "🍄" }
+      ],
+      "a": [
+        { "word": "apple", "emoji": "🍎" },
+        { "word": "astronaut", "emoji": "🧑‍🚀" },
+        { "word": "ambulance", "emoji": "🚑" },
+        { "word": "ax", "emoji": "🪓" }
+      ],
+      "s": [
+        { "word": "sun", "emoji": "☀️" },
+        { "word": "sock", "emoji": "🧦" },
+        { "word": "seal", "emoji": "🦭" },
+        { "word": "sandwich", "emoji": "🥪" },
+        { "word": "soap", "emoji": "🧼" }
+      ],
+      "p": [
+        { "word": "pig", "emoji": "🐷" },
+        { "word": "pizza", "emoji": "🍕" },
+        { "word": "penguin", "emoji": "🐧" },
+        { "word": "panda", "emoji": "🐼" },
+        { "word": "pear", "emoji": "🍐" },
+        { "word": "pumpkin", "emoji": "🎃" },
+        { "word": "pie", "emoji": "🥧" },
+        { "word": "pencil", "emoji": "✏️" },
+        { "word": "popcorn", "emoji": "🍿" }
+      ],
+      "t": [
+        { "word": "tiger", "emoji": "🐯" },
+        { "word": "turtle", "emoji": "🐢" },
+        { "word": "tooth", "emoji": "🦷" },
+        { "word": "tent", "emoji": "⛺" },
+        { "word": "taco", "emoji": "🌮" },
+        { "word": "tomato", "emoji": "🍅" },
+        { "word": "teapot", "emoji": "🫖" }
+      ],
+      "i": [
+        { "word": "igloo", "art": "igloo" },
+        { "word": "ink", "art": "ink" },
+        { "word": "iguana", "art": "iguana" }
+      ],
+      "n": [
+        { "word": "nose", "emoji": "👃" },
+        { "word": "nest", "emoji": "🪺" },
+        { "word": "ninja", "emoji": "🥷" },
+        { "word": "necklace", "art": "necklace" }
+      ],
+      "c": [
+        { "word": "cat", "emoji": "🐱" },
+        { "word": "cow", "emoji": "🐮" },
+        { "word": "car", "emoji": "🚗" },
+        { "word": "cake", "emoji": "🎂" },
+        { "word": "carrot", "emoji": "🥕" },
+        { "word": "corn", "emoji": "🌽" },
+        { "word": "candle", "emoji": "🕯️" },
+        { "word": "cookie", "emoji": "🍪" },
+        { "word": "castle", "emoji": "🏰" },
+        { "word": "cupcake", "emoji": "🧁" }
+      ],
+      "o": [
+        { "word": "octopus", "emoji": "🐙" },
+        { "word": "otter", "emoji": "🦦" },
+        { "word": "ostrich", "art": "ostrich" },
+        { "word": "olive", "emoji": "🫒" }
+      ],
+      "d": [
+        { "word": "dog", "emoji": "🐶" },
+        { "word": "duck", "emoji": "🦆" },
+        { "word": "door", "emoji": "🚪" },
+        { "word": "dinosaur", "emoji": "🦕" },
+        { "word": "donut", "emoji": "🍩" },
+        { "word": "dolphin", "emoji": "🐬" },
+        { "word": "dice", "emoji": "🎲" }
+      ],
+      "b": [
+        { "word": "bear", "emoji": "🐻" },
+        { "word": "banana", "emoji": "🍌" },
+        { "word": "bus", "emoji": "🚌" },
+        { "word": "bed", "emoji": "🛏️" },
+        { "word": "book", "emoji": "📖" },
+        { "word": "balloon", "emoji": "🎈" },
+        { "word": "bell", "emoji": "🔔" },
+        { "word": "bone", "emoji": "🦴" }
+      ],
+      "f": [
+        { "word": "fish", "emoji": "🐟" },
+        { "word": "fox", "emoji": "🦊" },
+        { "word": "fire", "emoji": "🔥" },
+        { "word": "feather", "emoji": "🪶" },
+        { "word": "foot", "emoji": "🦶" },
+        { "word": "football", "emoji": "🏈" }
+      ],
+      "u": [
+        { "word": "umbrella", "emoji": "☂️" }
+      ],
+      "h": [
+        { "word": "hat", "emoji": "🎩" },
+        { "word": "horse", "emoji": "🐴" },
+        { "word": "house", "emoji": "🏠" },
+        { "word": "heart", "emoji": "❤️" },
+        { "word": "hand", "emoji": "✋" },
+        { "word": "hammer", "emoji": "🔨" },
+        { "word": "hippo", "emoji": "🦛" },
+        { "word": "helicopter", "emoji": "🚁" }
+      ],
+      "r": [
+        { "word": "rainbow", "emoji": "🌈" },
+        { "word": "rabbit", "emoji": "🐰" },
+        { "word": "robot", "emoji": "🤖" },
+        { "word": "rocket", "emoji": "🚀" },
+        { "word": "ring", "emoji": "💍" },
+        { "word": "rose", "emoji": "🌹" }
+      ],
+      "e": [
+        { "word": "egg", "emoji": "🥚" },
+        { "word": "elephant", "emoji": "🐘" },
+        { "word": "envelope", "emoji": "✉️" },
+        { "word": "elf", "emoji": "🧝" }
+      ],
+      "l": [
+        { "word": "lion", "emoji": "🦁" },
+        { "word": "lemon", "emoji": "🍋" },
+        { "word": "ladder", "emoji": "🪜" },
+        { "word": "lollipop", "emoji": "🍭" },
+        { "word": "lock", "emoji": "🔒" }
+      ],
+      "k": [
+        { "word": "key", "emoji": "🔑" },
+        { "word": "kite", "emoji": "🪁" },
+        { "word": "kangaroo", "emoji": "🦘" },
+        { "word": "koala", "emoji": "🐨" },
+        { "word": "kiwi", "emoji": "🥝" }
+      ],
+      "g": [
+        { "word": "goat", "emoji": "🐐" },
+        { "word": "gorilla", "emoji": "🦍" },
+        { "word": "guitar", "emoji": "🎸" },
+        { "word": "gift", "emoji": "🎁" }
+      ],
+      "w": [
+        { "word": "watermelon", "emoji": "🍉" },
+        { "word": "watch", "emoji": "⌚" },
+        { "word": "window", "emoji": "🪟" },
+        { "word": "wave", "emoji": "🌊" }
+      ],
+      "j": [
+        { "word": "jar", "emoji": "🫙" },
+        { "word": "juice", "emoji": "🧃" },
+        { "word": "jeans", "emoji": "👖" }
+      ],
+      "v": [
+        { "word": "van", "emoji": "🚐" },
+        { "word": "violin", "emoji": "🎻" },
+        { "word": "volcano", "emoji": "🌋" },
+        { "word": "vest", "emoji": "🦺" }
+      ],
+      "y": [
+        { "word": "yarn", "emoji": "🧶" },
+        { "word": "yo-yo", "emoji": "🪀" },
+        { "word": "yawn", "emoji": "🥱" }
+      ],
+      "z": [
+        { "word": "zebra", "emoji": "🦓" }
+      ]
+    },
+    "cvc": [
+      { "word": "cat", "emoji": "🐱" },
+      { "word": "cap", "emoji": "🧢" },
+      { "word": "can", "emoji": "🥫" },
+      { "word": "pan", "art": "pan" },
+      { "word": "map", "emoji": "🗺️" },
+      { "word": "mat", "art": "mat" },
+      { "word": "pin", "emoji": "📌" },
+      { "word": "pot", "art": "pot" },
+      { "word": "top", "art": "top" },
+      { "word": "mop", "art": "mop" },
+      { "word": "sun", "emoji": "☀️" },
+      { "word": "bus", "emoji": "🚌" },
+      { "word": "cup", "art": "cup" },
+      { "word": "fan", "art": "fan" },
+      { "word": "sad", "emoji": "😢" },
+      { "word": "bat", "art": "bat" },
+      { "word": "hat", "emoji": "🎩" },
+      { "word": "bed", "emoji": "🛏️" },
+      { "word": "pig", "emoji": "🐷" },
+      { "word": "dog", "emoji": "🐶" },
+      { "word": "fox", "emoji": "🦊" },
+      { "word": "box", "emoji": "📦" },
+      { "word": "log", "emoji": "🪵" },
+      { "word": "leg", "emoji": "🦵" },
+      { "word": "van", "emoji": "🚐" }
+    ],
+    "decodable": [
+      "cot", "cop", "cod", "cab", "cub", "cut", "pat", "pad", "pit", "pop", "pod", "pup",
+      "man", "mom", "mud", "tap", "tan", "tip", "tin", "tot", "tub", "nap", "nod", "not",
+      "nut", "sat", "sit", "sip", "dad", "dip", "dim", "dot", "did", "bit", "bin", "bun",
+      "bud", "fin", "fit", "fun", "tab", "sub", "dab", "hot", "hop", "hit", "him", "hum",
+      "hut", "hen", "ten", "pen", "pet", "net", "red", "bet", "big", "bag", "dig", "fog",
+      "mug", "rug", "run", "rat", "rip", "lid", "lip", "lap", "jam", "jet", "wig", "win"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "name": "road-home",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Road Home: a calm cooperative board game for two small players sharing one phone.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 4173 --strictPort",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "vo:check": "node scripts/vo-check.mjs",
+    "vo:script": "node scripts/vo-script.mjs",
+    "icons": "node scripts/make-icons.mjs",
+    "check": "npm run typecheck && npm run test && npm run vo:check"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2"
+  }
+}

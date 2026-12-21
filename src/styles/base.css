@@ -1,0 +1,200 @@
+/*
+ * Base styles: reset, design tokens, the stage and the layer stack.
+ * Sizes are in rem where 1rem = 10 design units (the play field is 69.4 x 39 rem).
+ * Animate only transform and opacity.
+ */
+@font-face {
+  font-family: 'Andika';
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url('../assets/fonts/andika-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Andika';
+  font-style: normal;
+  font-weight: 700;
+  font-display: block;
+  src: url('../assets/fonts/andika-latin-700-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Andika';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../assets/fonts/andika-latin-ext-400-normal.woff2') format('woff2');
+  unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0,
+    U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Andika';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('../assets/fonts/andika-latin-ext-700-normal.woff2') format('woff2');
+  unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0,
+    U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  /* Player colours. p1 = player one track (unicorn), p2 = player two track (truck). */
+  --p1: #b68ae8;
+  --p1-deep: #8a5cc9;
+  --p1-soft: #eadcfb;
+  --p2: #52ace6;
+  --p2-deep: #2c82c4;
+  --p2-soft: #d5ebfb;
+  --gold: #ffd166;
+  --gold-deep: #f2b233;
+  --gold-soft: #fff1c9;
+  /* Text is a soft plum, never pure black. */
+  --ink: #4a4466;
+  --ink-soft: #7a7494;
+  --paper: #fffaf0;
+  --shadow: rgba(74, 68, 102, 0.2);
+  --ease: cubic-bezier(0.45, 0, 0.55, 1);
+  --ease-out: cubic-bezier(0.22, 0.8, 0.36, 1);
+  /* Layer stack */
+  --z-world: 0;
+  --z-board: 10;
+  --z-tokens: 20;
+  --z-fx: 30;
+  --z-hud: 40;
+  --z-scene: 50;
+  --z-announce: 60;
+  --z-panel: 80;
+  --z-portrait: 90;
+  /* Set by stage.ts */
+  --safe-b: 0px;
+  --safe-l: 0px;
+  --safe-r: 0px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #f4ead8;
+}
+
+body {
+  margin: 0;
+  height: 100%;
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  font-family: 'Andika', ui-rounded, 'Arial Rounded MT Bold', 'Helvetica Neue', Arial, sans-serif;
+  color: var(--ink);
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+}
+
+#app {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+}
+
+/* The visible game area, bleed included. */
+#stage {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(100vw, 84.5rem);
+  height: 39rem;
+  transform: translate(-50%, -50%);
+  overflow: hidden;
+  background: #cfe9f5;
+  contain: layout paint;
+}
+
+/* The play field: every control lives inside it. */
+#field {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 69.4rem;
+  height: 39rem;
+  margin-left: -34.7rem;
+}
+
+/* A full-stage layer positioned in field coordinates (covers the bleed). */
+.stage-fill {
+  position: absolute;
+  left: -7.55rem;
+  top: 0;
+  width: 84.5rem;
+  height: 39rem;
+  pointer-events: none;
+}
+.stage-fill > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* A sprite sits at the field origin and is moved with transform. */
+.sprite {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+.sprite > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: none;
+  -webkit-appearance: none;
+  appearance: none;
+  touch-action: none;
+  cursor: pointer;
+}
+button:focus {
+  outline: none;
+}
+
+svg text {
+  font-family: 'Andika', ui-rounded, sans-serif;
+}
+
+/* Reduced motion: looping decoration stops; one-shot moves are shortened in code. */
+.reduce-motion *,
+.reduce-motion *::before,
+.reduce-motion *::after {
+  animation-iteration-count: 1 !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-iteration-count: 1 !important;
+  }
+}
