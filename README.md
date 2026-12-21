@@ -1,0 +1,87 @@
+# Road Home
+
+A calm, cooperative board game for two small players sharing one phone held sideways.
+
+A unicorn (player one) and a truck (player two) travel together along a winding road to their house. They take turns to roll and hop, stop at five stars for tiny activities, and always arrive together. Nobody can lose, there is no score, and one trip takes five to seven minutes. After the trip the game says goodnight by itself, which makes it easier to put the phone down.
+
+The game works fully offline once it has been opened one time, makes no network calls while it runs, and collects nothing.
+
+## Put it on the Home Screen
+
+The game is meant to run as its own app, full screen, with no browser bars.
+
+1. On the iPhone, open the game's link in **Safari** (the link is on this repository's page, under *About*).
+2. Tap the **Share** button, then **Add to Home Screen**, then **Add**.
+3. Open **Road Home** from the Home Screen and turn the phone sideways.
+
+Open it once while you have a connection so that everything is saved on the phone. After that it works in aeroplane mode, in the car and in waiting rooms.
+
+## Keep little fingers inside the app (Guided Access)
+
+Guided Access is an iPhone feature that locks the phone to one app until you unlock it.
+
+1. One time only: **Settings > Accessibility > Guided Access**, switch it on, and set a passcode under **Passcode Settings**.
+2. Open Road Home, then **triple-click the side button** (the Home button on older phones) and tap **Start**.
+3. To leave: triple-click again, enter the passcode, and tap **End**.
+
+While you are in the Guided Access options you can also switch off the volume buttons and motion, so the picture stays sideways when the phone lies flat between the players.
+
+## How a trip goes
+
+- Each player buckles up by tapping their own big button at their end of the phone. The first time, each chooses a ride with one tap.
+- The banner shows whose turn it is. That player taps **GO**, sees their roll, then taps once for every hop. The game counts along.
+- Five stars wait along the road. Each star belongs to one player (the game says which), and the last one is for both. A star opens a ten to twenty second activity. A wrong tap just wobbles; if someone is stuck, the answer glows and then the game shows how. The star is always won.
+- At home, the truck goes into the garage, the unicorn goes to its stable, the windows light up, and that is the end. There is deliberately no "play again" button for children.
+- If only one player is there, they can buckle up, wait a moment and tap again to ride solo; the other character comes along and takes its own turns.
+
+Everything is shown with pictures and a pointing hand as well as sound, so the game can be played on mute.
+
+## The grown-up panel
+
+Hold the small **lock** at the top centre of the screen for three seconds. Children are unlikely to find it by accident. Inside you can set:
+
+- **Players**: the two names and which end of the phone each one sits at.
+- **Ride style**: *Cozy* (playful activities only), *Mixed* (one learning and one playful star each; the default) or *School* (learning activities only). The last star is always a slow shared breath.
+- **Level** for each player: *auto* (the game gently steps up after three unaided answers in a row and down after two helped ones) or a fixed level. Levels are never shown to children.
+- **This week at school**: add a letter that has been taught, type a new sight word, and choose sums to 5 or to 10. Activities only use what is listed here.
+- **Sound**: voice, effects and music switches. Music is off unless you turn it on.
+- **Trips per sitting**: how many trips can be played before the road "rests" for ten minutes (default two).
+- **Reduce motion**: gentler animation. The game also follows the phone's own Reduce Motion setting.
+- **Photo badge**: an optional small photo on each player's character. Photos are kept only on this phone and are never uploaded anywhere.
+- **Reset**: clear everything and start fresh.
+
+A small crossed-out speaker beside the lock means the phone has not allowed sound yet; one tap anywhere fixes it, or check the ring/silent switch.
+
+## Adding voice clips
+
+The game has a slot for a narrator's voice on every line it shows, and plays a clip only when one exists. No clips are included, and nothing breaks when they are missing: every line is also a caption.
+
+1. Open [`VOICE_LINES.md`](VOICE_LINES.md). It is the recording script: every line with its id and when it is said. Read warmly and without hurry.
+2. Save each recording as an MP3 named after its id, for example `buckle_up.mp3`, into `public/audio/vo/`.
+3. Run `npm run vo:check` to see which clips are still missing and whether any file has a name the game does not know.
+4. Commit and push. The site rebuilds itself and the phone picks up the new clips the next time the game is opened with a connection.
+
+The words themselves live in `src/content/voice-lines.json`. If you change a line there, run `npm run vo:script` to refresh the recording script.
+
+## For whoever maintains it
+
+```
+npm install
+npm run dev        # local development server
+npm run check      # type check, unit tests, voice-slot check
+npm run e2e        # Playwright bots that play whole trips in WebKit
+npm run build      # production build in dist/
+npm run icons      # re-render the app icons from the in-repo artwork
+```
+
+Useful address flags while testing: `?seed=7` (the same trip every time), `?fast=1` (short animations), `?fresh=1` (forget saved state), `?style=cozy|mixed|school`, `?day=sat|mon`.
+
+Every push to `main` is built and published to GitHub Pages by `.github/workflows/deploy.yml`. In the repository settings, **Pages > Source** must be set to **GitHub Actions**.
+
+`PLAN.md` describes the architecture, `DECISIONS.md` records the design calls and why they were made, and `CLAUDE.md` holds the rules that keep the game calm.
+
+## Credits and licences
+
+- Artwork, sounds and code are original to this project.
+- The typeface is [Andika](https://software.sil.org/andika/) by SIL International, used under the SIL Open Font License 1.1 and shipped with the game.
+- Small picture cards in some activities use the phone's own emoji.
