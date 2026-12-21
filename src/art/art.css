@@ -1,0 +1,37 @@
+/*
+ * State classes for art. They go on the element that holds a character SVG.
+ * Only transform and opacity animate.
+ */
+.rh-eyes-closed {
+  opacity: 0;
+}
+.is-asleep .rh-eyes-open {
+  opacity: 0;
+}
+.is-asleep .rh-eyes-closed {
+  opacity: 1;
+}
+
+.rh-lights {
+  opacity: 0;
+  transition: opacity 300ms var(--ease);
+}
+.is-lit .rh-lights {
+  opacity: 1;
+}
+
+.rh-wheel,
+.rh-mane,
+.rh-tail,
+.rh-bed {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.rh-pad-lit {
+  opacity: 0;
+  transition: opacity 400ms var(--ease);
+}
+.is-lit .rh-pad-lit {
+  opacity: 1;
+}

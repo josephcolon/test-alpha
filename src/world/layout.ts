@@ -36,10 +36,10 @@ export const ZONES = {
   horizonY: 62,
   /** Footprint of the start building (school or park) at the far top left. */
   start: { x: 14, y: 54, w: 100, h: 72 } as Rect,
-  /** Footprint of the small house on the board, bottom centre. */
-  house: { x: 287, y: 262, w: 120, h: 110 } as Rect,
+  /** Footprint of the small house on the board, bottom centre, just right of the road's end (300, 328) so the arriving convoy stands on a clear forecourt. */
+  house: { x: 322, y: 258, w: 118, h: 114 } as Rect,
   /** Open yard beside the house (keepsakes live here on the board). */
-  yard: { x: 412, y: 250, w: 150, h: 118 } as Rect,
+  yard: { x: 448, y: 250, w: 114, h: 118 } as Rect,
 } as const;
 
 /* ---------- The road ---------- */

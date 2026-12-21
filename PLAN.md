@@ -40,10 +40,11 @@ Everything is laid out in **design units** on a play field of **694 x 390**, ori
 
 ```
 src/
-  main.ts                 boot: guards, stage, clock, fonts, then startGame()
+  boot.ts / main.ts       boot: guards, stage, clock, fonts (dev pages reuse boot), then startGame()
   core/                   CONTRACT. types, flags, rng, time (clock + Scope), dom, anim, input, stage, store
   world/layout.ts         CONTRACT. board geometry and reserved zones (pure)
   state/index.ts          CONTRACT. settings, progress, curriculum patch, photos, session (persisted)
+  ui/                     CONTRACT. shared look and motion: ui.css (caption, cushion, tile, glow), fx, demo hand, characterSvg
   content/                curriculum.json, voice-lines.json, curriculum.ts (patching, pure), lines.ts (captions)
   engine/                 pure game logic: plan, reduce, adapt, resume, sitting  (unit tested)
   art/                    all SVG art: characters, board, arrival, sprites, icons, drawn pictures, keepsakes

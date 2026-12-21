@@ -1,0 +1,144 @@
+/*
+ * Shared UI primitives. Every lane uses these so that captions, cushions,
+ * tiles and glows look and move the same everywhere.
+ * Sizes are in rem (1rem = 10 design units). Animate only transform and opacity.
+ */
+
+/* ---------- Caption: one short line on a soft paper pill ---------- */
+.rh-caption {
+  display: block;
+  width: max-content;
+  max-width: 64rem;
+  padding: 0.3rem 2.2rem 0.6rem;
+  border-radius: 99rem;
+  background: rgba(255, 250, 240, 0.95);
+  box-shadow: 0 0.35rem 0 rgba(74, 68, 102, 0.14);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 2.2rem;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-align: center;
+  pointer-events: none;
+}
+/* The standard place: centred, just under the star rail. */
+.rh-caption--top {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 6.4rem;
+  margin: 0 auto;
+}
+/* Activities use the large size. */
+.rh-caption--big {
+  font-size: 2.8rem;
+  padding: 0.4rem 2.8rem 0.8rem;
+}
+
+/* ---------- Cushion: the chunky rounded base under portraits and big buttons ---------- */
+.rh-cushion {
+  --c: var(--paper);
+  --c-deep: #e6dcc8;
+  --c-soft: #ffffff;
+  --r: 3.2rem;
+  border-radius: var(--r);
+  background: var(--c);
+  box-shadow:
+    0 0.6rem 0 var(--c-deep),
+    0 1.1rem 0.3rem rgba(74, 68, 102, 0.16);
+}
+.rh-cushion[data-player='p1'] {
+  --c: var(--p1);
+  --c-deep: var(--p1-deep);
+  --c-soft: var(--p1-soft);
+}
+.rh-cushion[data-player='p2'] {
+  --c: var(--p2);
+  --c-deep: var(--p2-deep);
+  --c-soft: var(--p2-soft);
+}
+.rh-cushion[data-player='both'] {
+  --c: var(--gold);
+  --c-deep: var(--gold-deep);
+  --c-soft: var(--gold-soft);
+}
+
+/* ---------- Tile: a big paper choice (activities, pickers) ---------- */
+.rh-tile {
+  --r: 2.6rem;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r);
+  background: var(--paper);
+  box-shadow:
+    0 0.5rem 0 #e6dcc8,
+    0 0.9rem 0.3rem rgba(74, 68, 102, 0.14);
+  color: var(--ink);
+  font-weight: 700;
+}
+/* A wrong choice wobbles (see ui/fx.ts) and then stays faded. Never red, never crossed out. */
+.rh-tile.is-wrong,
+.is-wrong {
+  opacity: 0.36;
+}
+
+/* ---------- Card: a calm announcement in the middle of the screen ---------- */
+.rh-card {
+  border-radius: 3.4rem;
+  background: rgba(255, 250, 240, 0.97);
+  box-shadow:
+    0 0.6rem 0 #e6dcc8,
+    0 1.4rem 0.6rem rgba(74, 68, 102, 0.16);
+  color: var(--ink);
+}
+
+/* ---------- Glow: "this one" (the live button, a hint). A slow gold ring. ---------- */
+/* The element must be positioned (relative or absolute). Rests visible, so it still reads with motion reduced. */
+.rh-glow::after,
+.is-hint::after {
+  content: '';
+  position: absolute;
+  inset: -0.9rem;
+  border-radius: calc(var(--r, 2.6rem) + 0.9rem);
+  border: 0.6rem solid var(--gold);
+  opacity: 0.95;
+  pointer-events: none;
+  animation: rh-glow 2400ms var(--ease) infinite;
+}
+@keyframes rh-glow {
+  0%,
+  100% {
+    opacity: 0.4;
+    transform: scale(0.97);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+}
+
+/* ---------- Gentle idle loops for decoration ---------- */
+.rh-bob {
+  animation: rh-bob 3200ms var(--ease) infinite;
+}
+@keyframes rh-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-0.4rem);
+  }
+}
+.rh-breathe {
+  animation: rh-breathe 4200ms var(--ease) infinite;
+}
+@keyframes rh-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.04);
+  }
+}

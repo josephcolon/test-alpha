@@ -66,6 +66,8 @@
   --z-hud: 40;
   --z-scene: 50;
   --z-announce: 60;
+  /* Always on top of scenes: turn banner, lock, star rail, caption. */
+  --z-top: 70;
   --z-panel: 80;
   --z-portrait: 90;
   /* Set by stage.ts */

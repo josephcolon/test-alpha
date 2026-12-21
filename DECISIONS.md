@@ -35,3 +35,16 @@ Calls made where the brief left room, each made for a calm ten minutes that two 
 20. **Grown-up controls are 44 px or larger**; the 72 px / 96 px rule is for children's targets. The lock is a small icon with a larger invisible hold area.
 21. **Tests run in real WebKit.** Playwright's WebKit build is used for the bots and screenshots, with Chromium for the true multi-touch run (WebKit's automation cannot press several fingers at once).
 22. **`?fast=1` scales time, not behaviour.** Animations and idle timers shrink; the same code paths run.
+
+## Added while building
+
+23. **Look: a soft toy world.** Three art directions were drawn as full style frames (cut paper, soft toy, storybook). The soft toy look won: chunky one-piece shapes with a flat highlight and shade patch, the clearest characters at token size and the warmest dusk.
+24. **The house stands just right of the road's end**, so the arriving convoy has a clear forecourt and does not cover the tower.
+25. **Mixed style keeps the players in step.** One draw sets the order for both, so in each round both players get the same kind of stop (learning or delight): nobody plays while the other works.
+26. **Resume is strict and inclusive.** Only a state the game could have produced resumes; anything else starts fresh at the title. A save exactly 30 minutes old still resumes.
+27. **Trip planning cannot fail.** Rolls are re-drawn up to 200 times; after that a guided draw only picks values that keep a 9-12 roll finish reachable.
+28. **Sound in fast mode.** Voice resolves at once and music never starts, so tests never wait on audio. Effects are data (tones and noise puffs) with their summed peak held under the limiter.
+29. **The star that is won is the one on the road.** After an activity the star standing at the stop turns gold and flies to the rail; the activity's own celebration is only praise.
+30. **The garage door comes down like a sleepy eyelid**: far enough to tuck the truck in, not so far that its face and the blanket on its hood are hidden.
+31. **Captions sit in one place**, a paper pill just under the star rail, on the board and in activities. The turn banner, lock and star rail stay visible above every scene.
+32. **Changing ride later** is done from the player's own name banner on the title screen; the first time, the first tap on the big button opens the picker and the pick also buckles up.

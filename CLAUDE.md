@@ -51,6 +51,7 @@ The game has one job: **a calm ten minutes that two tired children can share wit
 - One-shot motion uses `animate()` from `src/core/anim.ts`; looping decoration uses CSS classes. Check `motion.reduced`.
 - All randomness goes through `Rng` (`src/core/rng.ts`). Never `Math.random()` in game code.
 - Sound goes through `src/audio` (`audio.sfx`, `audio.say`). Text shown to children comes from `voice-lines.json` via `line(id)` so captions and clips cannot drift apart.
+- Shared look and motion live in `src/ui`: `ui.css` (`rh-caption`, `rh-cushion`, `rh-tile`, `rh-card`, `rh-glow`, `is-hint`, `is-wrong`), `fx.ts` (`wobble`, `press`, `popIn`, `popOut`, `bounce`), `hand.ts` (the demo hand) and `character.ts` (`characterSvg(player)`). Use them instead of inventing new ones.
 - Every tappable element is a `<button data-tap="...">`; activity choices also carry `data-correct="true|false"` so the test bots can play right and wrong on purpose.
-- Each module imports its own CSS file. Do not edit another lane's files; shared contracts are `src/core/*`, `src/world/layout.ts`, `src/state/index.ts`, `src/art/index.ts`, `src/audio/index.ts`, `src/activities/kit.ts`.
+- Each module imports its own CSS file. Do not edit another lane's files; shared contracts are `src/core/*`, `src/world/layout.ts`, `src/state/index.ts`, `src/ui/*`, `src/art/index.ts`, `src/audio/index.ts`, `src/activities/kit.ts`.
 - Checks: `npm run typecheck`, `npm test` (unit), `npm run e2e` (Playwright, WebKit), `npm run vo:check`.

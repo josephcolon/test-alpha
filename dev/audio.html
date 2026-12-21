@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Road Home: sound audition</title>
+    <style>
+      :root {
+        --ink: #4a4458;
+        --paper: #f4ead8;
+        --card: #fffaf0;
+        --line: #e3d6bd;
+        --soft: #7d768c;
+        --on: #bfe3c4;
+        --off: #f3cfc4;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 20px 24px 60px;
+        background: var(--paper);
+        color: var(--ink);
+        font: 15px/1.45 system-ui, sans-serif;
+      }
+      h1 {
+        font-size: 22px;
+        margin: 0 0 4px;
+      }
+      h2 {
+        font-size: 16px;
+        margin: 28px 0 10px;
+      }
+      p {
+        margin: 4px 0 10px;
+        color: var(--soft);
+        max-width: 70ch;
+      }
+      button {
+        font: inherit;
+        color: var(--ink);
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        min-height: 44px;
+        padding: 8px 14px;
+        cursor: pointer;
+      }
+      button:active {
+        background: var(--line);
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+      }
+      .pill {
+        display: inline-block;
+        padding: 4px 12px;
+        border-radius: 999px;
+        background: var(--off);
+      }
+      .pill[data-ok='true'] {
+        background: var(--on);
+      }
+      .fx {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+        gap: 10px;
+      }
+      .fx-card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 10px 12px;
+      }
+      .fx-card small {
+        display: block;
+        color: var(--soft);
+        margin: 2px 0 8px;
+      }
+      .fx-card .row {
+        gap: 6px;
+      }
+      .fx-card button.step {
+        min-width: 44px;
+        padding: 8px 0;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        max-width: 980px;
+        background: var(--card);
+        border-radius: 14px;
+        overflow: hidden;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 6px 10px;
+        border-bottom: 1px solid var(--line);
+        vertical-align: middle;
+      }
+      th {
+        font-weight: 600;
+      }
+      td.when {
+        color: var(--soft);
+      }
+      code {
+        font: 13px ui-monospace, monospace;
+      }
+      label {
+        display: inline-flex;
+        gap: 6px;
+        align-items: center;
+        min-height: 44px;
+      }
+      input[type='checkbox'] {
+        width: 20px;
+        height: 20px;
+      }
+      select {
+        font: inherit;
+        min-height: 44px;
+        border-radius: 12px;
+        border: 1px solid var(--line);
+        background: var(--card);
+        color: var(--ink);
+        padding: 0 10px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Road Home: sound audition</h1>
+    <p>
+      A page for grown-ups, not part of the game. Tap anything once to wake the sound, then try each effect, the music
+      box and any recorded voice lines. The switches here are the game's own saved settings on this device.
+    </p>
+    <div class="row">
+      <span id="status" class="pill" data-ok="false">sound: waiting for a tap</span>
+      <label><input type="checkbox" id="set-effects" data-tap="setting" /> effects</label>
+      <label><input type="checkbox" id="set-voice" data-tap="setting" /> voice</label>
+      <label><input type="checkbox" id="set-music" data-tap="setting" /> music box</label>
+      <label
+        >side
+        <select id="pan">
+          <option value="0">centre</option>
+          <option value="-1">left</option>
+          <option value="1">right</option>
+        </select>
+      </label>
+      <button id="stop-voice" data-tap="stop-voice">stop voice</button>
+    </div>
+
+    <h2>Effects</h2>
+    <div id="effects" class="fx"></div>
+
+    <h2>Voice lines</h2>
+    <p id="voice-summary"></p>
+    <table>
+      <thead>
+        <tr>
+          <th>clip</th>
+          <th>id</th>
+          <th>caption now</th>
+          <th>when</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="lines"></tbody>
+    </table>
+
+    <script type="module" src="./audio.ts"></script>
+  </body>
+</html>

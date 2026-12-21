@@ -14,7 +14,7 @@ const RESOLVED_ID = '\0' + VIRTUAL_ID;
 export function listVoiceClips(root: string): string[] {
   try {
     return readdirSync(resolve(root, 'public/audio/vo'))
-      .filter((f) => f.toLowerCase().endsWith('.mp3'))
+      .filter((f) => f.endsWith('.mp3'))
       .map((f) => f.slice(0, -4))
       .sort();
   } catch {
