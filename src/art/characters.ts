@@ -431,8 +431,17 @@ const STICKERS: Record<StickerKind, StickerDraw> = {
 /** Bright colours for a sticker the player chose (the look's own mark is tone on tone). */
 const STICKER_FILL: Record<StickerKind, string> = { heart: '#f1837e', star: '#ffc94f', moon: '#8fa8f0', flower: '#f79ac0' };
 
-/** Crowns are drawn on the head, around x = 88.5 with the band at y = 15.4. */
-const CROWN_BOX = '78.5 1.9 20 15';
+/**
+ * Crowns are drawn on the head, around x = 88.5 with the band at y = 15.4.
+ * Each kind's own box (4:3, edge to edge) is the viewBox of the loose crown.
+ */
+const crownBox = (w: number, bottom = 16.3): string => `${n(88.5 - w / 2)} ${n(bottom - w * 0.75)} ${n(w)} ${n(w * 0.75)}`;
+const CROWN_BOX: Record<CrownKind | 'default', string> = {
+  default: crownBox(15.4),
+  gold: crownBox(19.4),
+  flowers: crownBox(18.4, 17.4),
+  stars: crownBox(17),
+};
 const CROWNS: Record<CrownKind | 'default', (gem: string, tones: [string, string]) => string> = {
   /** The look's own little crown: three points and one gem. */
   default: (gem, [main, deep]) =>
@@ -474,9 +483,9 @@ function crownMarkup(kind: CrownKind | 'default', look: UnicornLook): string {
   return (CROWNS[kind] ?? CROWNS.default)(crownGem(look, c), c.crown);
 }
 
-/** A crown on its own, viewBox 40 x 30 in proportion. 'default' is the look's own little crown. */
+/** A crown on its own, in a 4:3 box that it fills. 'default' is the look's own little crown. */
 export function looseCrownSvg(kind: CrownKind | 'default', look: UnicornLook): string {
-  return svg(CROWN_BOX, crownMarkup(kind, look), { className: `rh-crown-loose rh-crown-${kind}` });
+  return svg(CROWN_BOX[kind] ?? CROWN_BOX.default, crownMarkup(kind, look), { className: `rh-crown-loose rh-crown-${kind}` });
 }
 
 /** A unicorn: 'blossom' | 'starlight' | 'sunny'. */

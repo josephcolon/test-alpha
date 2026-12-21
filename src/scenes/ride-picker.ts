@@ -26,14 +26,21 @@ const TRUCKS: readonly TruckKind[] = ['dump', 'fire', 'tow'];
 const UNICORNS: readonly UnicornLook[] = ['blossom', 'starlight', 'sunny'];
 
 /**
- * The panel covers one half of the field, from the HUD strip down. Its tiles
- * stay in the part above the home-indicator strip (`safe`); the paper itself
- * runs a little lower so that the big button underneath is covered whole.
+ * The panel covers one half of the field, from the HUD strip down. The paper
+ * runs a little below the home-indicator strip (`safe`) so that the big button
+ * underneath is covered whole. The tiles sit in the upper part, clear of that
+ * button (see ride-picker.css), and the caption rests in the space below them.
  */
 const PANEL = { y: ZONES.horizonY, w: FIELD.w / 2, h: FIELD.h - 12 - ZONES.horizonY, inset: 3, safe: 12 } as const;
 const HAND_FIRST_MS = 5000;
 const HAND_EVERY_MS = 3600;
 const CLOSE_AFTER_MS = 12000;
+/**
+ * The picker opens under the finger that opened it (the first tap on the big
+ * button), so taps are dropped until the panel has settled: a second tap from
+ * the same eager finger must not choose a ride.
+ */
+const SETTLE_MS = 450;
 
 /** Open pickers, by player: closing one resolves its promise with null. */
 const open = new Map<PlayerId, () => void>();
@@ -76,7 +83,7 @@ export function openRidePicker(player: PlayerId, scope: Scope): Promise<TruckKin
       row.append(tile);
       return tile;
     });
-    panel.append(caption, row);
+    panel.append(row, caption);
     stage.field.append(panel);
 
     let settled = false;
@@ -93,6 +100,11 @@ export function openRidePicker(player: PlayerId, scope: Scope): Promise<TruckKin
     s.add(() => {
       panel.remove();
       if (open.get(player) === closeNow) open.delete(player);
+      // The caller's scope ended under an open picker: nobody chose.
+      if (!settled) {
+        settled = true;
+        resolve(null);
+      }
     });
 
     // A tap on the panel itself does nothing, and does not reach the button underneath.
@@ -114,8 +126,11 @@ export function openRidePicker(player: PlayerId, scope: Scope): Promise<TruckKin
     );
 
     let picked = false;
+    let ready = false;
+    s.after(SETTLE_MS, () => (ready = true), 'anim');
     const closeSoftly = async (value: Ride | null): Promise<void> => {
       if (picked || settled) return;
+      if (value !== null && !ready) return;
       picked = true;
       hand.stop();
       if (value !== null) {

@@ -77,6 +77,7 @@ const CROWN_HOOK_SCALE = 0.62;
 /** Star owners in the usual order, for a cold start at 'rest' without owners. */
 const DEFAULT_OWNERS: Who[] = ['p2', 'p1', 'p2', 'p1', 'both'];
 
+const STEP_NAMES: readonly ArrivalStep[] = ['garage', 'stable', 'stars', 'rest'];
 const STEP_INDEX: Record<ArrivalStep, number> = { garage: 0, stable: 1, stars: 2, rest: 3 };
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
@@ -93,12 +94,12 @@ export function createArrivalScene(
 
   /* ---------- Build ---------- */
 
-  const root = el('div', { class: 'rh-arrival', 'data-scene': 'arrival', 'aria-hidden': 'true' });
+  const root = el('div', { class: 'rh-arrival-scene', 'data-scene': 'arrival', 'aria-hidden': 'true' });
   root.dataset.mirrored = String(mirrored);
 
   const bg = el('div', { class: 'stage-fill rh-arrival-bg' });
   bg.innerHTML = arrivalSvg({ mirrored });
-  const lights = el('div', { class: 'stage-fill rh-arrival-lights' });
+  const lights = el('div', { class: 'stage-fill rh-arrival-glow' });
   lights.innerHTML = arrivalLightsSvg({ mirrored });
   const keepsBack = el('div', { class: 'rh-arrival-keeps' });
   const keepsFront = el('div', { class: 'rh-arrival-keeps' });
@@ -183,6 +184,12 @@ export function createArrivalScene(
   let run = scope.child();
   let done = 0; // how many steps have finished (0..3)
   const busy: Partial<Record<'garage' | 'stable' | 'stars', Promise<void>>> = {};
+  /** `data-step` always follows `done`, so it can never go backwards when steps overlap. */
+  const setDone = (n: number): void => {
+    done = n;
+    root.dataset.step = STEP_NAMES[n];
+  };
+  const advance = (n: number): void => setDone(Math.max(done, n));
 
   const setStars = (owners: Who[], onRoof: boolean): void => {
     starLayer.replaceChildren();
@@ -201,8 +208,7 @@ export function createArrivalScene(
     run = scope.child();
     for (const k of Object.keys(busy) as Array<keyof typeof busy>) delete busy[k];
     const n = STEP_INDEX[step];
-    done = n;
-    root.dataset.step = step;
+    setDone(n);
 
     // Garage
     truck.classList.remove('is-rolling');
@@ -290,8 +296,7 @@ export function createArrivalScene(
     beat('blanket');
     settle(blanket, [{ transform: 'scale(1, 1)' }, { transform: 'scale(1.05, 0.9)', offset: 0.4 }, { transform: 'scale(1, 1)' }], 500);
     await s.wait(900);
-    done = Math.max(done, 1);
-    root.dataset.step = 'stable';
+    advance(1);
   };
 
   /* ---------- Step two: the unicorn ---------- */
@@ -348,8 +353,7 @@ export function createArrivalScene(
     await s.wait(800);
     unicorn.classList.add('is-asleep');
     await s.wait(900);
-    done = Math.max(done, 2);
-    root.dataset.step = 'stars';
+    advance(2);
   };
 
   /* ---------- Step three: the stars and the windows ---------- */
@@ -388,8 +392,7 @@ export function createArrivalScene(
     beat('glow');
     audio.sfx('home');
     await animate(lights, [{ opacity: 0 }, { opacity: 1 }], { duration: GLOW_MS, easing: EASE }, s);
-    done = Math.max(done, 3);
-    root.dataset.step = 'rest';
+    advance(3);
   };
 
   /** One step at a time; a second call while a step plays (or after it has played) changes nothing. */

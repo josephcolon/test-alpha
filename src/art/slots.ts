@@ -11,7 +11,7 @@
 import type { KeepsakeKind } from '../core/types';
 import { ZONES } from '../world/layout';
 import { ARRIVAL } from './arrival';
-import { BOARD_HOUSE, YARD_TREE } from './board';
+import { BOARD_HOUSE } from './board';
 
 export const SLOTS_PER_KIND: Record<KeepsakeKind, number> = { flowerBox: 3, flag: 2, tireSwing: 2, cone: 2, lantern: 3 };
 
@@ -35,50 +35,49 @@ export const KEEPSAKE_SLOTS: { board: Record<KeepsakeKind, Slot[]>; arrival: Rec
     ],
     // on the peak of the house's gable (its centre line), and at the yard's far corner
     flag: [
-      { x: BOARD_HOUSE.cx, y: BOARD_HOUSE.y + 11, scale: 0.36 },
-      { x: Y.x + 104, y: Y.y + 34, scale: 0.36 },
+      { x: BOARD_HOUSE.cx, y: BOARD_HOUSE.y + 10, scale: 0.36 },
+      { x: Y.x + 102, y: Y.y + 62, scale: 0.36 },
     ],
-    // either side of the yard's tree
     tireSwing: [
-      { x: YARD_TREE.x - 22, y: YARD_TREE.y + 8, scale: 0.5 },
-      { x: YARD_TREE.x - 46, y: YARD_TREE.y + 30, scale: 0.5 },
+      { x: Y.x + 78, y: Y.y + 88, scale: 0.5 },
+      { x: Y.x + 44, y: Y.y + 62, scale: 0.5 },
     ],
     cone: [
-      { x: Y.x + 20, y: Y.y + 62, scale: 0.34 },
-      { x: Y.x + 36, y: Y.y + 70, scale: 0.34 },
+      { x: Y.x + 16, y: Y.y + 66, scale: 0.34 },
+      { x: Y.x + 30, y: Y.y + 74, scale: 0.34 },
     ],
     lantern: [
-      { x: Y.x + 22, y: Y.y + 92, scale: 0.4 },
-      { x: Y.x + 66, y: Y.y + 108, scale: 0.4 },
-      { x: Y.x + 98, y: Y.y + 110, scale: 0.4 },
+      { x: Y.x + 22, y: Y.y + 110, scale: 0.4 },
+      { x: Y.x + 54, y: Y.y + 114, scale: 0.4 },
+      { x: Y.x + 100, y: Y.y + 100, scale: 0.4 },
     ],
   },
   arrival: {
     // under the living-room window, under the tower window, beside the front door
     flowerBox: [
-      { x: 373, y: 226, scale: 0.62 },
-      { x: 204, y: 150, scale: 0.5 },
-      { x: 289, y: G + 2, scale: 0.56 },
+      { x: 381, y: 231, scale: 0.6 },
+      { x: ARRIVAL.unicorn.stable.x, y: 151, scale: 0.5 },
+      { x: 306, y: G + 2, scale: 0.45 },
     ],
     // on the garage roof, and in the garden beside the tower
     flag: [
-      { x: 552, y: 112, scale: 0.6 },
-      { x: 124, y: G, scale: 0.72 },
+      { x: 562, y: 112, scale: 0.6 },
+      { x: 118, y: G, scale: 0.72 },
     ],
-    // beside the two garden trees
+    // in the garden at either end
     tireSwing: [
-      { x: 618, y: G, scale: 1 },
-      { x: 88, y: G, scale: 1 },
+      { x: 650, y: G, scale: 1 },
+      { x: 62, y: G, scale: 1 },
     ],
     cone: [
-      { x: 584, y: G + 8, scale: 0.5 },
-      { x: 566, y: G + 14, scale: 0.5 },
+      { x: 590, y: G + 3, scale: 0.5 },
+      { x: 610, y: G + 5, scale: 0.5 },
     ],
     // along the front of the terrace
     lantern: [
-      { x: 258, y: G + 18, scale: 0.55 },
-      { x: 347, y: G + 20, scale: 0.55 },
-      { x: 398, y: G + 18, scale: 0.55 },
+      { x: 262, y: G + 17, scale: 0.55 },
+      { x: 368, y: G + 18, scale: 0.55 },
+      { x: 408, y: G + 17, scale: 0.55 },
     ],
   },
 };

@@ -176,7 +176,10 @@ export class Scope {
   /** A child scope that dies with this one (or earlier). */
   child(): Scope {
     const c = new Scope();
-    this.add(() => c.dispose());
+    const kill = (): void => c.dispose();
+    this.add(kill);
+    // A child that ends first unregisters itself, so a long-lived parent does not grow.
+    c.add(() => this.remove(kill));
     return c;
   }
 

@@ -1,8 +1,12 @@
 /*
  * The arrival scene. It sits at the board layer, below the HUD, and never
  * takes a touch. Only transform and opacity animate.
+ *
+ * The art's own SVG roots carry the classes rh-arrival and rh-arrival-lights,
+ * so the scene's wrappers use other names (rh-arrival-scene, rh-arrival-glow):
+ * a rule meant for a wrapper must never land on the drawing inside it.
  */
-.rh-arrival {
+.rh-arrival-scene {
   position: absolute;
   inset: 0;
   z-index: var(--z-board);
@@ -10,15 +14,15 @@
   opacity: 0;
   visibility: hidden;
 }
-.rh-arrival.is-shown {
+.rh-arrival-scene.is-shown {
   visibility: visible;
 }
 
-.rh-arrival-lights {
+.rh-arrival-glow {
   opacity: 0;
 }
 /* The resting loop: the window glow breathes very slowly. */
-.rh-arrival-lights.is-resting {
+.rh-arrival-glow.is-resting {
   animation: rh-arrival-breathe 6000ms var(--ease) infinite;
 }
 @keyframes rh-arrival-breathe {
@@ -56,16 +60,16 @@
 }
 
 /* Eyes close slowly here, like everything else. */
-.rh-arrival .rh-eyes-open,
-.rh-arrival .rh-eyes-closed {
+.rh-arrival-scene .rh-eyes-open,
+.rh-arrival-scene .rh-eyes-closed {
   transition: opacity 500ms var(--ease);
 }
-.rh-arrival .rh-lights {
+.rh-arrival-scene .rh-lights {
   transition: opacity 700ms var(--ease);
 }
 
 /* Wheels turn while the truck rolls in (the art's own is-rolling rule, if any, is replaced by this slower one). */
-.rh-arrival .is-rolling .rh-wheel {
+.rh-arrival-scene .is-rolling .rh-wheel {
   animation: rh-arrival-roll 1400ms linear infinite;
 }
 @keyframes rh-arrival-roll {
@@ -75,7 +79,7 @@
 }
 
 /* A gentle bob while the unicorn walks (on the drawing; the sprite itself is busy travelling). */
-.rh-arrival .is-walking > svg {
+.rh-arrival-scene .is-walking > svg {
   animation: rh-arrival-walk 800ms var(--ease) infinite;
 }
 @keyframes rh-arrival-walk {
@@ -93,15 +97,15 @@
   transform-origin: 50% 0;
 }
 
-.reduce-motion .rh-arrival-lights.is-resting,
-.reduce-motion .rh-arrival .is-rolling .rh-wheel,
-.reduce-motion .rh-arrival .is-walking > svg {
+.reduce-motion .rh-arrival-glow.is-resting,
+.reduce-motion .rh-arrival-scene .is-rolling .rh-wheel,
+.reduce-motion .rh-arrival-scene .is-walking > svg {
   animation: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  .rh-arrival-lights.is-resting,
-  .rh-arrival .is-rolling .rh-wheel,
-  .rh-arrival .is-walking > svg {
+  .rh-arrival-glow.is-resting,
+  .rh-arrival-scene .is-rolling .rh-wheel,
+  .rh-arrival-scene .is-walking > svg {
     animation: none;
   }
 }

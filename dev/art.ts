@@ -121,6 +121,7 @@ function card(parent: HTMLElement, x: number, y: number, w: number, h: number, f
 /** Put a character (or any markup with a 120 x 100 box) at a bottom-centre anchor. */
 function putChar(parent: HTMLElement, markup: string, x: number, y: number, width: number, cls = '', flip = false): HTMLDivElement {
   const s = sprite(markup, CHAR.w, CHAR.h, 0.5, FOOT);
+  s.style.transformOrigin = `50% ${FOOT * 100}%`;
   s.style.transform = at(x, y, width / CHAR.w, flip);
   if (cls) s.className += ` ${cls}`;
   parent.append(s);
@@ -129,6 +130,8 @@ function putChar(parent: HTMLElement, markup: string, x: number, y: number, widt
 
 function put(parent: HTMLElement, markup: string, w: number, h: number, x: number, y: number, scale = 1, ax = 0.5, ay = 1, cls = ''): HTMLDivElement {
   const s = sprite(markup, w, h, ax, ay);
+  // Scale about the anchor, so (x, y) is where the anchor sits at any scale.
+  s.style.transformOrigin = `${ax * 100}% ${ay * 100}%`;
   s.style.transform = at(x, y, scale);
   if (cls) s.className += ` ${cls}`;
   parent.append(s);
@@ -181,8 +184,8 @@ function viewChars(): Box {
     const x = 12 + col * 226;
     const y = 8 + row * 190;
     card(f, x, y, 218, 182, CARD_TINTS[i] as string);
-    putChar(f, markup, x + 109, y + 160, 196);
-    label(name, x + 109, y + 160, f);
+    putChar(f, markup, x + 109, y + 152, 180);
+    label(name, x + 109, y + 158, f);
   });
   return f;
 }
@@ -233,8 +236,8 @@ function grid(f: Box, cells: Array<[string, string, string?]>, cols: number, cw:
     const x = 8 + (i % cols) * cw;
     const y = 6 + Math.floor(i / cols) * ch;
     card(f, x, y, cw - 6, ch - 6, CARD_TINTS[i % CARD_TINTS.length] as string);
-    putChar(f, markup, x + (cw - 6) / 2, y + ch - 30, charW, cls ?? '');
-    label(name, x + (cw - 6) / 2, y + ch - 31, f);
+    putChar(f, markup, x + (cw - 6) / 2, y + ch - 32, charW, cls ?? '');
+    label(name, x + (cw - 6) / 2, y + ch - 28, f);
   });
 }
 
@@ -307,7 +310,7 @@ function viewBoard(o: BoardViewOpts): Box {
   }
   if (o.decor) {
     const fh = spacePoint(6, SPACES);
-    put(f, flagHillSvg(), FLAG_HILL.w, FLAG_HILL.h, fh.x, fh.y - 26, fh.scale * 0.8);
+    put(f, flagHillSvg(), FLAG_HILL.w, FLAG_HILL.h, fh.x + 20, fh.y + 44, fh.scale);
     const rb = spacePoint(16, SPACES);
     put(f, rainbowSvg([paint.red, paint.orange, paint.yellow, paint.green, paint.blue, paint.purple] as string[]), RAINBOW.w, RAINBOW.h, rb.x, rb.y + 14, rb.scale * 0.8);
   }
@@ -381,7 +384,7 @@ function viewArrival(o: ArrivalViewOpts): Box {
   door.style.width = U(GARAGE_DOOR.w);
   door.style.height = U(GARAGE_DOOR.h);
   door.innerHTML = garageDoorSvg();
-  door.style.transform = `translateY(${U(-g.h + (o.step >= 2 ? ARRIVAL.doorDrop : q.has('door') ? Number(q.get('door')) : 0))})`;
+  door.style.transform = `translateY(${U(-2 * g.h + (o.step >= 2 ? ARRIVAL.doorDrop : q.has('door') ? Number(q.get('door')) : 0))})`;
   win.append(door);
   f.append(win);
   if (o.step >= 2) put(f, blanketSvg(), BLANKET.w, BLANKET.h, mx(ARRIVAL.blanket.to.x), ARRIVAL.blanket.to.y, 1, 0.5, 0.5);
@@ -479,7 +482,7 @@ const CSS = `
 .art-zone { position: absolute; border: 0.15rem dashed; border-radius: 1rem; z-index: 6; }
 .art-dot { position: absolute; left: -0.4rem; top: -0.4rem; width: 0.8rem; height: 0.8rem; border-radius: 50%; background: ${palette.ink}; z-index: 6; }
 .art-garage { position: absolute; overflow: hidden; }
-.art-door { position: absolute; left: 0; top: 100%; }
+.art-door { position: absolute; left: 0; top: 100%; transform-origin: 0 0; }
 .art-door > svg { display: block; width: 100%; height: 100%; }
 html.art-sheet { font-size: 10px; height: auto; overflow: auto; background: #f4ead8; }
 html.art-sheet body { position: static; height: auto; overflow: visible; padding: 24px; touch-action: auto; }

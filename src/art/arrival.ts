@@ -48,20 +48,20 @@ export interface ArrivalOpts {
 export const ARRIVAL = {
   groundY: 248,
   /** The truck drives in from the garage side and parks inside the opening. */
-  truck: { from: { x: 626, y: 248 }, parked: { x: 481, y: 248 }, scale: 1.1 },
+  truck: { from: { x: 626, y: 248 }, parked: { x: 489, y: 248 }, scale: 1.1 },
   /** The garage opening; the door sprite covers it when closed. */
-  garage: { x: 406, y: 140, w: 150, h: 108 },
+  garage: { x: 414, y: 140, w: 150, h: 108 },
   /**
    * How far (units) the door slides down from its hidden position, which is
    * with its bottom edge on the top edge of the opening. Dropped, its bottom
    * edge rests just above the parked truck's eyes.
    */
   doorDrop: 40,
-  /** The blanket lands over the parked truck's hood, tucked up to just under its eyes. */
-  blanket: { from: { x: 440, y: 118 }, to: { x: 440, y: 239 } },
-  unicorn: { from: { x: 68, y: 248 }, stable: { x: 204, y: 248 }, scale: 1.1 },
-  /** The gold peg on the wall beside the stable; the crown sprite sits on it. */
-  crownHook: { x: 282, y: 182 },
+  /** Centre of the blanket: it lands over the parked truck's hood, tucked up to just under its eyes. */
+  blanket: { from: { x: 448, y: 112 }, to: { x: 448, y: 220 } },
+  unicorn: { from: { x: 68, y: 248 }, stable: { x: 196, y: 248 }, scale: 1.1 },
+  /** Centre of the crown when it hangs on its peg, on the plaque beside the stable. */
+  crownHook: { x: 288, y: 180 },
   roofStars: [
     { x: 290, y: 96 },
     { x: 335, y: 82 },
@@ -79,6 +79,10 @@ const R = FIELD.w + BLEED;
 const G = ARRIVAL.groundY;
 const OPEN = ARRIVAL.garage;
 const HOOK = ARRIVAL.crownHook;
+/** The tower is drawn around x = 204 and moved so its arch is centred on the stable anchor. */
+const TOWER_DX = ARRIVAL.unicorn.stable.x - 204;
+/** Left edge of the garage block. */
+const GX = OPEN.x - 10;
 
 /** Evening light: how far each part of the daytime drawing leans towards dusk. */
 const EVENING = {
@@ -92,13 +96,14 @@ const evening = (markup: string, key: keyof typeof EVENING): string => tint(mark
 const INSIDE = { stable: '#62588e', stableDeep: '#564c80', garage: '#5d577f', garageBack: '#6a648c', floor: '#7a7499' } as const;
 
 /* Windows, shared by the unlit scene and the light layer. */
+const DOOR_X = 335;
 const windows = (lit: boolean): string =>
-  roundWindow(204, 122, 12, lit) + // tower
-  roundWindow(325, 137, 8.4, lit) + // attic
-  windowPane(356, 180, 34, 32, 6, lit) + // living room
-  circle(330, 207, 7.4, palette.wallLight) + // the front door's little window
-  circle(330, 207, 5.4, lit ? palette.windowLit : palette.glass) +
-  (lit ? circle(330, 207, 3, palette.windowLitCore) : '');
+  roundWindow(204 + TOWER_DX, 122, 12, lit) + // tower
+  roundWindow(326, 137, 8.4, lit) + // attic
+  windowPane(367, 181, 28, 30, 6, lit) + // living room
+  circle(DOOR_X, 207, 7.4, palette.wallLight) + // the front door's little window
+  circle(DOOR_X, 207, 5.4, lit ? palette.windowLit : palette.glass) +
+  (lit ? circle(DOOR_X, 207, 3, palette.windowLitCore) : '');
 
 const ARCH_OUTER = `M162 ${G}V192A42 42 0 0 1 246 192V${G}Z`;
 const ARCH_INNER = `M168 ${G}V192A36 36 0 0 1 240 192V${G}Z`;
@@ -116,15 +121,15 @@ function tower(): string {
   return (
     // wall
     rect(152, 94, 104, G - 94, 6, palette.wall) +
-    path(`M236 94H250Q256 94 256 100V${G}H242Q246 170 236 94Z`, palette.wallShade) +
+    path(`M243 94H250Q256 94 256 100V${G}H243Z`, palette.wallShade, { opacity: 0.7 }) +
     rect(152, G - 12, 104, 12, 0, palette.wallShade) +
     rect(158.5, 106, 6.5, 118, 3.25, palette.wallLight) +
     // cone roof and its gold ball
-    soft('M204 46L263 98H145Z', palette.roofOrchidShade, 12) +
-    soft('M204 44L261 94.6H147Z', palette.roofOrchid, 12) +
-    soft('M199 54L165 87H182Z', palette.roofOrchidLight, 5.4) +
-    circle(204, 34.6, 6.6, palette.gold) +
-    circle(202, 32.4, 2.3, palette.goldSoft) +
+    soft('M204 54L263 98H145Z', palette.roofOrchidShade, 12) +
+    soft('M204 52L261 94.6H147Z', palette.roofOrchid, 12) +
+    soft('M199 61L167 88H183Z', palette.roofOrchidLight, 5.4) +
+    circle(204, 43, 6.2, palette.gold) +
+    circle(202.2, 41, 2.1, palette.goldSoft) +
     // the stable arch
     path(ARCH_OUTER, palette.wallLight)
   );
@@ -143,46 +148,47 @@ function stableInside(): string {
 }
 
 function mainBlock(): string {
+  const x0 = 240;
+  const x1 = GX + 6;
+  const d = DOOR_X;
   return (
     // chimney (behind the roof)
-    rect(364, 106, 20, 36, 4, palette.brick) +
-    rect(374, 106, 10, 36, 4, palette.brickShade, { opacity: 0.5 }) +
-    rect(360.6, 101.6, 26.8, 9.4, 4.7, palette.brickLight) +
+    rect(366, 106, 20, 36, 4, palette.brick) +
+    rect(376, 106, 10, 36, 4, palette.brickShade, { opacity: 0.5 }) +
+    rect(362.6, 101.6, 26.8, 9.4, 4.7, palette.brickLight) +
     // wall
-    rect(248, 150, 154, G - 150, 0, palette.wall) +
-    rect(248, G - 12, 154, 12, 0, palette.wallShade) +
-    path(`M384 150H402V${G}H392Q392 180 384 150Z`, palette.wallShade, { opacity: 0.55 }) +
+    rect(x0, 150, x1 - x0, G - 150, 0, palette.wall) +
+    rect(x0, G - 12, x1 - x0, 12, 0, palette.wallShade) +
     // gable roof
-    soft('M325 116L410 154H240Z', palette.roofCoralShade, 13) +
-    soft('M325 114L408 150.6H242Z', palette.roofCoral, 13) +
-    soft('M317 122L262 146H286Z', palette.roofCoralLight, 5.6) +
-    // front door, step and porch lamp
-    path(`M311 ${G}V203A19 19 0 0 1 349 203V${G}Z`, palette.wallLight) +
-    path(`M315.4 ${G}V203A14.6 14.6 0 0 1 344.6 203V${G}Z`, palette.door) +
-    path(`M330 188.4A14.6 14.6 0 0 1 344.6 203V${G}H330Z`, palette.doorShade, { opacity: 0.5 }) +
-    circle(339.4, 226, 2.4, palette.wallLight) +
-    rect(304, G - 5, 52, 8.6, 4.3, palette.brickLight) +
-    // the crown's place: a little wooden plaque with a gold peg
-    rect(HOOK.x - 17, HOOK.y - 25, 34, 40, 9, palette.woodShade) +
-    rect(HOOK.x - 17, HOOK.y - 27, 34, 39.4, 9, palette.wood) +
-    rect(HOOK.x - 12, HOOK.y - 23, 14, 3.2, 1.6, '#f0d2b4') +
-    rect(HOOK.x - 9, HOOK.y - 1.6, 18, 4.6, 2.3, palette.woodShade) +
-    stroke(`M${HOOK.x} ${HOOK.y + 1}V${HOOK.y + 5}A3.4 3.4 0 0 0 ${HOOK.x + 6.8} ${HOOK.y + 5}`, palette.goldDeep, 2.6) +
-    circle(HOOK.x, HOOK.y - 0.4, 3.6, palette.gold) +
-    circle(HOOK.x - 1, HOOK.y - 1.4, 1.2, palette.goldSoft)
+    soft('M326 116L414 154H238Z', palette.roofCoralShade, 13) +
+    soft('M326 114L412 150.6H240Z', palette.roofCoral, 13) +
+    soft('M318 122L262 146H286Z', palette.roofCoralLight, 5.6) +
+    // front door and step
+    path(`M${d - 19} ${G}V203A19 19 0 0 1 ${d + 19} 203V${G}Z`, palette.wallLight) +
+    path(`M${d - 14.6} ${G}V203A14.6 14.6 0 0 1 ${d + 14.6} 203V${G}Z`, palette.door) +
+    path(`M${d} 188.4A14.6 14.6 0 0 1 ${d + 14.6} 203V${G}H${d}Z`, palette.doorShade, { opacity: 0.5 }) +
+    circle(d + 9.4, 226, 2.4, palette.wallLight) +
+    rect(d - 26, G - 5, 52, 8.6, 4.3, palette.brickLight) +
+    // the crown's place: a little orchid plaque with a gold peg
+    path(`M${HOOK.x - 19} ${HOOK.y + 23}V${HOOK.y - 3}A19 19 0 0 1 ${HOOK.x + 19} ${HOOK.y - 3}V${HOOK.y + 23}Q${HOOK.x + 19} ${HOOK.y + 27} ${HOOK.x + 15} ${HOOK.y + 27}H${HOOK.x - 15}Q${HOOK.x - 19} ${HOOK.y + 27} ${HOOK.x - 19} ${HOOK.y + 23}Z`, palette.p1) +
+    path(`M${HOOK.x - 16} ${HOOK.y + 20.6}V${HOOK.y - 3}A16 16 0 0 1 ${HOOK.x + 16} ${HOOK.y - 3}V${HOOK.y + 20.6}Q${HOOK.x + 16} ${HOOK.y + 23.6} ${HOOK.x + 13} ${HOOK.y + 23.6}H${HOOK.x - 13}Q${HOOK.x - 16} ${HOOK.y + 23.6} ${HOOK.x - 16} ${HOOK.y + 20.6}Z`, palette.p1Soft) +
+    path(`M${HOOK.x - 12.6} ${HOOK.y - 5}A12.6 12.6 0 0 1 ${HOOK.x - 2} ${HOOK.y - 15.4}Q${HOOK.x - 9} ${HOOK.y - 12} ${HOOK.x - 12.6} ${HOOK.y - 5}Z`, '#ffffff', { opacity: 0.8 }) +
+    stroke(`M${HOOK.x} ${HOOK.y + 8}V${HOOK.y + 12.6}A3.6 3.6 0 0 0 ${HOOK.x + 7.2} ${HOOK.y + 12.6}`, palette.goldDeep, 2.8) +
+    circle(HOOK.x, HOOK.y + 7, 3.8, palette.gold) +
+    circle(HOOK.x - 1.1, HOOK.y + 5.9, 1.3, palette.goldSoft)
   );
 }
 
 function garage(): string {
   return (
-    rect(396, 124, 170, G - 124, 6, palette.wall) +
-    rect(396, G - 12, 170, 12, 0, palette.wallShade) +
+    rect(GX, 124, OPEN.w + 20, G - 124, 6, palette.wall) +
+    rect(GX, G - 12, OPEN.w + 20, 12, 0, palette.wallShade) +
     // opening frame
     rect(OPEN.x - 4.4, OPEN.y - 4.4, OPEN.w + 8.8, OPEN.h + 4.4, 9, palette.wallLight) +
     // flat roof slab
-    rect(387, 110, 188, 19, 9.5, palette.roofTealShade) +
-    rect(387, 110, 188, 14.4, 7.2, palette.roofTeal) +
-    rect(398, 112.6, 74, 4, 2, palette.roofTealLight)
+    rect(GX - 9, 110, OPEN.w + 38, 19, 9.5, palette.roofTealShade) +
+    rect(GX - 9, 110, OPEN.w + 38, 14.4, 7.2, palette.roofTeal) +
+    rect(GX + 2, 112.6, 74, 4, 2, palette.roofTealLight)
   );
 }
 
@@ -225,25 +231,24 @@ function backdrop(): string {
   );
 }
 
+/** Evening lawn colours, picked by hand so the grass stays green under the pink sky. */
+const LAWN = { base: '#93c4ab', light: '#a5d1b8', deep: '#84b8a2', path: '#d3cbe8', pathLip: '#aaa1d2' } as const;
+
 function ground(): string {
-  return evening(
-    rect(L, G - 2, R - L, FIELD.h - G + 2, 0, palette.meadowC) +
-      // a pale terrace in front of the house, where everyone stands
-      rect(128, G - 7, 462, 30, 15, palette.roadLip, { opacity: 0.35 }) +
-      rect(128, G - 9, 462, 28, 14, palette.roadLight) +
-      rect(150, G - 5.4, 120, 3.6, 1.8, palette.kerb, { opacity: 0.7 }) +
-      // soft light patches on the lawn, kept out of the way of the buttons and the caption
-      ellipse(347, 300, 150, 12, palette.meadowCLight, { opacity: 0.8 }) +
-      ellipse(-20, 290, 60, 9, palette.meadowCLight, { opacity: 0.8 }) +
-      ellipse(712, 296, 60, 9, palette.meadowCLight, { opacity: 0.8 }) +
-      ellipse(347, 382, 200, 9, palette.meadowB, { opacity: 0.6 }) +
-      flowers(-36, 330, 5, 14) +
-      flowers(734, 340, 5, 14) +
-      flowers(230, 380, 4, 12) +
-      flowers(470, 378, 4, 12) +
-      at(-46, 392, bush('teal', 16)) +
-      at(742, 394, bush('leaf', 16)),
-    'ground',
+  return (
+    rect(L, G - 2, R - L, FIELD.h - G + 2, 0, LAWN.base) +
+    path(`M${L} 330Q180 312 347 322Q520 332 ${R} 316V${FIELD.h}H${L}Z`, LAWN.deep, { opacity: 0.55 }) +
+    // soft light patches on the lawn
+    ellipse(120, 286, 110, 10, LAWN.light, { opacity: 0.8 }) +
+    ellipse(590, 290, 110, 10, LAWN.light, { opacity: 0.8 }) +
+    ellipse(-30, 350, 50, 8, LAWN.light, { opacity: 0.6 }) +
+    ellipse(724, 352, 50, 8, LAWN.light, { opacity: 0.6 }) +
+    // a pale path from the terrace towards us, and the terrace where everyone stands
+    path(`M306 ${G + 14}Q318 300 262 ${FIELD.h}H432Q376 300 388 ${G + 14}Z`, LAWN.path, { opacity: 0.6 }) +
+    rect(116, G - 6.4, 488, 27, 13.5, LAWN.pathLip, { opacity: 0.7 }) +
+    rect(116, G - 9, 488, 26, 13, LAWN.path) +
+    rect(140, G - 5.6, 110, 3.4, 1.7, '#e6e0f4', { opacity: 0.8 }) +
+    evening(flowers(-36, 320, 5, 14) + flowers(734, 330, 5, 14) + flowers(150, 378, 4, 12) + flowers(548, 376, 4, 12) + at(-46, 392, bush('teal', 16)) + at(742, 394, bush('leaf', 16)), 'trees')
   );
 }
 
@@ -283,36 +288,36 @@ export function arrivalSvg(opts: ArrivalOpts): string {
     duskSky(uid('rharr')) +
     backdrop() +
     ground() +
+    shadow(354, G + 1, 222, 5, 0.12) +
     evening(mainBlock(), 'house') +
     evening(garage(), 'house') +
     garageInside() +
-    evening(tower(), 'house') +
-    stableInside() +
-    evening(windows(false) + lantern(330, 166, false), 'house') +
-    shadow(359, G + 1.5, 214, 5, 0.1);
+    at(TOWER_DX, 0, evening(tower(), 'house') + stableInside()) +
+    evening(windows(false), 'house');
   return svg(STAGE_VIEWBOX, flipAbout(FIELD.w / 2, scene, opts.mirrored), { className: 'rh-arrival', fit: 'slice' });
 }
 
 /** Warm window glow overlay for the arrival scene. */
 export function arrivalLightsSvg(opts: ArrivalOpts): string {
   const glow = palette.glow;
+  const sx = ARRIVAL.unicorn.stable.x;
   const scene =
     // light pooling on the terrace
-    ellipse(204, G + 6, 46, 7, glow, { opacity: 0.3 }) +
-    ellipse(330, G + 7, 30, 5.6, glow, { opacity: 0.26 }) +
-    ellipse(373, G + 4, 24, 4.4, glow, { opacity: 0.16 }) +
-    ellipse(OPEN.x + OPEN.w / 2, G + 6, 70, 7, glow, { opacity: 0.2 }) +
+    ellipse(sx, G + 5, 44, 6, glow, { opacity: 0.3 }) +
+    ellipse(DOOR_X, G + 5, 26, 4.6, glow, { opacity: 0.22 }) +
+    ellipse(OPEN.x + OPEN.w / 2, G + 5, 70, 6, glow, { opacity: 0.2 }) +
     // the stable and the garage glow from inside
-    path(ARCH_INNER, '#ffcf82', { opacity: 0.34 }) +
-    path(`M178 ${G}V196A26 26 0 0 1 230 196V${G}Z`, '#ffe2a6', { opacity: 0.22 }) +
+    at(
+      TOWER_DX,
+      0,
+      path(ARCH_INNER, '#ffcf82', { opacity: 0.34 }) + path(`M178 ${G}V196A26 26 0 0 1 230 196V${G}Z`, '#ffe2a6', { opacity: 0.22 }) + lantern(186, 162, true),
+    ) +
     rect(OPEN.x, OPEN.y, OPEN.w, OPEN.h, 5, '#ffcf82', { opacity: 0.2 }) +
     rect(OPEN.x + 22, OPEN.y + 14, OPEN.w - 44, OPEN.h - 14, 18, '#ffe2a6', { opacity: 0.14 }) +
-    lantern(186, 162, true) +
-    lantern(330, 166, true) +
-    halo(204, 122, 13) +
-    halo(325, 137, 9) +
-    halo(373, 196, 19) +
-    halo(330, 207, 6) +
+    halo(sx, 122, 13) +
+    halo(326, 137, 9) +
+    halo(381, 196, 15) +
+    halo(DOOR_X, 207, 6) +
     windows(true);
   return svg(STAGE_VIEWBOX, flipAbout(FIELD.w / 2, scene, opts.mirrored), { className: 'rh-arrival-lights', fit: 'slice' });
 }
@@ -372,13 +377,13 @@ export function blanketSvg(): string {
       // the turned-down edge
       rect(2.6, 2, 56.8, 9.6, 4.8, palette.wallLight) +
       rect(2.6, 8, 56.8, 3.6, 1.8, palette.wallShade, { opacity: 0.7 }) +
-      soft('M26.4 6.4L28.4 4.6L31 6.6L33.6 4.6L35.6 6.4L31 10Z', a, 0.8),
+      path('M31 10.4C26.4 7.4 28 3.4 31 5.6C34 3.4 35.6 7.4 31 10.4Z', a),
     { className: 'rh-blanket' },
   );
 }
 
-/** The loose crown is the same size as the crown on a unicorn's head at the arrival scale. */
-export const CROWN = { w: 24, h: 18 } as const;
+/** The loose crown fills its box edge to edge, so a sprite as wide as the crown on a unicorn's head matches it exactly. */
+export const CROWN = { w: 40, h: 30 } as const;
 /** A crown on its own (for flying to the hook). 'default' is the look's own little crown. */
 export function crownSvg(kind: CrownKind | 'default', look: UnicornLook = 'blossom'): string {
   return looseCrownSvg(kind, look);

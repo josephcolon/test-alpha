@@ -15,20 +15,36 @@ import { nameOf, sideOf } from '../state';
 import { characterSvg } from '../ui/character';
 import { popIn, popOut } from '../ui/fx';
 import { FIELD, ZONES } from '../world/layout';
+import { once, transient } from './transient';
 
 export interface Point {
   x: number;
   y: number;
 }
 
-/** Shrink one line of text until it fits its box (then the CSS ellipsis takes over). Sizes in design units. */
+/**
+ * Shrink one line of text until it fits its box. Sizes in design units.
+ * The text is measured in fractional pixels and is given a little room to
+ * spare, so the CSS ellipsis is only ever the fallback at the smallest size.
+ */
 function fitText(node: HTMLElement, base: number, min: number): void {
   node.style.fontSize = U(base);
-  const room = node.clientWidth;
-  const need = node.scrollWidth;
-  if (room > 0 && need > room + 0.5) {
-    node.style.fontSize = U(Math.max(min, Math.floor(((base * room) / need) * 10) / 10));
+  const range = document.createRange();
+  range.selectNodeContents(node);
+  const box = (): number => node.getBoundingClientRect().width;
+  const need = (): number => range.getBoundingClientRect().width;
+  let size = base;
+  let w = need();
+  let room = box();
+  // A box that hugs its text is as wide as the text; only a held-back box is narrower.
+  // A few rounds are enough: the first lands close, the rest absorb rounding.
+  for (let i = 0; i < 8 && room > 2 && w > room + 0.05 && size > min; i++) {
+    size = Math.max(min, Math.min(size - 0.5, Math.floor(((size * (room - 1.5)) / w) * 2) / 2));
+    node.style.fontSize = U(size);
+    w = need();
+    room = Math.max(room, box());
   }
+  range.detach();
 }
 
 /* ---------- Half zones ---------- */
@@ -131,10 +147,10 @@ export function createBanner(scope: Scope, layer: HTMLElement): Banner {
     b.node.disabled = mode !== 'title';
     if (mode === 'title') b.node.dataset.tap = 'ride';
     else delete b.node.dataset.tap;
-    if (mode !== 'hidden') fitText(b.name, 22, 13);
+    if (mode !== 'hidden') fitText(b.name, 22, 12);
     if (mode !== 'hidden' && was !== 'hidden') return;
     b.run?.dispose();
-    const s = (b.run = scope.child());
+    const s = (b.run = transient(scope));
     const shown = mode !== 'hidden';
     const from = motion.reduced ? 'none' : OFF;
     void animate(
@@ -168,7 +184,7 @@ export function createBanner(scope: Scope, layer: HTMLElement): Banner {
       b.portrait.innerHTML = characterSvg(p, { decor });
       b.name.textContent = nameOf(p);
       b.node.setAttribute('aria-label', nameOf(p));
-      fitText(b.name, 22, 13);
+      fitText(b.name, 22, 12);
     }
   };
   refresh(null);
@@ -251,14 +267,16 @@ export function createStarRail(scope: Scope, layer: HTMLElement): StarRail {
       fill(i, true);
       audio.sfx('starLand');
       if (motion.reduced) {
-        void fade(s.full, 1, 300, scope);
+        once(scope, (fx) => fade(s.full, 1, 300, fx));
         return;
       }
-      void animate(
-        s.slot,
-        [{ transform: 'scale(1)' }, { transform: 'scale(1.3)', offset: 0.4 }, { transform: 'scale(1)' }],
-        { duration: 480, easing: EASE, hold: false },
-        scope,
+      once(scope, (fx) =>
+        animate(
+          s.slot,
+          [{ transform: 'scale(1)' }, { transform: 'scale(1.3)', offset: 0.4 }, { transform: 'scale(1)' }],
+          { duration: 480, easing: EASE, hold: false },
+          fx,
+        ),
       );
     },
     take(i) {
@@ -353,7 +371,7 @@ export function createCaption(scope: Scope, layer: HTMLElement): Caption {
     if (!shown) return;
     shown = false;
     run?.dispose();
-    const s = (run = scope.child());
+    const s = (run = transient(scope));
     node.dataset.caption = '';
     void fade(node, 0, 300, s);
     node.style.opacity = '0';
@@ -368,7 +386,7 @@ export function createCaption(scope: Scope, layer: HTMLElement): Caption {
         return;
       }
       run?.dispose();
-      const s = (run = scope.child());
+      const s = (run = transient(scope));
       const fresh = !shown || node.dataset.caption !== lineId;
       shown = true;
       node.textContent = text;
@@ -453,7 +471,7 @@ export function createCard(scope: Scope, layer: HTMLElement): Card {
       wrap.append(card);
       fitText(text, 28, 18);
       if (opts.say !== false) void audio.say(opts.lineId);
-      const s = (run = scope.child());
+      const s = (run = transient(scope));
       return new Promise<void>((resolve) => {
         settle = resolve;
         void (async () => {
@@ -480,7 +498,7 @@ export function countPop(scope: Scope, layer: HTMLElement, n: number, x: number,
   node.style.left = U(Math.max(34, Math.min(FIELD.w - 34, x)));
   node.style.top = U(Math.max(64, y));
   layer.append(node);
-  const s = scope.child();
+  const s = transient(scope);
   s.add(() => node.remove());
   const rise = motion.reduced ? 0 : 14;
   void (async () => {
@@ -526,7 +544,7 @@ export function flyStar(
   const node = sprite(starSvg(owner, true), FLY_BASE, FLY_BASE, 0.5, 0.5);
   node.classList.add('hud-fly');
   layer.append(node);
-  const s = scope.child();
+  const s = transient(scope);
   s.add(() => node.remove());
   const s0 = (from.size ?? RAIL_STAR) / FLY_BASE;
   const s1 = (to.size ?? RAIL_STAR) / FLY_BASE;

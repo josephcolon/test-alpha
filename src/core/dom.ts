@@ -44,6 +44,8 @@ export function sprite(markup: string, w: number, h: number, anchorX = 0.5, anch
   d.style.height = U(h);
   d.style.marginLeft = U(-w * anchorX);
   d.style.marginTop = U(-h * anchorY);
+  // Scale and flip about the anchor, so a scaled sprite stays on its spot.
+  d.style.transformOrigin = `${anchorX * 100}% ${anchorY * 100}%`;
   d.innerHTML = markup;
   return d;
 }

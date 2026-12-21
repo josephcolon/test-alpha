@@ -2,14 +2,14 @@
  * Load the truck (player two track, learning: counting).
  * A sign shows a numeral with that many dots; the trailer has that many
  * outlined places. Tap crates on the dock: each hops into the next place and
- * is counted on screen and aloud. Extra crates stay behind.
+ * is counted on screen and aloud. Crates tapped quickly one after another
+ * queue up and load in turn. Extra crates stay behind.
  */
 import { CHAR } from '../../art';
 import { audio } from '../../audio';
 import { animate, EASE } from '../../core/anim';
 import { el, U } from '../../core/dom';
 import { characterSvg } from '../../ui/character';
-import { press } from '../../ui/fx';
 import { countSignSvg, crateSvg, dockSvg, slotSvg, TRAILER, trailerSlotX, trailerSvg, trailerWidth } from '../draw';
 import { box, choice, GAP, hopBy, PLAY, row, tapEach, WIDE, type ActivityDef } from '../kit';
 
@@ -21,6 +21,8 @@ const GROUND_Y = 362;
 const MAX_CRATES = 6;
 /** How far the trailer's deck tucks under the truck's tail. */
 const HITCH = 10;
+/** How far the loaded truck rolls forward. The layout keeps this much road free ahead of it. */
+const ROLL = 22;
 
 const def: ActivityDef = {
   id: 'load-truck',
@@ -44,11 +46,11 @@ const def: ActivityDef = {
     const buttons = spots.map((r) => choice(root, r, true, 'act-crate', crateSvg()));
 
     // The rig: sign, trailer, truck, standing between the corner portraits.
-    const room = PLAY.w - SIGN.w - 10 - TRUCK_W + HITCH;
+    const room = PLAY.w - ROLL - SIGN.w - 10 - TRUCK_W + HITCH;
     const slot = Math.min(52, Math.floor((room - TRAILER.pad * 2 - (need - 1) * TRAILER.gap) / need));
     const tw = trailerWidth(need, slot);
     const total = SIGN.w + 10 + tw + TRUCK_W - HITCH;
-    const x0 = PLAY.x + (PLAY.w - total) / 2;
+    const x0 = PLAY.x + (PLAY.w - ROLL - total) / 2;
     box(root, { x: x0, y: GROUND_Y + 2 - SIGN.h, w: SIGN.w, h: SIGN.h }, 'act-sign', countSignSvg(need));
 
     const truckH = (TRUCK_W * CHAR.h) / CHAR.w;
@@ -77,14 +79,14 @@ const def: ActivityDef = {
       const target = slotEls[n - 1];
       const from = ctx.centreOf(crate);
       const to = ctx.centreOf(target);
-      void press(crate, scope);
       await hopBy(crate.firstElementChild ?? crate, to.x - from.x, to.y - from.y, slot / (CRATE * CRATE_ART), scope, 560);
       audio.sfx('crate');
       target.innerHTML = crateSvg();
       target.classList.add('is-full');
       crate.style.opacity = '0';
       ctx.count(n, target);
-      await scope.wait(420);
+      // A short beat only: crates tapped ahead are already waiting their turn.
+      await scope.wait(180);
     });
 
     // Full: the spare crates settle back, the truck chimes and rolls a little.
@@ -97,7 +99,7 @@ const def: ActivityDef = {
     await scope.wait(500);
     audio.sfx('chime2');
     truck.classList.add('is-lit', 'is-rolling');
-    await animate(rig, [{ transform: 'translateX(0)' }, { transform: `translateX(${U(22)})` }], { duration: 1100, easing: EASE }, scope);
+    await animate(rig, [{ transform: 'translateX(0)' }, { transform: `translateX(${U(ROLL)})` }], { duration: 1100, easing: EASE }, scope);
     truck.classList.remove('is-lit', 'is-rolling');
     await scope.wait(200);
   },

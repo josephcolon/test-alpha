@@ -690,3 +690,20 @@
 .hud-fly {
   opacity: 0;
 }
+
+/* ---------- Reduced motion ---------- */
+/* State changes cut or fade softly; nothing slides or scales. */
+.reduce-motion .hud-go__portrait,
+.reduce-motion .hud-go__strap,
+.reduce-motion .hud-go__ribbon,
+.reduce-motion .hud-go__mark {
+  transition-property: opacity;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hud-go__portrait,
+  .hud-go__strap,
+  .hud-go__ribbon,
+  .hud-go__mark {
+    transition-property: opacity;
+  }
+}

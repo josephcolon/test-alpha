@@ -13,6 +13,7 @@ import { sideOf } from '../state';
 import { characterSvg } from '../ui/character';
 import { popIn, press as pressFx, wobble as wobbleFx } from '../ui/fx';
 import { ZONES } from '../world/layout';
+import { once, transient } from './transient';
 
 export type GoState = 'hidden' | 'asleep' | 'buckle' | 'buckled' | 'go' | 'roll' | 'home';
 
@@ -135,6 +136,13 @@ export function createGoButton(scope: Scope, layer: HTMLElement, player: PlayerI
     run = null;
     scaleEl.style.transform = '';
     button.classList.remove('is-grown');
+    // An interrupted reveal leaves the finished face, never a half-hidden one.
+    if (current) {
+      for (const node of [...current.items, ...current.extras.values(), current.text]) {
+        node.style.opacity = '';
+        node.style.transform = '';
+      }
+    }
     const done = settle;
     settle = null;
     done?.();
@@ -215,11 +223,13 @@ export function createGoButton(scope: Scope, layer: HTMLElement, player: PlayerI
       const was = node.classList.contains('is-done');
       node.classList.toggle('is-done', on);
       if (on && !was && lively && !motion.reduced) {
-        void animate(
-          node,
-          [{ transform: 'scale(1)' }, { transform: 'scale(1.25)', offset: 0.45 }, { transform: 'scale(1)' }],
-          { duration: 320, easing: EASE, hold: false },
-          scope,
+        once(scope, (fx) =>
+          animate(
+            node,
+            [{ transform: 'scale(1)' }, { transform: 'scale(1.25)', offset: 0.45 }, { transform: 'scale(1)' }],
+            { duration: 320, easing: EASE, hold: false },
+            fx,
+          ),
         );
       }
     });
@@ -227,7 +237,10 @@ export function createGoButton(scope: Scope, layer: HTMLElement, player: PlayerI
       const show = done >= f.roll.value;
       const was = !f.total.hidden;
       f.total.hidden = !show;
-      if (show && !was && lively) void popIn(f.total, scope, 300);
+      if (show && !was && lively) {
+        const total = f.total;
+        once(scope, (fx) => popIn(total, fx, 300));
+      }
     }
     button.dataset.hops = String(Math.max(0, Math.min(done, f.items.length)));
   };
@@ -260,6 +273,8 @@ export function createGoButton(scope: Scope, layer: HTMLElement, player: PlayerI
     },
     setState(next, opts) {
       stopReveal();
+      // There is no roll to show until showRoll or setRoll has built one.
+      if (next === 'roll' && !current) return;
       apply(next, opts?.soloReady ?? false);
     },
     onPress(fn) {
@@ -271,7 +286,7 @@ export function createGoButton(scope: Scope, layer: HTMLElement, player: PlayerI
       const f = build(roll, opts.plainDots);
       mark(0, false);
       apply('roll');
-      const s = (run = scope.child());
+      const s = (run = transient(scope));
       return new Promise<void>((resolve) => {
         settle = resolve;
         void reveal(f, s).then(() => {
@@ -289,10 +304,10 @@ export function createGoButton(scope: Scope, layer: HTMLElement, player: PlayerI
       mark(done, true);
     },
     wobble() {
-      void wobbleFx(fx, scope);
+      once(scope, (s) => wobbleFx(fx, s));
     },
     press() {
-      void pressFx(fx, scope);
+      once(scope, (s) => pressFx(fx, s));
     },
     center() {
       const z = zone();

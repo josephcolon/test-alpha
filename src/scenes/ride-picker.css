@@ -1,6 +1,8 @@
 /*
  * The ride picker: a soft panel over one player's half of the field.
- * Tiles are 96 x 132 units, 18 apart. Only transform and opacity animate.
+ * Tiles are 96 x 136 units, 18 apart, in the upper part of the panel: they end
+ * (shadow included) above y 250, so none of them lies over the big button the
+ * player has just tapped to open the picker. Only transform and opacity animate.
  */
 .rh-ride-picker {
   position: absolute;
@@ -8,10 +10,13 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 2rem;
+  padding-top: 3.2rem;
   border-radius: 3.4rem;
-  background: rgba(255, 250, 240, 0.94);
+  /*
+   * Opaque, so the big button underneath cannot show through as a smudge, and
+   * in the player's own soft colour, so the paper tiles stand out on it.
+   */
+  background: var(--mine-soft, var(--paper));
   pointer-events: auto;
   will-change: transform, opacity;
 }
@@ -25,12 +30,14 @@
 }
 
 .rh-ride-caption {
+  margin: auto 0;
   font-size: 2rem;
   padding: 0.2rem 2rem 0.5rem;
 }
 
 .rh-ride-row {
   display: flex;
+  flex: none;
   gap: 1.8rem;
 }
 
@@ -38,7 +45,7 @@
   position: relative;
   flex: none;
   width: 9.6rem;
-  height: 13.2rem;
+  height: 13.6rem;
 }
 /* A soft patch of the player's colour behind each ride, so that a pale ride still stands out. */
 .rh-ride-tile::after {
@@ -46,8 +53,8 @@
   position: absolute;
   left: 1rem;
   right: 1rem;
-  top: 2.8rem;
-  bottom: 2.4rem;
+  top: 3rem;
+  bottom: 3rem;
   border-radius: 50%;
   background: var(--mine-soft);
   opacity: 0.8;
@@ -57,9 +64,9 @@
 .rh-ride-tile.is-current::before {
   content: '';
   position: absolute;
-  inset: 0.5rem;
-  border-radius: calc(var(--r) - 0.5rem);
-  border: 0.4rem solid var(--mine);
+  inset: 0.3rem;
+  border-radius: calc(var(--r) - 0.3rem);
+  border: 0.35rem solid var(--mine);
   opacity: 0.55;
   pointer-events: none;
 }
@@ -68,8 +75,8 @@
   position: relative;
   z-index: 1;
   display: block;
-  width: 9rem;
-  height: 7.5rem;
+  width: 7.8rem;
+  height: 6.5rem;
   pointer-events: none;
 }
 .rh-ride-pic > svg {

@@ -82,8 +82,15 @@ export function planRound(c: Curriculum, level: number, rng: Rng): GemRound | nu
   return { letter, picture, letters: rng.shuffle([letter, ...wrong.slice(0, 2)]) };
 }
 
-const CARD = { w: 124, h: 98 };
-const GEM = 96;
+/*
+ * Three rows between the caption and the bottom clearance, none touching:
+ * the picture card, the word (its own row, shown after the answer), the gems
+ * with room above them for the gold ring.
+ */
+const CARD = { w: 138, h: 94 };
+const WORD_GAP = 5;
+const GEM = 88;
+const GEM_GAP = 52;
 
 const def: ActivityDef = {
   id: 'sound-gems',
@@ -105,7 +112,7 @@ const def: ActivityDef = {
 
     const gemY = PLAY.y + PLAY.h - GEM;
     const tints = rng.shuffle([0, 1, 2]);
-    const choices = row(PLAY, 3, GEM, 44, gemY).map((r, i) => {
+    const choices = row(PLAY, 3, GEM, GEM_GAP, gemY).map((r, i) => {
       const letter = round.letters[i];
       const b = choice(root, r, letter === round.letter, 'act-gem', gemSvg(tints[i]));
       b.dataset.letter = letter;
@@ -120,7 +127,7 @@ const def: ActivityDef = {
     const word = round.picture.word;
     const pill = el('div', { class: 'act-word' });
     pill.innerHTML = `<b>${esc(word.slice(0, 1))}</b>${esc(word.slice(1))}`;
-    const holder = box(root, { x: cx, y: PLAY.y + CARD.h - 2, w: 0, h: 0 }, 'act-word-holder');
+    const holder = box(root, { x: cx, y: PLAY.y + 2 + CARD.h + WORD_GAP, w: 0, h: 0 }, 'act-word-holder');
     holder.style.width = U(0);
     holder.append(pill);
     await popIn(holder, scope, 360);

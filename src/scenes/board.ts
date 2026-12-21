@@ -11,6 +11,13 @@
  *           which only ever change opacity (the big SVG is never repainted)
  *   road    pads, trip decor (flag hill, rainbow), keepsakes, star stops
  *   tokens  the two characters, and a star while it is lifted
+ *
+ * For the director:
+ *  - place() and setPlan() are resets: they stop the hop in flight and drop
+ *    any hops still queued behind it (their promises resolve at once).
+ *  - A star stop steps just ahead of the leader when the convoy stands on its
+ *    space, so it is never hidden behind a character. Call liftStar() once the
+ *    landing hop has resolved (or after place() on a star space) to raise it.
  */
 import './board.css';
 import {
@@ -21,7 +28,6 @@ import {
   flagHillSvg,
   KEEPSAKE_SLOTS,
   keepsakeSvg,
-  mirrorX,
   PAD,
   padSvg,
   RAINBOW,
@@ -35,12 +41,12 @@ import { audio } from '../audio';
 import { animate, EASE, EASE_OUT, motion } from '../core/anim';
 import { at, el, place as placeSprite, sprite } from '../core/dom';
 import { stage } from '../core/stage';
-import { clock, ms, type Scope } from '../core/time';
+import { clock, ms, Scope } from '../core/time';
 import { other, PLAYERS, type PlayerId, type TripDecor, type Who } from '../core/types';
 import { sideOf, state } from '../state';
 import { characterSvg } from '../ui/character';
 import { popIn } from '../ui/fx';
-import { FIELD, ROAD_ROWS, spacePoint, TOKEN, ZONES, type RoadPoint } from '../world/layout';
+import { FIELD, ROAD_ROWS, scaleAtY, spaceGap, spacePoint, TOKEN, ZONES, type Rect, type RoadPoint } from '../world/layout';
 
 export interface BoardPlan {
   spaces: number;
@@ -91,6 +97,7 @@ const TURN_MS = 420;
 const LAND_AT = 0.8;
 const HOP_FRAMES = 14;
 const LIFT_STAR_MS = 560;
+const STAR_STEP_MS = 320;
 const FADE_MS = 600;
 const TOD_MS = 1500;
 const RESPOND_GAP_MS = 1200;
@@ -105,8 +112,22 @@ const RAINBOW_SCALE = 0.86;
 const FLAG_HILL_SCALE = 0.8;
 /** Half the width of the road ribbon, for things that stand beside it. */
 const ROAD_HALF = 19;
-/** A lifted star never rises into the HUD strip. */
+/** The rainbow's clouds rest on the far kerb, this far above the row's centre line, clear of the pads. */
+const RAINBOW_KERB = 13;
+/** A lifted star and the rainbow never rise into the HUD strip. */
 const STAR_CEILING = ZONES.horizonY + 2;
+/**
+ * How much of a character's box its drawing fills across, and how far two
+ * neighbours' boxes may run into each other (tail over bumper, never a face).
+ */
+const TOKEN_BODY = 0.9;
+const TOKEN_OVERLAP = 1.12;
+/**
+ * The sign on a star stop, in STAR_STOP box units: the disc's centre and
+ * radius, and where the sign ends and the bare peg begins. These follow the
+ * drawing in art/board (starStopSvg).
+ */
+const SIGN = { cx: 22, cy: 16, r: 15, bottom: 33 } as const;
 
 const smooth = (t: number): number => 0.5 - 0.5 * Math.cos(Math.PI * t);
 
@@ -121,6 +142,24 @@ interface Token {
   lastRespond: number;
   respondScope: Scope | null;
 }
+
+/** A sprite that scales about its anchor, so (x, y) is where the anchor sits at any scale. */
+function pin(markup: string, w: number, h: number, ax: number, ay: number): HTMLDivElement {
+  const node = sprite(markup, w, h, ax, ay);
+  node.style.transformOrigin = `${ax * 100}% ${ay * 100}%`;
+  return node;
+}
+
+interface Box {
+  l: number;
+  r: number;
+  t: number;
+  b: number;
+}
+const rectBox = (r: Rect): Box => ({ l: r.x, r: r.x + r.w, t: r.y, b: r.y + r.h });
+/** True when a circle keeps at least `gap` units away from a box. */
+const circleClear = (cx: number, cy: number, radius: number, box: Box, gap: number): boolean =>
+  Math.hypot(Math.max(box.l - cx, 0, cx - box.r), Math.max(box.t - cy, 0, cy - box.b)) >= radius + gap;
 
 interface StarStop {
   el: HTMLDivElement;
@@ -172,15 +211,73 @@ export function createBoardView(scope: Scope): BoardView {
   /** Cancels for moves in flight (see place()). */
   const moving = new Set<() => void>();
   let queue: Promise<void> = Promise.resolve();
-  let fadeScope: Scope | null = null;
+  /** Goes up on every reset, so hops queued before it know they are stale. */
+  let generation = 0;
+  /** Ends the fade in flight: stops it and resolves its promise. */
+  let endFade: (() => void) | null = null;
+  let fading: Promise<void> | null = null;
+
+  /*
+   * Short-lived scopes for single moves. They are kept here rather than made
+   * with scope.child(), so a board that lives for a whole sitting does not
+   * collect one cleanup per hop.
+   */
+  const subs = new Set<Scope>();
+  const sub = (): Scope => {
+    const sc = new Scope();
+    subs.add(sc);
+    return sc;
+  };
+  const drop = (sc: Scope): void => {
+    subs.delete(sc);
+    sc.dispose();
+  };
+  /** Run one animation in a scope of its own. */
+  const once = (run: (sc: Scope) => Promise<void>): Promise<void> => {
+    const sc = sub();
+    return run(sc).then(() => drop(sc));
+  };
+  /**
+   * A piece of a hop: resolves when it has run, or at once when a reset
+   * cancels it (the reset then puts everything where it belongs).
+   */
+  const task = (run: (sc: Scope) => Promise<void>, tidy?: () => void): Promise<void> =>
+    new Promise<void>((resolve) => {
+      const sc = sub();
+      const done = (): void => {
+        if (!moving.delete(done)) return;
+        drop(sc);
+        tidy?.();
+        resolve();
+      };
+      moving.add(done);
+      void run(sc).then(done);
+    });
 
   const point = (index: number): RoadPoint => spacePoint(index, plan.spaces);
   const mirrored = (): boolean => sideOf('p1') === 'right';
+  /**
+   * Characters shrink a little on roads with many spaces, so that two
+   * neighbours on the near row (where they are drawn largest) still fit.
+   */
+  const tokenFit = (): number =>
+    Math.min(1, (spaceGap(plan.spaces) * TOKEN_OVERLAP) / (TOKEN.w * TOKEN_BODY * scaleAtY(ROAD_ROWS.near)));
+  /** Where a character stands on road index `index`, with the scale it is drawn at. */
+  const spot = (index: number): RoadPoint => {
+    const p = point(index);
+    return { ...p, scale: p.scale * tokenFit() };
+  };
+  /** The space a character's drawing takes up when it stands on `index`. */
+  const tokenBox = (index: number): Box => {
+    const p = spot(index);
+    const half = TOKEN.w * 0.5 * TOKEN_BODY * p.scale;
+    return { l: p.x - half, r: p.x + half, t: p.y - TOKEN.h * FOOT * p.scale, b: p.y };
+  };
 
   /* ---------- Characters ---------- */
 
   const makeToken = (player: PlayerId): Token => {
-    const node = sprite('<div class="board-token__face"></div>', TOKEN.w, TOKEN.h, 0.5, FOOT);
+    const node = pin('<div class="board-token__face"></div>', TOKEN.w, TOKEN.h, 0.5, FOOT);
     node.classList.add('board-token');
     node.dataset.player = player;
     tokenLayer.append(node);
@@ -207,8 +304,12 @@ export function createBoardView(scope: Scope): BoardView {
     }
   };
 
-  /** Nearer rows overlap farther ones; on the same row the leader is in front. */
-  const depth = (tok: Token, y: number): string => String(Math.round(y) * 2 + (tok.player === leader ? 1 : 0));
+  /**
+   * Nearer rows overlap farther ones. On the same row the follower is in
+   * front: its nose may cover the leader's tail, never the other way round,
+   * so both faces always show.
+   */
+  const depth = (tok: Token, y: number): string => String(Math.round(y) * 2 + (tok.player === leader ? 0 : 1));
 
   const setFacing = (tok: Token, dir: 1 | -1): void => {
     tok.facing = dir;
@@ -216,7 +317,7 @@ export function createBoardView(scope: Scope): BoardView {
   };
 
   const settle = (tok: Token): void => {
-    const p = point(tok.idx);
+    const p = spot(tok.idx);
     placeSprite(tok.el, p.x, p.y, p.scale);
     tok.el.style.zIndex = depth(tok, p.y);
     setFacing(tok, p.dir);
@@ -253,12 +354,55 @@ export function createBoardView(scope: Scope): BoardView {
     pads.forEach((pad, i) => pad.classList.toggle('is-lit', i <= upTo));
   };
 
-  const starHome = (s: StarStop): void => {
-    const p = point(s.space);
+  /** A star stop stands on its pad, or just ahead of the leader while the convoy is on its space. */
+  const starSpot = (s: StarStop, ahead: boolean): { x: number; y: number; scale: number } => {
+    const stand = (index: number): { x: number; y: number; scale: number } => {
+      const p = point(index);
+      return { x: p.x, y: p.y + 2 * p.scale, scale: p.scale };
+    };
+    if (!ahead) return stand(s.space);
+    // Along the road until the sign shows clear of the leader (a touch of overlap is fine).
+    const lead = tokenBox(s.space);
+    const last = Math.min(s.space + 1.2, plan.spaces);
+    let here = stand(s.space);
+    for (let index = s.space; index <= last; index += 0.05) {
+      here = stand(index);
+      const cy = here.y - (STAR_STOP.h - SIGN.cy) * here.scale;
+      if (circleClear(here.x, cy, SIGN.r * here.scale, lead, -3)) break;
+    }
+    return here;
+  };
+  const leaderOn = (s: StarStop): boolean => s.status === 'road' && tokens[leader].idx === s.space;
+
+  const standStar = (s: StarStop, ahead: boolean): void => {
+    const p = starSpot(s, ahead);
     s.x = p.x;
-    s.y = p.y + 2 * p.scale;
+    s.y = p.y;
     s.scale = p.scale;
     placeSprite(s.el, s.x, s.y, s.scale);
+  };
+  const starHome = (s: StarStop): void => standStar(s, leaderOn(s));
+
+  /** Put every star that is on the road where it belongs, without animation. */
+  const standStars = (): void => {
+    for (const s of stars) if (s.status === 'road') starHome(s);
+  };
+
+  /** The star the leader has landed on steps ahead of it. */
+  const stepStarAhead = async (s: StarStop, sc: Scope): Promise<void> => {
+    if (s.status !== 'road') return;
+    const from = at(s.x, s.y, s.scale);
+    const p = starSpot(s, true);
+    s.x = p.x;
+    s.y = p.y;
+    s.scale = p.scale;
+    const to = at(s.x, s.y, s.scale);
+    if (from === to) return;
+    if (motion.reduced) {
+      placeSprite(s.el, s.x, s.y, s.scale);
+      return;
+    }
+    await animate(s.el, [{ transform: from }, { transform: to }], { duration: STAR_STEP_MS, easing: EASE }, sc);
   };
 
   const showStar = (s: StarStop, index: number): void => {
@@ -272,7 +416,7 @@ export function createBoardView(scope: Scope): BoardView {
     pads = [];
     for (let i = 0; i < plan.spaces; i++) {
       const p = point(i);
-      const pad = sprite(padSvg(), PAD.w, PAD.h, 0.5, 0.5);
+      const pad = pin(padSvg(), PAD.w, PAD.h, 0.5, 0.5);
       pad.classList.add('board-pad');
       pad.dataset.space = String(i);
       placeSprite(pad, p.x, p.y, p.scale);
@@ -281,7 +425,7 @@ export function createBoardView(scope: Scope): BoardView {
     }
     for (const s of stars) s.el.remove();
     stars = plan.stars.map((def, index) => {
-      const node = sprite(starStopSvg(def.owner), STAR_STOP.w, STAR_STOP.h, 0.5, 1);
+      const node = pin(starStopSvg(def.owner), STAR_STOP.w, STAR_STOP.h, 0.5, 1);
       node.classList.add('board-star');
       node.dataset.owner = def.owner;
       node.dataset.star = String(index);
@@ -296,27 +440,71 @@ export function createBoardView(scope: Scope): BoardView {
   /* ---------- Trip decor and keepsakes ---------- */
 
   /**
-   * Where the rainbow stands: about two spaces ahead of where it was painted,
-   * moved along to the nearest straight piece of road so the arch never
-   * straddles a bend.
+   * Where the rainbow stands: over the first straight piece of road ahead of
+   * where it was painted, never around the convoy and never on a star stop
+   * that is still to come. Its clouds rest on the far kerb, so the pads stay
+   * clear and the convoy drives past in front of it. When no straight piece
+   * is left ahead it spans the short home stretch.
    */
-  const rainbowCentre = (from: number): number => {
-    const clampIdx = (c: number): number => Math.min(Math.max(c, 1), plan.spaces - 2);
-    const straight = (c: number): boolean => {
-      const y = point(c).y;
-      return Math.abs(point(c - 1).y - y) < 0.5 && Math.abs(point(c + 1).y - y) < 0.5;
+  const rainbowSpot = (from: number): Spot => {
+    const gap = spaceGap(plan.spaces);
+    const sameRow = (a: number, b: number): boolean => Math.abs(point(a).y - point(b).y) < 0.5;
+    const toCome = plan.stars.filter((st) => st.space > from).map((st) => st.space);
+    const stand = (c: number): Spot => {
+      const p = point(c);
+      const scale = p.scale * RAINBOW_SCALE;
+      const y = Math.max(p.y - RAINBOW_KERB * p.scale, STAR_CEILING + RAINBOW.h * scale);
+      return { x: p.x, y, scale };
     };
-    const ahead = clampIdx(from + 2);
-    for (let step = 0; step <= plan.spaces; step += 0.5) {
-      for (const c of [ahead + step, ahead - step]) {
-        if (c === clampIdx(c) && straight(c)) return c;
-      }
+    for (let c = Math.ceil((from + 2) * 2) / 2; c <= plan.spaces; c += 0.5) {
+      const half = (RAINBOW.w * 0.5 * point(c).scale * RAINBOW_SCALE) / gap;
+      if (c + half > plan.spaces || !sameRow(c - half, c) || !sameRow(c + half, c)) continue;
+      if (toCome.some((space) => Math.abs(space - c) <= 1)) continue;
+      return stand(c);
     }
-    return ahead;
+    // The home stretch: from where the road levels out again to the house.
+    let first = plan.spaces;
+    while (first > 0 && sameRow(first - 0.1, plan.spaces) && point(first - 0.1).dir === 1) first -= 0.1;
+    return stand((first + plan.spaces) / 2);
+  };
+
+  type Spot = { x: number; y: number; scale: number };
+  /** The space a bottom-centre anchored drawing takes up. */
+  const spotBox = (where: Spot, size: { w: number; h: number }): Box => ({
+    l: where.x - (size.w / 2) * where.scale,
+    r: where.x + (size.w / 2) * where.scale,
+    t: where.y - size.h * where.scale,
+    b: where.y,
+  });
+
+  const flagSpot = (from: number, rainbow: Spot | null): Spot => {
+    const gap = spaceGap(plan.spaces);
+    const taken = rainbow ? spotBox(rainbow, RAINBOW) : null;
+    const stand = (c: number): Spot => {
+      const p = point(c);
+      const scale = p.scale * FLAG_HILL_SCALE;
+      const below = p.y < (ROAD_ROWS.far + ROAD_ROWS.middle) / 2;
+      const y = below ? p.y + (ROAD_HALF + 2) * p.scale + FLAG_HILL.h * scale : p.y - (ROAD_HALF - 3) * p.scale;
+      return { x: p.x, y, scale };
+    };
+    const fits = (c: number): boolean => {
+      if (c < 0 || c > plan.spaces - 0.5) return false;
+      const here = stand(c);
+      const half = (FLAG_HILL.w * 0.5 * here.scale) / gap;
+      if (Math.abs(point(c - half).y - point(c).y) > 0.5 || Math.abs(point(c + half).y - point(c).y) > 0.5) return false;
+      const box = spotBox(here, FLAG_HILL);
+      return !taken || box.r + 4 < taken.l || box.l - 4 > taken.r || box.b + 4 < taken.t || box.t - 4 > taken.b;
+    };
+    // Just ahead for choice, otherwise the nearest place that fits, either way along the road.
+    const first = from + 0.8;
+    for (let step = 0; step <= plan.spaces; step += 0.4) {
+      if (fits(first + step)) return stand(first + step);
+      if (fits(first - 1.2 - step)) return stand(first - 1.2 - step);
+    }
+    return stand(Math.min(first, plan.spaces - 1));
   };
 
   const drawDecor = (): void => {
-    // The rainbow stands over the road just ahead of where it was painted.
     const colors = decor?.rainbow ?? null;
     const rAt = decor?.rainbowAt ?? null;
     const rKey = colors && rAt !== null ? `${rAt}:${plan.spaces}:${colors.join(',')}` : '';
@@ -325,49 +513,49 @@ export function createBoardView(scope: Scope): BoardView {
       rainbowEl?.remove();
       rainbowEl = null;
       if (colors && rAt !== null) {
-        const p = point(rainbowCentre(rAt));
-        const s = p.scale * RAINBOW_SCALE;
-        rainbowEl = sprite(rainbowSvg(colors), RAINBOW.w, RAINBOW.h, 0.5, 1);
-        rainbowEl.classList.add('board-rainbow');
-        placeSprite(rainbowEl, p.x, p.y + 8 * p.scale, s);
-        decorLayer.append(rainbowEl);
-        void popIn(rainbowEl.firstElementChild as Element, scope, 520);
+        const r = rainbowSpot(rAt);
+        const node = (rainbowEl = pin(rainbowSvg(colors), RAINBOW.w, RAINBOW.h, 0.5, 1));
+        node.classList.add('board-rainbow');
+        placeSprite(node, r.x, r.y, r.scale);
+        decorLayer.append(node);
+        void once((sc) => popIn(node.firstElementChild as Element, sc, 520));
       }
     }
 
-    // The flag hill sits in the meadow beside the road, on the side with room:
-    // below the far row, above everything else, and a little ahead so the
-    // convoy does not stand in front of it.
+    // The flag hill sits in the meadow beside a straight piece of road, on the
+    // side with room (below the far row, above the others), a little ahead so
+    // the convoy does not stand in front of it, and clear of the rainbow.
     const fAt = decor?.flagHillAt ?? null;
-    const fKey = fAt !== null ? `${fAt}:${plan.spaces}` : '';
+    const fKey = fAt !== null ? `${fAt}:${plan.spaces}:${rKey}` : '';
     if (fKey !== flagKey) {
       flagKey = fKey;
       flagEl?.remove();
       flagEl = null;
       if (fAt !== null) {
-        const p = point(Math.min(fAt + 0.8, plan.spaces - 1));
-        const s = p.scale * FLAG_HILL_SCALE;
-        const below = p.y < (ROAD_ROWS.far + ROAD_ROWS.middle) / 2;
-        const y = below ? p.y + (ROAD_HALF + 2) * p.scale + FLAG_HILL.h * s : p.y - (ROAD_HALF - 3) * p.scale;
-        flagEl = sprite(flagHillSvg(), FLAG_HILL.w, FLAG_HILL.h, 0.5, 1);
-        flagEl.classList.add('board-flag-hill');
-        placeSprite(flagEl, p.x, y, s);
-        decorLayer.append(flagEl);
-        void popIn(flagEl.firstElementChild as Element, scope, 520);
+        const f = flagSpot(fAt, colors && rAt !== null ? rainbowSpot(rAt) : null);
+        const node = (flagEl = pin(flagHillSvg(), FLAG_HILL.w, FLAG_HILL.h, 0.5, 1));
+        node.classList.add('board-flag-hill');
+        placeSprite(node, f.x, f.y, f.scale);
+        decorLayer.append(node);
+        void once((sc) => popIn(node.firstElementChild as Element, sc, 520));
       }
     }
   };
 
+  /**
+   * Keepsakes stand in the yard, on its fence and on the house's centre line.
+   * None of those move when the house is drawn mirrored (it flips in place),
+   * so the board slots are the same for both seatings.
+   */
   const drawKeepsakes = (): void => {
     keepsakeLayer.textContent = '';
-    const flip = mirrored();
     for (const k of state.progress.keepsakes) {
       const slot = KEEPSAKE_SLOTS.board[k.kind]?.[k.slot];
       if (!slot) continue;
-      const node = sprite(keepsakeSvg(k.kind), KEEPSAKE_BOX, KEEPSAKE_BOX, 0.5, 1);
+      const node = pin(keepsakeSvg(k.kind), KEEPSAKE_BOX, KEEPSAKE_BOX, 0.5, 1);
       node.classList.add('board-keepsake');
       node.dataset.kind = k.kind;
-      placeSprite(node, mirrorX(slot.x, flip), slot.y, slot.scale, flip);
+      placeSprite(node, slot.x, slot.y, slot.scale);
       keepsakeLayer.append(node);
     }
   };
@@ -395,29 +583,20 @@ export function createBoardView(scope: Scope): BoardView {
       return Promise.resolve();
     }
     tok.idx = toIdx;
-    const sc = scope.child();
-    return new Promise<void>((resolve) => {
-      const done = (): void => {
-        if (!moving.delete(done)) return;
-        sc.dispose();
-        tok.el.classList.remove('is-rolling');
-        resolve();
-      };
-      moving.add(done);
+    const a = spot(fromIdx);
+    const b = spot(toIdx);
+    // On the far row there is little sky under the HUD strip: the arc stays below it.
+    const headroom = Math.min(a.y, b.y) - TOKEN.h * FOOT * a.scale - ZONES.horizonY;
+    const lift = motion.reduced ? 0 : Math.min(opts.lift, Math.max(HOP_LIFT, headroom + 8));
+    const frames: Keyframe[] = [];
+    for (let k = 0; k <= HOP_FRAMES; k++) {
+      const t = k / HOP_FRAMES;
+      const p = spot(fromIdx + (toIdx - fromIdx) * smooth(t));
+      frames.push({ transform: at(p.x, p.y - lift * p.scale * Math.sin(Math.PI * t), p.scale), easing: 'linear' });
+    }
 
-      const a = point(fromIdx);
-      const b = point(toIdx);
-      // On the far row there is little sky under the HUD strip: the arc stays below it.
-      const headroom = Math.min(a.y, b.y) - TOKEN.h * FOOT * a.scale - ZONES.horizonY;
-      const lift = motion.reduced ? 0 : Math.min(opts.lift, Math.max(HOP_LIFT, headroom + 8));
-      const frames: Keyframe[] = [];
-      for (let k = 0; k <= HOP_FRAMES; k++) {
-        const t = k / HOP_FRAMES;
-        const p = point(fromIdx + (toIdx - fromIdx) * smooth(t));
-        frames.push({ transform: at(p.x, p.y - lift * p.scale * Math.sin(Math.PI * t), p.scale), easing: 'linear' });
-      }
-
-      const run = async (): Promise<void> => {
+    return task(
+      async (sc) => {
         if (opts.delay) await sc.wait(opts.delay);
         tok.el.classList.add('is-rolling');
         tok.el.style.zIndex = opts.over ? String(FIELD.h * 2 + 2) : depth(tok, Math.max(a.y, b.y));
@@ -440,10 +619,9 @@ export function createBoardView(scope: Scope): BoardView {
         }
         await animate(tok.el, frames, { duration: opts.duration, easing: 'linear' }, sc);
         settle(tok);
-        done();
-      };
-      void run();
-    });
+      },
+      () => tok.el.classList.remove('is-rolling'),
+    );
   };
 
   const doHop = (toPos: number, who: PlayerId): Promise<void> => {
@@ -453,38 +631,96 @@ export function createBoardView(scope: Scope): BoardView {
     pos = to;
     const lead = tokens[who];
     const follow = tokens[other(who)];
+    const leadMs = passed ? LEAP_MS : HOP_MS;
+    const jobs: Array<Promise<void>> = [];
     if (passed) {
       // The turn passed: the new leader stands behind and hops over the other.
       follow.el.style.zIndex = depth(follow, point(follow.idx).y);
-      return Promise.all([
-        move(lead, to, { duration: LEAP_MS, lift: LEAP_LIFT, over: true, lightTo: to }),
-        move(follow, to - 1, { duration: HOP_MS, lift: HOP_LIFT, delay: FOLLOW_DELAY_MS }),
-      ]).then(() => undefined);
+      jobs.push(move(lead, to, { duration: LEAP_MS, lift: LEAP_LIFT, over: true, lightTo: to }));
+    } else {
+      jobs.push(move(lead, to, { duration: HOP_MS, lift: HOP_LIFT, lightTo: to }));
     }
-    return Promise.all([
-      move(lead, to, { duration: HOP_MS, lift: HOP_LIFT, lightTo: to }),
-      move(follow, to - 1, { duration: HOP_MS, lift: HOP_LIFT, delay: FOLLOW_DELAY_MS }),
-    ]).then(() => undefined);
+    jobs.push(move(follow, to - 1, { duration: HOP_MS, lift: HOP_LIFT, delay: FOLLOW_DELAY_MS }));
+    // A star the convoy has left goes back to its pad; one it lands on steps ahead.
+    const star = stars.find((s) => s.status === 'road' && s.space === to);
+    for (const s of stars) if (s.status === 'road') standStar(s, false);
+    if (star) {
+      jobs.push(
+        task(async (sc) => {
+          await sc.wait(leadMs * LAND_AT);
+          await stepStarAhead(star, sc);
+        }),
+      );
+    }
+    return Promise.all(jobs).then(() => undefined);
   };
 
   /* ---------- Stars ---------- */
 
   const headOf = (tok: Token): { x: number; y: number; p: RoadPoint } => {
-    const p = point(tok.idx);
+    const p = spot(tok.idx);
     return { x: p.x, y: p.y - TOKEN.h * FOOT * p.scale, p };
   };
 
-  /** Size of the star glyph inside the star-stop box, and how far its centre is above the anchor. */
-  const starBox = (s: StarStop): { size: number; up: number } => ({
-    size: (STAR_STOP.w - 4) * s.scale,
-    up: (STAR_STOP.h - STAR_STOP.w / 2) * s.scale,
-  });
+  /** The centre of a star's sign, from where its sprite is anchored (and back). */
+  const signUp = (s: StarStop): number => (STAR_STOP.h - SIGN.cy) * s.scale;
+  const signAcross = (s: StarStop): number => (SIGN.cx - STAR_STOP.w / 2) * s.scale;
+
+  /**
+   * Where a lifted sign floats: just above the leader's head when there is
+   * room, otherwise the nearest clear place beside it (a little ahead for
+   * choice). It never covers either character, the GO buttons or the HUD strip.
+   */
+  const liftSpot = (s: StarStop): { cx: number; cy: number } => {
+    const radius = SIGN.r * s.scale;
+    const lead = tokenBox(tokens[leader].idx);
+    const follow = tokenBox(tokens[other(leader)].idx);
+    const go = [rectBox(ZONES.goLeft), rectBox(ZONES.goRight)];
+    const dir = point(tokens[leader].idx).dir;
+    const mid = (box: Box): { x: number; y: number } => ({ x: (box.l + box.r) / 2, y: (box.t + box.b) / 2 });
+    const mine = mid(lead);
+    const theirs = mid(follow);
+    const free = (cx: number, cy: number): boolean =>
+      cy - radius >= STAR_CEILING &&
+      cx >= radius + 4 &&
+      cx <= FIELD.w - radius - 4 &&
+      circleClear(cx, cy, radius, lead, 2.5) &&
+      circleClear(cx, cy, radius, follow, 4) &&
+      go.every((box) => circleClear(cx, cy, radius, box, 4));
+    const ideal = { cx: mine.x, cy: lead.t - radius - 3 };
+    if (free(ideal.cx, ideal.cy)) return ideal;
+    // Otherwise the free place that hugs the leader most closely, and is plainly the leader's.
+    let best = { cx: ideal.cx, cy: Math.max(ideal.cy, STAR_CEILING + radius) };
+    let bestCost = Infinity;
+    for (let cy = STAR_CEILING + radius; cy <= lead.b + radius; cy += 2) {
+      for (let dx = -90; dx <= 90; dx += 2) {
+        const cx = mine.x + dx;
+        if (!free(cx, cy)) continue;
+        const near = Math.hypot(dx, cy - mine.y);
+        const cost = near - (dx * dir > 0 ? 6 : 0) + (cy > mine.y ? 8 : 0) + (Math.hypot(cx - theirs.x, cy - theirs.y) < near + 12 ? 60 : 0);
+        if (cost < bestCost) {
+          bestCost = cost;
+          best = { cx, cy };
+        }
+      }
+    }
+    return best;
+  };
+
+  /** The sign of a star stop without its peg (while it floats), or the whole stop again. */
+  const clipSign = (node: Element, part: 'sign' | 'peg' | 'all'): void => {
+    const svg = node.firstElementChild as SVGElement | null;
+    if (!svg) return;
+    const cut = Math.round((SIGN.bottom / STAR_STOP.h) * 1000) / 10;
+    svg.style.clipPath = part === 'sign' ? `inset(0 0 ${100 - cut}% 0)` : part === 'peg' ? `inset(${cut}% 0 0 0)` : '';
+  };
 
   /** Take a star off the board (it has been won) and put its sprite back in the road layer. */
   const dropStar = (s: StarStop): void => {
     s.el.firstElementChild?.classList.remove('rh-bob');
     s.el.classList.remove('is-lifted');
     s.el.classList.add('is-gone');
+    clipSign(s.el, 'all');
     starLayer.append(s.el);
     s.status = 'gone';
     starHome(s);
@@ -496,6 +732,7 @@ export function createBoardView(scope: Scope): BoardView {
     el: root,
 
     setPlan(next) {
+      generation += 1;
       cancelMoves();
       plan = { spaces: Math.max(2, Math.round(next.spaces)), start: next.start, stars: next.stars.slice() };
       drawWorld();
@@ -510,6 +747,7 @@ export function createBoardView(scope: Scope): BoardView {
     },
 
     place(toPos, who) {
+      generation += 1;
       cancelMoves();
       pos = Math.min(Math.max(0, Math.round(toPos)), plan.spaces);
       leader = who;
@@ -517,11 +755,14 @@ export function createBoardView(scope: Scope): BoardView {
       tokens[other(who)].idx = pos - 1;
       settle(tokens.p1);
       settle(tokens.p2);
+      standStars();
       lightPads(pos);
     },
 
     hop(toPos, who) {
-      const run = (): Promise<void> => doHop(toPos, who);
+      // A reset before this hop's turn comes makes it stale: it resolves without moving.
+      const mine = generation;
+      const run = (): Promise<void> => (mine === generation ? doHop(toPos, who) : Promise.resolve());
       queue = queue.then(run, run);
       return queue;
     },
@@ -540,41 +781,43 @@ export function createBoardView(scope: Scope): BoardView {
     async liftStar(index) {
       const s = stars[index];
       if (!s || s.status !== 'road') return;
-      s.status = 'lifted';
-      const head = headOf(tokens[leader]);
-      const size = STAR_STOP.h * s.scale;
-      // Straight above the head when there is sky for it; on the far row the
-      // star stays under the HUD strip and floats just ahead instead.
-      let x = head.x;
-      let y = head.y - 2 * s.scale;
-      const over = STAR_CEILING - (y - size);
-      if (over > 0) {
-        y += over;
-        x += head.p.dir * Math.min(1, over / (size * 0.5)) * (TOKEN.w * 0.5 + STAR_STOP.w * 0.2) * s.scale;
-      }
-      x = Math.min(Math.max(x, STAR_STOP.w / 2), FIELD.w - STAR_STOP.w / 2);
       const from = at(s.x, s.y, s.scale);
-      s.x = x;
-      s.y = y;
+      // The peg and its shadow stay on the road and fade; only the sign rises.
+      const peg = s.el.cloneNode(true) as HTMLDivElement;
+      peg.classList.add('board-star-peg');
+      clipSign(peg, 'peg');
+      starLayer.append(peg);
+      void once((sc) => animate(peg, [{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: EASE }, sc)).then(() =>
+        peg.remove(),
+      );
+
+      s.status = 'lifted';
+      const target = liftSpot(s);
+      s.x = target.cx - signAcross(s);
+      s.y = target.cy + signUp(s);
+      clipSign(s.el, 'sign');
       tokenLayer.append(s.el);
       s.el.classList.add('is-lifted');
-      await animate(
-        s.el,
-        [{ transform: from }, { transform: at(x, y, s.scale) }],
-        { duration: motion.reduced ? 300 : LIFT_STAR_MS, easing: EASE_OUT },
-        scope,
+      await once((sc) =>
+        animate(
+          s.el,
+          [{ transform: from }, { transform: at(s.x, s.y, s.scale) }],
+          { duration: motion.reduced ? 300 : LIFT_STAR_MS, easing: EASE_OUT },
+          sc,
+        ),
       );
       if (s.status === 'lifted') s.el.firstElementChild?.classList.add('rh-bob');
+      else placeSprite(s.el, s.x, s.y, s.scale); // won or reset while it rose: it is back on its pad
     },
 
     releaseStar(index) {
       const s = stars[index];
       if (!s) {
         const head = headOf(tokens[leader]);
-        return { x: head.x, y: head.y, size: STAR_STOP.w - 4 };
+        return { x: head.x, y: head.y, size: SIGN.r * 2 };
       }
-      const box = starBox(s);
-      const where = { x: s.x, y: s.y - box.up, size: box.size };
+      // The sign's own centre and width, so a flying star can start exactly on it.
+      const where = { x: s.x + signAcross(s), y: s.y - signUp(s), size: SIGN.r * 2 * s.scale };
       dropStar(s);
       return where;
     },
@@ -602,8 +845,8 @@ export function createBoardView(scope: Scope): BoardView {
       const now = clock.now();
       if (now - tok.lastRespond < RESPOND_GAP_MS) return;
       tok.lastRespond = now;
-      tok.respondScope?.dispose();
-      const sc = (tok.respondScope = scope.child());
+      if (tok.respondScope) drop(tok.respondScope);
+      const sc = (tok.respondScope = sub());
       audio.sfx('tap', { gain: 0.3 });
       if (player === 'p2') {
         // The truck's lights blink twice.
@@ -629,7 +872,7 @@ export function createBoardView(scope: Scope): BoardView {
       let best: PlayerId | null = null;
       let bestD = TOUCH_RADIUS;
       for (const p of PLAYERS) {
-        const pt = point(tokens[p].idx);
+        const pt = spot(tokens[p].idx);
         const d = Math.hypot(x - pt.x, y - (pt.y - TOKEN.h * FOOT * pt.scale * 0.5));
         if (d <= bestD) {
           bestD = d;
@@ -657,17 +900,29 @@ export function createBoardView(scope: Scope): BoardView {
     },
 
     setVisible(on) {
-      if (visible === on) return Promise.resolve();
+      if (visible === on) return fading ?? Promise.resolve();
       visible = on;
-      fadeScope?.dispose();
-      const sc = (fadeScope = scope.child());
+      // Read where the fade in flight has got to before stopping it, so a
+      // reversed fade carries on from there instead of jumping.
+      const from = root.classList.contains('is-hidden') ? 0 : Number(getComputedStyle(root).opacity);
+      endFade?.();
+      root.style.opacity = String(from);
       if (on) root.classList.remove('is-hidden');
-      const from = Number(getComputedStyle(root).opacity);
-      return animate(root, [{ opacity: from }, { opacity: on ? 1 : 0 }], { duration: FADE_MS, easing: EASE }, sc).then(
-        () => {
+      return (fading = new Promise<void>((resolve) => {
+        const sc = sub();
+        const end = (): void => {
+          if (endFade !== end) return;
+          endFade = null;
+          fading = null;
+          drop(sc);
+          resolve();
+        };
+        endFade = end;
+        void animate(root, [{ opacity: from }, { opacity: on ? 1 : 0 }], { duration: FADE_MS, easing: EASE }, sc).then(() => {
           root.classList.toggle('is-hidden', !on);
-        },
-      );
+          end();
+        });
+      }));
     },
   };
 
@@ -681,6 +936,7 @@ export function createBoardView(scope: Scope): BoardView {
   stage.field.append(root);
   scope.add(() => {
     cancelMoves();
+    for (const sc of [...subs]) drop(sc);
     root.remove();
   });
   return view;

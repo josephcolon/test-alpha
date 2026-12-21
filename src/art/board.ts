@@ -57,12 +57,15 @@ const ROAD_RIBBON_D = ROAD_PATH_D.replace('M128 120', 'M32 120');
 /* ------------------------------------------------------------------ */
 
 /** The house is drawn in a 122 x 110 box with the ground line at y = 104; this places it on ZONES.house. */
+const HOUSE_S = 0.92;
+/** Right-aligned in its zone, which leaves the arriving convoy a clear forecourt on the left. */
+const HOUSE_X = ZONES.house.x + ZONES.house.w - 121.5 * HOUSE_S;
 export const BOARD_HOUSE = {
-  s: 0.96,
-  x: ZONES.house.x + 0.4,
-  y: ZONES.house.y + ZONES.house.h - 8 - 104 * 0.96,
+  s: HOUSE_S,
+  x: HOUSE_X,
+  y: ZONES.house.y + ZONES.house.h - 8 - 104 * HOUSE_S,
   /** The vertical line the house flips about when mirrored (field units). */
-  cx: ZONES.house.x + 0.4 + 61 * 0.96,
+  cx: HOUSE_X + 61 * HOUSE_S,
   groundY: ZONES.house.y + ZONES.house.h - 8,
 } as const;
 
@@ -299,10 +302,8 @@ function road(): string {
 }
 
 const YARD = ZONES.yard;
-/** The yard's own tree (a tire swing can hang beside it). */
-export const YARD_TREE = { x: YARD.x + 90, y: YARD.y + 66, s: 0.78 } as const;
 /** The lamp post between the house and the yard. */
-export const YARD_LAMP = { x: YARD.x - 3, y: YARD.y + 126, s: 1 } as const;
+export const YARD_LAMP = { x: YARD.x - 2, y: YARD.y + 124, s: 0.82 } as const;
 
 function yard(): string {
   const x = YARD.x + 2;
@@ -315,9 +316,10 @@ function yard(): string {
     // stepping stones from the house into the yard
     ellipse(x - 5, YARD.y + 104, 6, 3, palette.fence) +
     ellipse(x + 10, YARD.y + 98, 5.4, 2.7, palette.fence) +
-    flowers(x + 88, YARD.y + 100, 5, 11) +
-    flowers(x + 22, YARD.y + 40, 3, 7) +
-    at(YARD_TREE.x, YARD_TREE.y, TREES.round('leaf'), YARD_TREE.s)
+    ellipse(x + 26, YARD.y + 90, 5, 2.5, palette.fence) +
+    flowers(x + 92, YARD.y + 104, 5, 10) +
+    flowers(x + 18, YARD.y + 40, 3, 7) +
+    at(x + w - 13, YARD.y + 40, bush('leaf', 9))
   );
 }
 
@@ -443,13 +445,13 @@ const WASH: Record<'golden' | 'dusk', Stop[]> = {
     [1, '#f5b49a', 0.16],
   ],
   dusk: [
-    [0, '#5a4fb2', 0.64],
-    [0.08, '#9668c2', 0.52],
-    [0.155, '#f49aa0', 0.5],
-    [0.21, '#c78fd0', 0.34],
-    [0.36, '#958ad8', 0.29],
-    [0.7, '#8279cf', 0.33],
-    [1, '#6a61bd', 0.42],
+    [0, '#4f44ae', 0.66],
+    [0.08, '#8d5fc0', 0.56],
+    [0.155, '#f58f94', 0.56],
+    [0.21, '#b97fd0', 0.36],
+    [0.34, '#6f62c8', 0.26],
+    [0.7, '#5d52b8', 0.28],
+    [1, '#4c42a4', 0.36],
   ],
 };
 

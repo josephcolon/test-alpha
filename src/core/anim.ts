@@ -64,14 +64,19 @@ export function animate(
       /* already gone */
     }
   };
-  scope.add(() => {
+  // The animation lives in a child scope, so its cleanup goes away with it and long-lived scopes do not grow.
+  const own = scope.child();
+  own.add(() => {
     try {
       anim?.cancel();
     } catch {
       /* already gone */
     }
   });
-  return scope.wait(opts.duration + delay).then(finish);
+  return own.wait(opts.duration + delay).then(() => {
+    finish();
+    own.dispose();
+  });
 }
 
 /** Fade an element in or out. */

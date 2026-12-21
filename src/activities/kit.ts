@@ -278,11 +278,13 @@ export function createCtx(p: CtxParts): CtxHandle {
     caption(lineId, opts = {}) {
       const text = line(lineId);
       if (lineId !== captionId) {
+        const first = captionId === '';
         captionId = lineId;
         p.captionEl.textContent = text;
         p.captionEl.dataset.line = lineId;
         p.captionEl.style.visibility = text ? 'visible' : 'hidden';
-        void animate(p.captionEl, [{ opacity: 0 }, { opacity: 1 }], { duration: 300 }, scope);
+        // A new line eases in over the old one's place; only the very first comes from nothing.
+        void animate(p.captionEl, [{ opacity: first ? 0 : 0.35 }, { opacity: 1 }], { duration: 300 }, scope);
       }
       if (opts.say !== false) void audio.say(lineId);
     },
@@ -320,7 +322,7 @@ export function createCtx(p: CtxParts): CtxHandle {
         scope.after(1200, () => holder.classList.remove('is-shimmer'), 'anim');
       }
       void bounce(helperChar, scope, 0.5);
-      for (let i = 0; i < 4; i += 1) fly(from, to, 18, 760, 150 + i * 110, 30 + i * 6);
+      for (let i = 0; i < 4; i += 1) fly(from, to, 22, 760, 150 + i * 110, 30 + i * 6);
       scope.after(700, land, 'anim');
     },
 
@@ -391,6 +393,10 @@ export interface ChooseOpts {
  * One right answer among a few choices. A wrong tap wobbles and fades that
  * choice. After two misses or 8 s idle the teammate hints; after one more miss
  * or 8 more seconds the game demonstrates and the answer counts as chosen.
+ *
+ * The right answer is taken the moment it is tapped, also while a wrong
+ * choice is still wobbling (a quick self-correction, or two fingers landing
+ * together). Only a choice that is itself mid-wobble ignores taps.
  */
 export function chooseOne(
   ctx: ActivityCtx,
@@ -405,7 +411,7 @@ export function chooseOne(
       return;
     }
     const idle = opts.idleMs ?? HINT_AFTER;
-    let busy = false;
+    const wobbling = new Set<HTMLButtonElement>();
     let done = false;
     let misses = 0;
     let help: 0 | 1 | 2 = 0;
@@ -456,21 +462,23 @@ export function chooseOne(
       onTap(
         c.el,
         () => {
-          if (done || busy || c.el.classList.contains('is-wrong')) return;
+          if (done || wobbling.has(c.el) || c.el.classList.contains('is-wrong')) return;
           if (c.correct) {
             void finish();
             return;
           }
-          busy = true;
+          wobbling.add(c.el);
           cancelIdle();
           audio.sfx('wobble');
           void wobble(c.el, s).then(() => {
+            wobbling.delete(c.el);
             c.el.classList.add('is-wrong');
             c.el.setAttribute('aria-disabled', 'true');
-            busy = false;
+            // The answer may have been tapped while this one was still wobbling.
+            if (done) return;
             misses += 1;
             if ((help === 0 && misses >= 2) || (help === 1 && misses >= 1)) escalate();
-            else armIdle();
+            else if (wobbling.size === 0) armIdle();
           });
         },
         s,
@@ -488,6 +496,11 @@ export interface TapEachOpts {
  * Any target is right until `need` have been tapped (counting, loading).
  * 8 s idle: the teammate hints at one that is left; 8 s more: the hand does
  * one, and keeps going every few seconds, so it always completes.
+ *
+ * No tap is dropped: a target is taken the moment it is tapped (it presses
+ * and gets `data-used` and `data-queued`), and `onEach` then runs for the
+ * taken targets one at a time, in the order they were tapped. Taps beyond
+ * `need` only press, so they are still answered.
  */
 export function tapEach(
   ctx: ActivityCtx,
@@ -505,8 +518,10 @@ export function tapEach(
     }
     const idle = opts.idleMs ?? HINT_AFTER;
     const used = new Set<HTMLButtonElement>();
+    const queue: HTMLButtonElement[] = [];
     let n = 0;
-    let busy = false;
+    let running = false;
+    let showing = false;
     let done = false;
     let help: 0 | 1 | 2 = 0;
     let cancelIdle: () => void = () => {};
@@ -517,26 +532,37 @@ export function tapEach(
       if (!done) cancelIdle = s.after(wait, onIdle);
     };
 
-    const take = async (target: HTMLButtonElement): Promise<void> => {
-      busy = true;
+    /** Take a target at once, so the tap is answered and cannot be given twice. */
+    const reserve = (target: HTMLButtonElement): void => {
       cancelIdle();
       for (const t of targets) t.classList.remove('is-hint');
       used.add(target);
-      n += 1;
       target.dataset.used = 'true';
-      await onEach(target, n);
-      busy = false;
+      target.dataset.queued = 'true';
+    };
+
+    const drain = async (): Promise<void> => {
+      if (running) return;
+      running = true;
+      while (queue.length > 0 && s.alive) {
+        const target = queue.shift() as HTMLButtonElement;
+        n += 1;
+        delete target.dataset.queued;
+        await onEach(target, n);
+      }
+      running = false;
+      if (!s.alive) return;
       if (n >= goal) {
         done = true;
         resolve();
         s.dispose();
         return;
       }
-      armIdle(help === 2 ? 2600 : idle);
+      if (!showing) armIdle(help === 2 ? 2600 : idle);
     };
 
     function onIdle(): void {
-      if (done || busy) return;
+      if (done || running || showing || used.size >= goal) return;
       const next = left()[0];
       if (!next) return;
       if (help === 0) {
@@ -547,18 +573,28 @@ export function tapEach(
         return;
       }
       help = 2;
-      busy = true;
+      showing = true;
       ctx.markAssisted();
-      void ctx.demoTap(next).then(() => take(next));
+      reserve(next);
+      void ctx.demoTap(next).then(() => {
+        showing = false;
+        queue.push(next);
+        void drain();
+      });
     }
 
     for (const t of targets) {
       onTap(
         t,
         () => {
-          if (done || busy || used.has(t)) return;
+          if (done || used.has(t)) return;
+          void press(t, s);
+          // Spare ones still answer the finger, but only `need` are taken.
+          if (used.size >= goal) return;
           help = 0;
-          void take(t);
+          reserve(t);
+          queue.push(t);
+          void drain();
         },
         s,
       );
@@ -666,17 +702,26 @@ export interface PickAnyOpts {
   settleMs?: number;
   /** Called on every pick (the player may change their mind). */
   onPick?(index: number): void;
+  /** After this many picks the last one stays (default 6). */
+  maxPicks?: number;
+  /** The pick settles at the latest this long after the first one (default 15 s). */
+  maxMs?: number;
 }
 
 /**
  * Any option is right. The player may change their mind until the pick
  * settles. 10 s idle: the hand shows how; 18 s idle: the game picks one.
+ * Nothing waits for ever: after `maxPicks` picks, or `maxMs` after the first
+ * one, the current pick stays and the scene moves on.
  */
 export function pickAny(ctx: ActivityCtx, options: HTMLButtonElement[], opts: PickAnyOpts = {}): Promise<number> {
   return new Promise<number>((resolve) => {
     const s = ctx.scope.child();
     const settle = opts.settleMs ?? 3000;
+    const maxPicks = Math.max(1, opts.maxPicks ?? 6);
     let picked = -1;
+    let picks = 0;
+    let locked = false;
     let done = false;
     let lastAt = -Infinity;
     let cancelSettle: () => void = () => {};
@@ -691,12 +736,21 @@ export function pickAny(ctx: ActivityCtx, options: HTMLButtonElement[], opts: Pi
     };
 
     const pick = (i: number, byGame: boolean): void => {
-      if (done) return;
+      // Tapping the same one again changes nothing, so mashing cannot hold the scene open.
+      if (done || locked || i === picked) return;
       cancelShow();
       cancelAuto();
       cancelSettle();
-      cancelSettle = s.after(byGame ? 1400 : settle, finish);
-      if (i === picked) return;
+      picks += 1;
+      // The first pick starts the longest the scene may stay open.
+      if (picks === 1) {
+        s.after(opts.maxMs ?? 15000, () => {
+          locked = true;
+          finish();
+        });
+      }
+      if (picks >= maxPicks) locked = true;
+      cancelSettle = s.after(byGame || locked ? 1400 : settle, finish);
       picked = i;
       lastAt = performance.now();
       options.forEach((o, k) => {
