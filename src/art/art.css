@@ -1,7 +1,21 @@
 /*
- * State classes for art. They go on the element that holds a character SVG.
- * Only transform and opacity animate.
+ * State classes for art. They go on the element that holds a character SVG
+ * (or on any ancestor). Only transform and opacity animate.
+ *
+ *   is-asleep   eyes closed
+ *   is-lit      headlights on (trucks); lit pads show their gold face
+ *   is-shimmer  mane and tail sway slowly, sparkles breathe
+ *   is-rolling  wheels turn, the fire truck's light turns
  */
+.rh-char {
+  overflow: visible;
+}
+
+/* ---------- Eyes ---------- */
+.rh-eyes-open,
+.rh-eyes-closed {
+  transition: opacity 300ms var(--ease, ease-in-out);
+}
 .rh-eyes-closed {
   opacity: 0;
 }
@@ -12,26 +26,137 @@
   opacity: 1;
 }
 
-.rh-lights {
+/* ---------- Lights ---------- */
+.rh-lights,
+.rh-beacon-glow {
   opacity: 0;
-  transition: opacity 300ms var(--ease);
+  transition: opacity 400ms var(--ease, ease-in-out);
 }
 .is-lit .rh-lights {
   opacity: 1;
 }
+.is-lit .rh-beacon-glow {
+  opacity: 0.7;
+}
 
+/* ---------- Parts that move: each turns about a point of its own box ---------- */
 .rh-wheel,
 .rh-mane,
 .rh-tail,
-.rh-bed {
+.rh-bed,
+.rh-horn,
+.rh-crown,
+.rh-sticker,
+.rh-hook,
+.rh-beacon-sheen,
+.rh-shine {
   transform-box: fill-box;
   transform-origin: center;
 }
+/* The dump bed tips about its rear hinge. */
+.rh-truck-dump .rh-bed {
+  transform-origin: 16% 100%;
+}
+.rh-mane {
+  transform-origin: 82% 6%;
+}
+.rh-tail {
+  transform-origin: 96% 6%;
+}
+.rh-horn {
+  transform-origin: 20% 100%;
+}
+.rh-crown {
+  transform-origin: 50% 100%;
+}
+.rh-hook {
+  transform-origin: 100% 0%;
+}
 
+/* Wheels turn. */
+@keyframes rh-roll {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.is-rolling .rh-wheel {
+  animation: rh-roll 1400ms linear infinite;
+}
+/* The fire truck's light turns: a soft sheen slides across the dome. Never a flash. */
+@keyframes rh-beacon-turn {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(110%);
+  }
+}
+.is-rolling .rh-beacon-sheen {
+  animation: rh-beacon-turn 1600ms var(--ease, ease-in-out) infinite alternate;
+}
+
+/* A slow sway of mane and tail. */
+@keyframes rh-sway-mane {
+  from {
+    transform: rotate(-2.2deg);
+  }
+  to {
+    transform: rotate(2.6deg);
+  }
+}
+@keyframes rh-sway-tail {
+  from {
+    transform: rotate(-4deg);
+  }
+  to {
+    transform: rotate(5deg);
+  }
+}
+.is-shimmer .rh-mane {
+  animation: rh-sway-mane 2600ms var(--ease, ease-in-out) infinite alternate;
+}
+.is-shimmer .rh-tail {
+  animation: rh-sway-tail 3000ms var(--ease, ease-in-out) infinite alternate;
+}
+
+/* Sparkle marks breathe gently. */
+@keyframes rh-breathe {
+  from {
+    opacity: 0.55;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.rh-shine {
+  animation: rh-breathe 2400ms var(--ease, ease-in-out) infinite alternate;
+}
+
+/* ---------- Road pads ---------- */
 .rh-pad-lit {
   opacity: 0;
-  transition: opacity 400ms var(--ease);
+  transition: opacity 400ms var(--ease, ease-in-out);
 }
 .is-lit .rh-pad-lit {
   opacity: 1;
+}
+
+/* Reduced motion: the loops rest. */
+.reduce-motion .is-rolling .rh-wheel,
+.reduce-motion .is-rolling .rh-beacon-sheen,
+.reduce-motion .is-shimmer .rh-mane,
+.reduce-motion .is-shimmer .rh-tail,
+.reduce-motion .rh-shine {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .is-rolling .rh-wheel,
+  .is-rolling .rh-beacon-sheen,
+  .is-shimmer .rh-mane,
+  .is-shimmer .rh-tail,
+  .rh-shine {
+    animation: none;
+  }
 }

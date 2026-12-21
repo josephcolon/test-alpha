@@ -1,0 +1,109 @@
+/*
+ * The board view. Sprites are positioned with transform; only transform and
+ * opacity ever change.
+ */
+.board {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.board.is-hidden {
+  visibility: hidden;
+}
+
+/* Each layer takes its own z-index token so the HUD and scenes stack above. */
+.board__world,
+.board__road,
+.board__tokens {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+.board__world {
+  z-index: var(--z-world);
+}
+.board__road {
+  z-index: var(--z-board);
+}
+.board__tokens {
+  z-index: var(--z-tokens);
+}
+
+/* ---------- Time of day: three washes that only change opacity ---------- */
+.board__tod {
+  opacity: 0;
+  transition: opacity 1500ms var(--ease);
+  will-change: opacity;
+}
+
+/* ---------- Road ---------- */
+.board__group {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transition: opacity 600ms var(--ease);
+}
+
+.board-star {
+  transition: opacity 400ms var(--ease);
+}
+.board-star.is-gone {
+  opacity: 0;
+  visibility: hidden;
+  transition: none;
+}
+/* A lifted star floats in front of the convoy. */
+.board-star.is-lifted {
+  z-index: 2000;
+}
+
+/* ---------- Characters ---------- */
+.board-token__face {
+  width: 100%;
+  height: 100%;
+}
+.board-token__face > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.board__tokens {
+  transition: opacity 600ms var(--ease);
+}
+
+/* Wheels turn while the truck moves. */
+.board-token.is-rolling .rh-wheel {
+  animation: board-roll 600ms linear infinite;
+}
+@keyframes board-roll {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* The unicorn's answer to a tap: its mane and tail brighten softly, twice. */
+.board-token.is-shimmer .rh-mane,
+.board-token.is-shimmer .rh-tail {
+  animation: board-shimmer 500ms var(--ease) 2;
+}
+@keyframes board-shimmer {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* ---------- The road rests ---------- */
+.board.is-resting .board__tokens,
+.board.is-resting .board__stars {
+  opacity: 0;
+}
+.board.is-resting .board__pads {
+  opacity: 0.4;
+}

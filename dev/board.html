@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <title>Road Home: board view</title>
+    <style>
+      /* Harness-only chrome for dev/board.html. */
+      .dev-bar {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 0.6rem;
+        z-index: var(--z-panel);
+        display: flex;
+        justify-content: center;
+        gap: 0.6rem;
+      }
+      .dev-btn {
+        min-height: 4.4rem;
+        padding: 0 1.2rem;
+        border-radius: 1.4rem;
+        background: rgba(255, 250, 240, 0.92);
+        color: var(--ink);
+        font-size: 1.5rem;
+        box-shadow: 0 0.3rem 0 rgba(74, 68, 102, 0.14);
+      }
+      .dev-zone {
+        position: absolute;
+        z-index: var(--z-hud);
+        border-radius: 1.6rem;
+        background: rgba(138, 92, 201, 0.22);
+        pointer-events: none;
+      }
+      .dev-zone[data-zone='band'] {
+        border-radius: 0;
+        background: rgba(74, 68, 102, 0.08);
+      }
+      .dev-mark {
+        position: absolute;
+        left: 0;
+        top: 0;
+        z-index: var(--z-top);
+        border-radius: 50%;
+        border: 0.3rem dashed var(--p1-deep);
+        pointer-events: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="./board.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,257 @@
+/*
+ * Activities: the scene frame and the pieces the defs share.
+ * Sizes are in rem (1rem = 10 design units). Animate only transform and opacity.
+ */
+
+/* ---------- Scene frame ---------- */
+.act-scene {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 69.4rem;
+  height: 39rem;
+  z-index: var(--z-scene);
+  touch-action: none;
+}
+.act-root,
+.act-fx {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 69.4rem;
+  height: 39rem;
+}
+.act-fx {
+  pointer-events: none;
+  z-index: 3;
+}
+.act-caption {
+  z-index: 2;
+}
+.act-backdrop > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.act-box {
+  position: absolute;
+  pointer-events: none;
+}
+.act-box > svg,
+.act-choice > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* ---------- Choices ---------- */
+.act-choice {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  --r: 2.6rem;
+  border-radius: var(--r);
+  transition: opacity 400ms var(--ease);
+  will-change: transform;
+}
+.act-choice.is-wrong,
+.act-choice[data-used='true'] {
+  pointer-events: none;
+}
+/* The chosen answer keeps a steady gold ring. */
+.act-choice.is-right::after,
+.act-choice.is-picked::after {
+  opacity: 1;
+}
+
+/* ---------- Corner portraits ---------- */
+.act-portrait {
+  position: absolute;
+  display: block;
+  --r: 3.2rem;
+}
+.act-portrait-face {
+  position: absolute;
+  inset: 0.8rem;
+  border-radius: 2.5rem;
+  background: var(--c-soft);
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.act-portrait-char {
+  width: 86%;
+  aspect-ratio: 120 / 100;
+  margin-top: -4%;
+}
+.act-portrait-char > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+/* The helper waits quietly: smaller, on a paler cushion. */
+.act-portrait--helper {
+  --c: var(--c-soft);
+  opacity: 0.94;
+}
+.act-portrait--helper .act-portrait-face {
+  background: rgba(255, 250, 240, 0.8);
+}
+
+/* ---------- Effects ---------- */
+.act-sparkle {
+  z-index: 3;
+}
+.act-count {
+  position: absolute;
+  width: 6.4rem;
+  height: 6.4rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 250, 240, 0.96);
+  box-shadow: 0 0.4rem 0 rgba(74, 68, 102, 0.14);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 4.6rem;
+  line-height: 1;
+  padding-bottom: 0.5rem;
+  transform: translate(-50%, -50%);
+  opacity: 0;
+}
+
+/* ---------- Load the truck ---------- */
+.act-crate {
+  --r: 2rem;
+}
+.act-crate > svg {
+  width: 78%;
+  height: 78%;
+}
+.act-dock > svg {
+  overflow: visible;
+}
+.act-crate.is-spare {
+  opacity: 0.55;
+}
+.act-rig {
+  will-change: transform;
+}
+.act-rig .act-rig-truck > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* ---------- Car wash ---------- */
+.act-wash-pad {
+  --r: 3rem;
+  border-radius: var(--r);
+}
+.act-mud {
+  position: absolute;
+  transition: opacity 500ms var(--ease);
+}
+.act-mud.is-clean {
+  opacity: 0;
+}
+.act-bubble {
+  z-index: 2;
+}
+
+/* ---------- Sound gems ---------- */
+.act-picture {
+  display: grid;
+  place-items: center;
+  --r: 3rem;
+  border-radius: var(--r);
+}
+.act-picture-emoji {
+  font-size: 6.8rem;
+  line-height: 1;
+  font-family: 'Apple Color Emoji', 'Noto Color Emoji', 'Segoe UI Emoji', sans-serif;
+}
+.act-picture > svg {
+  width: 82%;
+  height: 82%;
+}
+.act-word {
+  position: absolute;
+  transform: translateX(-50%);
+  padding: 0 2rem 0.4rem;
+  border-radius: 99rem;
+  background: rgba(255, 250, 240, 0.97);
+  box-shadow: 0 0.35rem 0 rgba(74, 68, 102, 0.14);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 3rem;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.act-word b {
+  color: var(--p1-deep);
+  font-weight: 700;
+}
+.act-gem {
+  --r: 2.8rem;
+}
+.act-gem > svg {
+  position: absolute;
+  inset: 0;
+}
+.act-gem-letter {
+  position: relative;
+  font-size: 5.6rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--ink);
+  margin-top: -1rem;
+  pointer-events: none;
+}
+
+/* ---------- Decorate ---------- */
+.act-choice.act-option {
+  --r: 50%;
+  border-radius: 50%;
+}
+.act-option.rh-glow::after,
+.act-option.is-hint::after {
+  border-radius: 50%;
+}
+.act-option > svg {
+  width: 62%;
+  height: 62%;
+}
+.act-unicorn > div {
+  width: 100%;
+  height: 100%;
+}
+.act-unicorn svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* ---------- Shared breath ---------- */
+.act-hold {
+  position: absolute;
+  --r: 3.2rem;
+  transition: transform 300ms var(--ease);
+}
+.act-hold.is-held {
+  transform: translateY(0.4rem) scale(0.96);
+}
+.act-hold.is-held::after {
+  animation: none;
+  opacity: 1;
+}
+.act-lantern,
+.act-halo {
+  will-change: transform, opacity;
+}

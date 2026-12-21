@@ -1,0 +1,692 @@
+/*
+ * The HUD: GO buttons, half zones, turn banners, star rail, lock, caption,
+ * announcement card, count pop and the flying star.
+ * Sizes are in rem (1rem = 10 design units). Only transform and opacity move.
+ */
+
+/* The HUD root never creates a stacking context: each part takes its own layer in the field. */
+.hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.hud button {
+  pointer-events: auto;
+}
+
+/* ---------- Half zones (invisible, under the GO buttons) ---------- */
+.hud-half {
+  position: absolute;
+  top: 6.2rem;
+  height: 30.4rem;
+  width: 34.7rem;
+  z-index: calc(var(--z-hud) - 1);
+  opacity: 0;
+}
+.hud-half[data-side='left'] {
+  left: 0;
+}
+.hud-half[data-side='right'] {
+  left: 34.7rem;
+}
+
+/* ---------- GO button ---------- */
+.hud-go {
+  position: absolute;
+  width: 11.2rem;
+  height: 11.2rem;
+  z-index: var(--z-hud);
+  display: block;
+  transition: opacity 300ms var(--ease);
+}
+.hud-go.is-grown {
+  z-index: calc(var(--z-hud) + 1);
+}
+.hud-go[data-state='hidden'] {
+  opacity: 0;
+  pointer-events: none;
+}
+.hud-go__scale,
+.hud-go__fx {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+.hud-go__scale {
+  transform-origin: 0% 100%;
+  will-change: transform;
+}
+.hud-go[data-side='right'] .hud-go__scale {
+  transform-origin: 100% 100%;
+}
+/* The cushion face is 6 units shorter than the button, so its chunky edge ends exactly on the zone's bottom line. */
+.hud-go__pad {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 11.2rem;
+  height: 10.6rem;
+  display: block;
+}
+.hud-go__clip {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r);
+  overflow: hidden;
+  display: block;
+  z-index: 4;
+  pointer-events: none;
+}
+/* A soft highlight along the top of the cushion. */
+.hud-go__shine {
+  position: absolute;
+  left: 1.4rem;
+  right: 1.4rem;
+  top: 0.7rem;
+  height: 1rem;
+  border-radius: 1rem;
+  background: var(--c-soft);
+  opacity: 0.45;
+  display: block;
+}
+
+/* The portrait: about 92 units wide. In the roll state it shrinks to a badge on the outer top corner. */
+.hud-go__portrait {
+  position: absolute;
+  left: 1rem;
+  top: 0.9rem;
+  width: 9.2rem;
+  height: 7.67rem;
+  display: block;
+  z-index: 3;
+  transform-origin: 0% 0%;
+  transition: transform 450ms var(--ease);
+}
+.hud-go__bob,
+.hud-go__flip {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.hud-go__flip > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+/* Both characters look into the screen. */
+[data-side='right'] > .hud-go__bob > .hud-go__flip,
+.hud-flip[data-side='right'] {
+  transform: scaleX(-1);
+}
+.hud-go[data-state='go'] .hud-go__portrait,
+.hud-go[data-state='home'] .hud-go__portrait {
+  transform: translateY(-0.5rem);
+}
+.hud-go[data-state='roll'] .hud-go__portrait {
+  transform: translate(-0.65rem, -2.2rem) scale(0.36);
+}
+.hud-go[data-state='roll'][data-side='right'] .hud-go__portrait {
+  transform: translate(6.55rem, -2.2rem) scale(0.36);
+}
+.hud-go__disc {
+  position: absolute;
+  left: 0.2rem;
+  top: -1.7rem;
+  width: 3.6rem;
+  height: 3.6rem;
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow:
+    0 0 0 0.3rem var(--c),
+    0 0.3rem 0 0.3rem var(--c-deep);
+  z-index: 2;
+  opacity: 0;
+  transition: opacity 300ms var(--ease);
+  display: block;
+}
+.hud-go[data-side='right'] .hud-go__disc {
+  left: auto;
+  right: 0.2rem;
+}
+.hud-go[data-state='roll'] .hud-go__disc {
+  opacity: 1;
+}
+
+/* Asleep: a paper wash over the cushion and the closed eyes (is-asleep on the portrait). */
+.hud-go__wash {
+  position: absolute;
+  inset: 0;
+  background: var(--paper);
+  opacity: 0;
+  transition: opacity 400ms var(--ease);
+  display: block;
+}
+.hud-go[data-state='asleep'] .hud-go__wash {
+  opacity: 0.46;
+}
+
+/* Seat belt: two halves that slide together. */
+.hud-go__belt {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 7.2rem;
+  height: 2.4rem;
+  opacity: 0;
+  transition: opacity 300ms var(--ease);
+  display: block;
+}
+.hud-go[data-state='buckle'] .hud-go__belt,
+.hud-go[data-state='buckled'] .hud-go__belt {
+  opacity: 1;
+}
+.hud-go__strap {
+  position: absolute;
+  top: 0;
+  width: 7.2rem;
+  height: 2.4rem;
+  display: block;
+  transition: transform 400ms var(--ease);
+}
+.hud-go__strap > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.hud-go__strap--a {
+  left: -3.2rem;
+}
+.hud-go__strap--b {
+  right: -3.2rem;
+}
+.hud-go[data-state='buckled'] .hud-go__strap--a {
+  transform: translateX(2.3rem);
+}
+.hud-go[data-state='buckled'] .hud-go__strap--b {
+  transform: translateX(-2.3rem);
+}
+
+/* The ribbon across the bottom: GO, or a little house at arrival. */
+.hud-go__ribbon {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3.5rem;
+  background: var(--c-deep);
+  color: var(--paper);
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  transform: translateY(1.2rem);
+  transition:
+    opacity 300ms var(--ease),
+    transform 300ms var(--ease);
+}
+.hud-go[data-state='go'] .hud-go__ribbon,
+.hud-go[data-state='home'] .hud-go__ribbon {
+  opacity: 1;
+  transform: none;
+}
+.hud-go__label {
+  font-weight: 700;
+  font-size: 3rem;
+  line-height: 1;
+  letter-spacing: 0.12rem;
+  margin-top: -0.5rem;
+  display: block;
+}
+.hud-go__house {
+  display: none;
+  width: 3rem;
+  height: 3rem;
+  margin-top: -0.1rem;
+}
+.hud-go__house > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.hud-go[data-state='home'] .hud-go__label {
+  display: none;
+}
+.hud-go[data-state='home'] .hud-go__house {
+  display: block;
+}
+
+/* Small round marks on the inner top corner: buckled check, sleeping zz. */
+.hud-go__mark {
+  position: absolute;
+  top: -0.8rem;
+  right: -0.8rem;
+  width: 3.2rem;
+  height: 3.2rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  z-index: 5;
+  opacity: 0;
+  transform: scale(0.6);
+  transition:
+    opacity 300ms var(--ease),
+    transform 300ms var(--ease-out);
+  box-shadow: 0 0.3rem 0 rgba(74, 68, 102, 0.16);
+}
+.hud-go[data-side='right'] .hud-go__mark {
+  right: auto;
+  left: -0.8rem;
+}
+.hud-go__mark > svg {
+  width: 2rem;
+  height: 2rem;
+  display: block;
+}
+.hud-go__mark--check {
+  background: #8fd49a;
+  color: var(--paper);
+}
+.hud-go__mark--zz {
+  background: var(--paper);
+  color: var(--ink-soft);
+}
+.hud-go[data-state='buckled'] .hud-go__mark--check,
+.hud-go[data-state='asleep'] .hud-go__mark--zz {
+  opacity: 1;
+  transform: none;
+}
+
+/* The roll face: a paper panel with dots (or jewels) and the number. */
+.hud-go__panel {
+  position: absolute;
+  inset: 0.7rem;
+  border-radius: 2.5rem;
+  background: var(--paper);
+  z-index: 1;
+  opacity: 0;
+  transition: opacity 300ms var(--ease);
+  display: block;
+}
+.hud-go__face {
+  position: absolute;
+  inset: 0.7rem;
+  z-index: 1;
+  opacity: 0;
+  transition: opacity 300ms var(--ease);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding-top: 1.3rem;
+  color: var(--ink);
+}
+.hud-go[data-state='roll'] .hud-go__panel,
+.hud-go[data-state='roll'] .hud-go__face {
+  opacity: 1;
+}
+.hud-roll__items {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+.hud-roll__group {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.hud-roll__item {
+  position: relative;
+  display: block;
+  width: var(--s, 2.4rem);
+  height: var(--s, 2.4rem);
+  flex: none;
+}
+.hud-roll__item > span {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+.hud-roll__item svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.hud-roll__gold {
+  opacity: 0;
+  transition: opacity 300ms var(--ease);
+}
+.hud-roll__item.is-done .hud-roll__gold {
+  opacity: 1;
+}
+.hud-roll__dot {
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: inset 0 -0.3rem 0 var(--c-deep);
+}
+.hud-roll__dot.hud-roll__gold {
+  background: var(--gold);
+  box-shadow: inset 0 -0.3rem 0 var(--gold-deep);
+}
+.hud-roll__plus {
+  font-weight: 700;
+  font-size: 2rem;
+  line-height: 1;
+  margin-top: -0.4rem;
+  color: var(--ink-soft);
+}
+.hud-roll__num {
+  font-weight: 700;
+  font-size: 4.2rem;
+  line-height: 1;
+  margin-top: -0.9rem;
+  display: block;
+}
+.hud-roll__eq {
+  font-weight: 700;
+  font-size: 2rem;
+  line-height: 1;
+  margin-top: -0.2rem;
+  white-space: nowrap;
+  display: block;
+}
+.hud-roll__total {
+  display: inline-block;
+  color: var(--c-deep);
+}
+.hud-roll__total[hidden] {
+  display: none;
+}
+
+/* ---------- Turn banners ---------- */
+.hud-banner {
+  position: absolute;
+  width: 18.4rem;
+  height: 8.2rem;
+  z-index: var(--z-top);
+  display: flex;
+  align-items: flex-start;
+  --c: var(--p1);
+  --c-soft: var(--p1-soft);
+  will-change: transform;
+}
+.hud .hud-banner:not([data-mode='title']) {
+  pointer-events: none;
+}
+.hud-banner[data-player='p2'] {
+  --c: var(--p2);
+  --c-soft: var(--p2-soft);
+}
+.hud-banner[data-side='right'] {
+  justify-content: flex-end;
+}
+.hud-banner__pill {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  height: 4.4rem;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0 1.3rem 0 0.4rem;
+  border-radius: 2.2rem;
+  background: var(--c-soft);
+  border: 0.3rem solid var(--c);
+  box-shadow: 0 0.35rem 0 rgba(74, 68, 102, 0.14);
+  color: var(--ink);
+}
+.hud-banner[data-side='right'] .hud-banner__pill {
+  flex-direction: row-reverse;
+  padding: 0 0.4rem 0 1.3rem;
+}
+.hud-banner__portrait {
+  flex: none;
+  width: 4.3rem;
+  height: 3.58rem;
+  display: block;
+}
+.hud-banner__portrait > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.hud-banner__name {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-weight: 700;
+  font-size: 2.2rem;
+  line-height: 1.5;
+  margin-top: -0.3rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+.hud-banner__icon {
+  flex: none;
+  width: 2.2rem;
+  height: 2.2rem;
+  display: none;
+  color: var(--ink-soft);
+}
+.hud-banner__icon > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.hud-banner[data-mode='star'] .hud-banner__icon--star,
+.hud-banner[data-mode='title'] .hud-banner__icon--swap {
+  display: block;
+}
+.hud-banner__icon--star {
+  width: 2.6rem;
+  height: 2.6rem;
+}
+
+/* ---------- Star rail ---------- */
+.hud-rail {
+  position: absolute;
+  z-index: var(--z-top);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  transition: opacity 300ms var(--ease);
+}
+.hud-rail[data-visible='false'] {
+  opacity: 0;
+}
+.hud-rail__slot {
+  position: relative;
+  width: 3rem;
+  height: 3rem;
+  flex: none;
+}
+.hud-rail__slot > span {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+.hud-rail__slot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.hud-rail__full {
+  opacity: 0;
+}
+.hud-rail__slot[data-filled='true'] .hud-rail__full {
+  opacity: 1;
+}
+
+/* ---------- Lock and the muted-speaker mark ---------- */
+.hud-lock {
+  position: absolute;
+  width: 5.2rem;
+  height: 4.4rem;
+  z-index: var(--z-top);
+  display: block;
+}
+.hud-lock__ring,
+.hud-lock__fill,
+.hud-lock__icon {
+  position: absolute;
+  left: 50%;
+  display: block;
+}
+.hud-lock__ring,
+.hud-lock__fill {
+  width: 2.8rem;
+  height: 2.8rem;
+  margin-left: -1.4rem;
+  border-radius: 50%;
+}
+.hud-lock__ring {
+  border: 0.25rem solid var(--gold-deep);
+  opacity: 0;
+  transition: opacity 300ms var(--ease);
+}
+.hud-lock__fill {
+  background: var(--gold);
+  opacity: 0;
+  transform: scale(0);
+  transition: opacity 300ms var(--ease);
+}
+.hud-lock.is-holding .hud-lock__ring {
+  opacity: 0.7;
+}
+.hud-lock.is-holding .hud-lock__fill {
+  opacity: 0.9;
+}
+.hud-lock__icon {
+  width: 1.7rem;
+  height: 1.7rem;
+  margin-left: -0.85rem;
+  color: var(--ink-soft);
+  opacity: 0.75;
+}
+.hud-lock__icon > svg,
+.hud-muted > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.hud-muted {
+  position: absolute;
+  width: 1.6rem;
+  height: 1.6rem;
+  z-index: var(--z-top);
+  color: var(--ink-soft);
+  opacity: 0;
+  transition: opacity 300ms var(--ease);
+  display: block;
+}
+.hud-muted[data-on='true'] {
+  opacity: 0.75;
+}
+
+/* ---------- Caption ---------- */
+.hud-caption {
+  z-index: var(--z-top);
+  opacity: 0;
+}
+
+/* ---------- Announcement card ---------- */
+.hud-card-wrap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 11.6rem;
+  height: 15.6rem;
+  z-index: var(--z-announce);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.hud-card {
+  min-width: 30rem;
+  max-width: 52rem;
+  min-height: 15rem;
+  padding: 1.4rem 2.6rem 1.8rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  opacity: 0;
+}
+.hud-card__pics {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 1.2rem;
+}
+.hud-card__portrait {
+  width: 9.6rem;
+  height: 8rem;
+  display: block;
+}
+.hud-card__star {
+  width: 6.4rem;
+  height: 7rem;
+  display: block;
+  margin-bottom: 0.4rem;
+}
+.hud-card__portrait > svg,
+.hud-card__star > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.hud-card__text {
+  font-weight: 700;
+  font-size: 2.8rem;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-align: center;
+  max-width: 46.8rem;
+}
+
+/* ---------- Count pop ---------- */
+.hud-count {
+  position: absolute;
+  width: 6rem;
+  height: 6rem;
+  margin: -6rem 0 0 -3rem;
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 0 0.4rem 0 rgba(74, 68, 102, 0.14);
+  color: var(--p1-deep);
+  z-index: var(--z-fx);
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 4.4rem;
+  line-height: 1;
+  opacity: 0;
+  will-change: transform;
+}
+.hud-count > span {
+  display: block;
+  margin-top: -0.7rem;
+}
+.hud-count[data-player='p2'] {
+  color: var(--p2-deep);
+}
+
+/* ---------- Top layer: flying stars and the demo hand ---------- */
+.hud-top {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  z-index: var(--z-top);
+}
+.hud-fly {
+  opacity: 0;
+}

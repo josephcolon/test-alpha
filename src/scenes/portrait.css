@@ -1,0 +1,66 @@
+/*
+ * The portrait overlay. Sized in vmin, not rem: rem follows the landscape
+ * field, which is laid out for the rotated screen while this card is up.
+ */
+.rh-portrait {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-portrait);
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9vmin;
+  padding-bottom: 6vmin;
+  background: #f4ead8;
+  color: var(--ink);
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.is-portrait .rh-portrait {
+  display: flex;
+}
+
+.rh-portrait-pic {
+  width: 76vmin;
+  height: 60.8vmin; /* 200 : 160 */
+  animation: rh-portrait-rock 3500ms var(--ease) infinite;
+}
+.rh-portrait-pic > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+/* Upright, a slow quarter turn, a rest on its side, and back. */
+@keyframes rh-portrait-rock {
+  0%,
+  14% {
+    transform: rotate(0deg);
+  }
+  46%,
+  68% {
+    transform: rotate(90deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+.rh-portrait-text {
+  font-weight: 700;
+  font-size: 7.4vmin;
+  line-height: 1.3;
+  text-align: center;
+  max-width: 86vmin;
+}
+
+.reduce-motion .rh-portrait-pic {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rh-portrait-pic {
+    animation: none;
+  }
+}

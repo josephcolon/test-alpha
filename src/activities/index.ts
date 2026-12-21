@@ -1,8 +1,10 @@
 /**
  * Public face of the activities lane. CONTRACT: the director only uses what
- * this file exports. (The bodies here are placeholders until the kit lands.)
+ * this file exports.
  */
 import type { ActivityKind, PlayerId, TripDecor, Who } from '../core/types';
+import { cancelRunning, openActivity } from './host';
+import { kindOf, pools } from './registry';
 
 export interface ActivityRequest {
   activityId: string;
@@ -32,11 +34,12 @@ export interface ActivityPools {
 
 /** Ids of the activities that exist, grouped the way the trip planner wants them. */
 export function activityPools(): ActivityPools {
-  return { p1: { learning: [], delight: [] }, p2: { learning: [], delight: [] }, both: ['breath'] };
+  return pools();
 }
 
-export function activityKind(_id: string): ActivityKind {
-  return 'both';
+/** The kind of an activity ('both' for the shared breath and for unknown ids). */
+export function activityKind(id: string): ActivityKind {
+  return kindOf(id);
 }
 
 /**
@@ -45,11 +48,11 @@ export function activityKind(_id: string): ActivityKind {
  * cannot fail), play its small celebration, fade out and remove itself.
  * The star itself is awarded by the caller afterwards, on the board.
  */
-export function runActivity(_req: ActivityRequest): Promise<ActivityResult> {
-  return Promise.resolve({ assisted: false });
+export function runActivity(req: ActivityRequest): Promise<ActivityResult> {
+  return openActivity(req);
 }
 
 /** Close a running activity at once (reset, resume). Its promise resolves with assisted: true. */
 export function cancelActivity(): void {
-  /* placeholder */
+  cancelRunning();
 }

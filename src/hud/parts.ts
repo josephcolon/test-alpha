@@ -1,0 +1,557 @@
+/**
+ * The smaller HUD parts: half zones, turn banners, star rail, lock, caption,
+ * announcement card, count pop and the flying star. Views only.
+ */
+import { iconSvg, starStopSvg, starSvg } from '../art';
+import { audio } from '../audio';
+import { line } from '../content/lines';
+import { animate, EASE, EASE_OUT, fade, motion } from '../core/anim';
+import { at, el, sprite, U } from '../core/dom';
+import { onHold, onTap } from '../core/input';
+import { stage } from '../core/stage';
+import type { Scope } from '../core/time';
+import { PLAYERS, type PlayerId, type Side, type TripDecor, type Who } from '../core/types';
+import { nameOf, sideOf } from '../state';
+import { characterSvg } from '../ui/character';
+import { popIn, popOut } from '../ui/fx';
+import { FIELD, ZONES } from '../world/layout';
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+/** Shrink one line of text until it fits its box (then the CSS ellipsis takes over). Sizes in design units. */
+function fitText(node: HTMLElement, base: number, min: number): void {
+  node.style.fontSize = U(base);
+  const room = node.clientWidth;
+  const need = node.scrollWidth;
+  if (room > 0 && need > room + 0.5) {
+    node.style.fontSize = U(Math.max(min, Math.floor(((base * room) / need) * 10) / 10));
+  }
+}
+
+/* ---------- Half zones ---------- */
+
+export interface HalfZones {
+  /** Fires on every pointer down on a half that is not covered by a button. The point is in field units. */
+  onPress(fn: (side: Side, point: Point, ev: PointerEvent) => void): () => void;
+  /** Marks which half is live (`data-active`); nothing visible changes. */
+  setActive(side: Side | null): void;
+}
+
+export function createHalfZones(scope: Scope, layer: HTMLElement): HalfZones {
+  const handlers = new Set<(side: Side, point: Point, ev: PointerEvent) => void>();
+  const zones = (['left', 'right'] as const).map((side) => {
+    const b = el('button', {
+      class: 'hud-half',
+      type: 'button',
+      tabindex: -1,
+      'aria-hidden': 'true',
+      'data-tap': 'half',
+      'data-side': side,
+      'data-active': 'false',
+    });
+    onTap(
+      b,
+      (ev) => {
+        const r = b.getBoundingClientRect();
+        // A keyboard press has no position: report the middle of the half.
+        const real = ev.clientX !== 0 || ev.clientY !== 0;
+        const point = real
+          ? stage.toField(ev.clientX, ev.clientY)
+          : stage.toField(r.left + r.width / 2, r.top + r.height / 2);
+        for (const fn of [...handlers]) fn(side, point, ev);
+      },
+      scope,
+    );
+    layer.append(b);
+    scope.add(() => b.remove());
+    return b;
+  });
+  return {
+    onPress(fn) {
+      handlers.add(fn);
+      return () => handlers.delete(fn);
+    },
+    setActive(side) {
+      for (const b of zones) b.dataset.active = String(b.dataset.side === side);
+    },
+  };
+}
+
+/* ---------- Turn banners ---------- */
+
+export type BannerMode = 'hidden' | 'turn' | 'star' | 'title';
+
+export interface Banner {
+  set(player: PlayerId, mode: BannerMode): void;
+  /** Show exactly these players' banners (null hides both). */
+  show(who: Who | null, mode: 'turn' | 'star'): void;
+  /** A tap on a banner in 'title' mode. */
+  onRide(fn: (player: PlayerId) => void): () => void;
+  refresh(decor: TripDecor | null): void;
+}
+
+export function createBanner(scope: Scope, layer: HTMLElement): Banner {
+  const handlers = new Set<(player: PlayerId) => void>();
+  const make = (player: PlayerId) => {
+    const portrait = el('span', { class: 'hud-banner__portrait hud-flip' });
+    const name = el('span', { class: 'hud-banner__name' });
+    const star = el('span', { class: 'hud-banner__icon hud-banner__icon--star' });
+    star.innerHTML = starSvg(player, true);
+    const swap = el('span', { class: 'hud-banner__icon hud-banner__icon--swap' });
+    swap.innerHTML = iconSvg('swap');
+    const pill = el('span', { class: 'hud-banner__pill' }, [portrait, name, star, swap]);
+    const node = el('button', { class: 'hud-banner', type: 'button', 'data-player': player, 'data-mode': 'hidden' }, [pill]);
+    node.disabled = true;
+    node.style.opacity = '0';
+    layer.append(node);
+    scope.add(() => node.remove());
+    const b = { player, node, portrait, name, mode: 'hidden' as BannerMode, run: null as Scope | null };
+    onTap(
+      node,
+      () => {
+        if (b.mode !== 'title') return;
+        for (const fn of [...handlers]) fn(player);
+      },
+      scope,
+    );
+    return b;
+  };
+  const banners = { p1: make('p1'), p2: make('p2') };
+  const OFF = `translateY(${U(-64)})`;
+
+  const set = (player: PlayerId, mode: BannerMode): void => {
+    const b = banners[player];
+    if (b.mode === mode) return;
+    const was = b.mode;
+    b.mode = mode;
+    b.node.dataset.mode = mode;
+    b.node.disabled = mode !== 'title';
+    if (mode === 'title') b.node.dataset.tap = 'ride';
+    else delete b.node.dataset.tap;
+    if (mode !== 'hidden') fitText(b.name, 22, 13);
+    if (mode !== 'hidden' && was !== 'hidden') return;
+    b.run?.dispose();
+    const s = (b.run = scope.child());
+    const shown = mode !== 'hidden';
+    const from = motion.reduced ? 'none' : OFF;
+    void animate(
+      b.node,
+      shown
+        ? [
+            { transform: from, opacity: 0 },
+            { transform: 'none', opacity: 1 },
+          ]
+        : [
+            { transform: 'none', opacity: 1 },
+            { transform: from, opacity: 0 },
+          ],
+      { duration: 400, easing: shown ? EASE_OUT : EASE },
+      s,
+    );
+    // The resting style is in place at once, so an interrupted slide still ends in the right spot.
+    b.node.style.transform = shown ? 'none' : from;
+    b.node.style.opacity = shown ? '1' : '0';
+  };
+
+  const refresh = (decor: TripDecor | null): void => {
+    for (const p of PLAYERS) {
+      const b = banners[p];
+      const side = sideOf(p);
+      const z = side === 'left' ? ZONES.bannerLeft : ZONES.bannerRight;
+      b.node.dataset.side = side;
+      b.node.style.left = U(z.x);
+      b.node.style.top = U(z.y);
+      b.portrait.dataset.side = side;
+      b.portrait.innerHTML = characterSvg(p, { decor });
+      b.name.textContent = nameOf(p);
+      b.node.setAttribute('aria-label', nameOf(p));
+      fitText(b.name, 22, 13);
+    }
+  };
+  refresh(null);
+
+  return {
+    set,
+    show(who, mode) {
+      for (const p of PLAYERS) set(p, who === p || who === 'both' ? mode : 'hidden');
+    },
+    onRide(fn) {
+      handlers.add(fn);
+      return () => handlers.delete(fn);
+    },
+    refresh,
+  };
+}
+
+/* ---------- Star rail ---------- */
+
+export interface StarRail {
+  setOwners(owners: Who[]): void;
+  /** The first n slots are gold, the rest empty. No animation. */
+  setEarned(n: number): void;
+  /** Fill slot i with a small pulse. */
+  land(i: number): void;
+  /** Empty slot i at once. */
+  take(i: number): void;
+  /** Centre of slot i in field units. */
+  slotPoint(i: number): Point;
+  setVisible(on: boolean): void;
+}
+
+const RAIL_SLOTS = 5;
+const RAIL_STAR = 30;
+
+export function createStarRail(scope: Scope, layer: HTMLElement): StarRail {
+  const z = ZONES.rail;
+  const root = el('div', { class: 'hud-rail', 'data-visible': 'true', 'data-earned': '0' });
+  root.style.left = U(z.x);
+  root.style.top = U(z.y);
+  root.style.width = U(z.w);
+  root.style.height = U(z.h);
+  const slots = Array.from({ length: RAIL_SLOTS }, (_, i) => {
+    const empty = el('span', { class: 'hud-rail__empty' });
+    const full = el('span', { class: 'hud-rail__full' });
+    const slot = el('div', { class: 'hud-rail__slot', 'data-slot': i, 'data-filled': 'false' }, [empty, full]);
+    root.append(slot);
+    return { slot, empty, full };
+  });
+  layer.append(root);
+  scope.add(() => root.remove());
+
+  const count = (): void => {
+    root.dataset.earned = String(slots.filter((s) => s.slot.dataset.filled === 'true').length);
+  };
+  const fill = (i: number, on: boolean): void => {
+    const s = slots[i];
+    if (!s) return;
+    s.slot.dataset.filled = String(on);
+    count();
+  };
+  const setOwners = (owners: Who[]): void => {
+    slots.forEach((s, i) => {
+      const owner = owners[i] ?? 'both';
+      s.slot.dataset.owner = owner;
+      s.empty.innerHTML = starSvg(owner, false);
+      s.full.innerHTML = starSvg(owner, true);
+    });
+  };
+  setOwners(['p2', 'p1', 'p2', 'p1', 'both']);
+
+  return {
+    setOwners,
+    setEarned(n) {
+      slots.forEach((_, i) => fill(i, i < n));
+    },
+    land(i) {
+      const s = slots[i];
+      if (!s) return;
+      fill(i, true);
+      audio.sfx('starLand');
+      if (motion.reduced) {
+        void fade(s.full, 1, 300, scope);
+        return;
+      }
+      void animate(
+        s.slot,
+        [{ transform: 'scale(1)' }, { transform: 'scale(1.3)', offset: 0.4 }, { transform: 'scale(1)' }],
+        { duration: 480, easing: EASE, hold: false },
+        scope,
+      );
+    },
+    take(i) {
+      fill(i, false);
+    },
+    slotPoint(i) {
+      const gap = (z.w - RAIL_SLOTS * RAIL_STAR) / (RAIL_SLOTS - 1);
+      const k = Math.max(0, Math.min(RAIL_SLOTS - 1, i));
+      return { x: z.x + RAIL_STAR / 2 + k * (RAIL_STAR + gap), y: z.y + z.h / 2 };
+    },
+    setVisible(on) {
+      root.dataset.visible = String(on);
+    },
+  };
+}
+
+/* ---------- Lock and the muted-speaker mark ---------- */
+
+const LOCK = { w: 52, h: 44, ring: 28 } as const;
+
+export function createLock(scope: Scope, layer: HTMLElement, onLock: () => void): void {
+  const c = ZONES.lock;
+  const ring = el('span', { class: 'hud-lock__ring' });
+  const fillEl = el('span', { class: 'hud-lock__fill' });
+  const icon = el('span', { class: 'hud-lock__icon' });
+  icon.innerHTML = iconSvg('lock');
+  const button = el('button', { class: 'hud-lock', type: 'button', 'data-tap': 'lock', 'aria-label': 'grown-ups' }, [
+    fillEl,
+    ring,
+    icon,
+  ]);
+  // The hold area starts at the top edge of the field; the icon stays centred on the zone point.
+  const top = Math.max(0, c.y - LOCK.h / 2);
+  button.style.left = U(c.x - LOCK.w / 2);
+  button.style.top = U(top);
+  const cy = c.y - top;
+  ring.style.top = fillEl.style.top = U(cy - LOCK.ring / 2);
+  icon.style.top = U(cy - 8.5);
+
+  const reset = (): void => {
+    button.classList.remove('is-holding');
+    fillEl.style.transform = 'scale(0)';
+  };
+  onHold(
+    button,
+    {
+      duration: 3000,
+      onStart: () => button.classList.add('is-holding'),
+      onProgress: (f) => {
+        fillEl.style.transform = `scale(${f.toFixed(3)})`;
+      },
+      onCancel: reset,
+      onDone: () => {
+        reset();
+        onLock();
+      },
+    },
+    scope,
+  );
+
+  const muted = el('span', { class: 'hud-muted', 'data-on': 'false', 'aria-hidden': 'true' });
+  muted.innerHTML = iconSvg('muted');
+  muted.style.left = U(c.x + 20);
+  muted.style.top = U(c.y - 8);
+  scope.add(audio.onAvailability((ok) => (muted.dataset.on = String(!ok))));
+  // Every touch is a chance to wake the sound (iOS needs a gesture).
+  scope.listen(document, 'pointerdown', () => audio.unlock(), { capture: true, passive: true });
+
+  layer.append(button, muted);
+  scope.add(() => {
+    button.remove();
+    muted.remove();
+  });
+}
+
+/* ---------- Caption ---------- */
+
+export interface Caption {
+  /** Show a line in the standard place and say it (unless `say` is false). With `ms` it fades by itself after that much idle time. */
+  show(lineId: string, opts?: { ms?: number; say?: boolean }): void;
+  hide(): void;
+}
+
+export function createCaption(scope: Scope, layer: HTMLElement): Caption {
+  const node = el('div', { class: 'rh-caption rh-caption--top hud-caption', 'data-caption': '' });
+  layer.append(node);
+  scope.add(() => node.remove());
+  let run: Scope | null = null;
+  let shown = false;
+
+  const hide = (): void => {
+    if (!shown) return;
+    shown = false;
+    run?.dispose();
+    const s = (run = scope.child());
+    node.dataset.caption = '';
+    void fade(node, 0, 300, s);
+    node.style.opacity = '0';
+  };
+
+  return {
+    show(lineId, opts = {}) {
+      const text = line(lineId);
+      if (opts.say !== false) void audio.say(lineId);
+      if (!text) {
+        hide();
+        return;
+      }
+      run?.dispose();
+      const s = (run = scope.child());
+      const fresh = !shown || node.dataset.caption !== lineId;
+      shown = true;
+      node.textContent = text;
+      node.dataset.caption = lineId;
+      fitCaption(node);
+      if (fresh) void fade(node, 1, 300, s);
+      node.style.opacity = '1';
+      if (opts.ms !== undefined) s.after(opts.ms, hide);
+    },
+    hide,
+  };
+}
+
+/** A caption wider than the field shrinks instead of running off the screen. */
+function fitCaption(node: HTMLElement): void {
+  node.style.fontSize = '';
+  const room = (FIELD.w - 24) * stage.u;
+  const need = node.getBoundingClientRect().width;
+  if (need > room) node.style.fontSize = U(Math.max(14, Math.floor((22 * room) / need)));
+}
+
+/* ---------- Announcement card ---------- */
+
+export interface CardOpts {
+  lineId: string;
+  portrait?: PlayerId | 'both';
+  star?: Who;
+  /** How long the card rests before it leaves (default 2400 ms). */
+  holdMs?: number;
+  say?: boolean;
+}
+
+export interface Card {
+  /** A calm card in the middle of the field. Resolves when it has gone (or was replaced or hidden). */
+  show(opts: CardOpts): Promise<void>;
+  hideNow(): void;
+  refresh(decor: TripDecor | null): void;
+}
+
+export function createCard(scope: Scope, layer: HTMLElement): Card {
+  const wrap = el('div', { class: 'hud-card-wrap' });
+  layer.append(wrap);
+  scope.add(() => wrap.remove());
+  let run: Scope | null = null;
+  let settle: (() => void) | null = null;
+  let decor: TripDecor | null = null;
+
+  const hideNow = (): void => {
+    run?.dispose();
+    run = null;
+    wrap.textContent = '';
+    const done = settle;
+    settle = null;
+    done?.();
+  };
+
+  return {
+    show(opts) {
+      hideNow();
+      const pics = el('div', { class: 'hud-card__pics' });
+      const players: PlayerId[] = opts.portrait === 'both' ? ['p1', 'p2'] : opts.portrait ? [opts.portrait] : [];
+      // Portraits stand in seat order and look inwards.
+      players.sort((a, b) => (sideOf(a) === 'left' ? -1 : 1) - (sideOf(b) === 'left' ? -1 : 1));
+      const portraitOf = (p: PlayerId, flip: boolean): HTMLElement => {
+        const holder = el('span', { class: 'hud-card__portrait hud-flip', 'data-side': flip ? 'right' : 'left' });
+        holder.innerHTML = characterSvg(p, { decor });
+        return holder;
+      };
+      const starEl = opts.star ? el('span', { class: 'hud-card__star' }) : null;
+      if (starEl && opts.star) starEl.innerHTML = starStopSvg(opts.star);
+      if (players.length === 2) {
+        pics.append(portraitOf(players[0], false), starEl ?? '', portraitOf(players[1], true));
+      } else {
+        if (players.length === 1) pics.append(portraitOf(players[0], false));
+        if (starEl) pics.append(starEl);
+      }
+      const text = el('div', { class: 'hud-card__text' }, [line(opts.lineId)]);
+      const card = el('div', { class: 'rh-card hud-card', 'data-card': opts.lineId }, [
+        pics.childNodes.length ? pics : null,
+        text,
+      ]);
+      wrap.append(card);
+      fitText(text, 28, 18);
+      if (opts.say !== false) void audio.say(opts.lineId);
+      const s = (run = scope.child());
+      return new Promise<void>((resolve) => {
+        settle = resolve;
+        void (async () => {
+          await popIn(card, s);
+          await s.wait(opts.holdMs ?? 2400);
+          await popOut(card, s);
+          if (run === s) hideNow();
+        })();
+      });
+    },
+    hideNow,
+    refresh(next) {
+      decor = next;
+    },
+  };
+}
+
+/* ---------- Count pop and flying star ---------- */
+
+/** A big numeral that rises a little above a field point and fades. */
+export function countPop(scope: Scope, layer: HTMLElement, n: number, x: number, y: number, player: PlayerId): void {
+  const node = el('div', { class: 'hud-count', 'data-player': player, 'data-count': n }, [el('span', {}, [String(n)])]);
+  // Keep the whole bubble inside the field.
+  node.style.left = U(Math.max(34, Math.min(FIELD.w - 34, x)));
+  node.style.top = U(Math.max(64, y));
+  layer.append(node);
+  const s = scope.child();
+  s.add(() => node.remove());
+  const rise = motion.reduced ? 0 : 14;
+  void (async () => {
+    await animate(
+      node,
+      [
+        { transform: motion.reduced ? 'none' : 'translateY(0.800rem) scale(0.6)', opacity: 0 },
+        { transform: 'none', opacity: 1 },
+      ],
+      { duration: 300, easing: EASE_OUT },
+      s,
+    );
+    await s.wait(520);
+    await animate(
+      node,
+      [
+        { transform: 'none', opacity: 1 },
+        { transform: `translateY(${U(-rise)})`, opacity: 0 },
+      ],
+      { duration: 400, easing: EASE },
+      s,
+    );
+    s.dispose();
+  })();
+}
+
+export interface FlyPoint extends Point {
+  /** Star width in units (default 30, the rail size). */
+  size?: number;
+}
+
+const FLY_BASE = 40;
+
+/** A gold star flies along a soft arc between two field points. */
+export function flyStar(
+  scope: Scope,
+  layer: HTMLElement,
+  owner: Who,
+  from: FlyPoint,
+  to: FlyPoint,
+  opts: { duration?: number } = {},
+): Promise<void> {
+  const node = sprite(starSvg(owner, true), FLY_BASE, FLY_BASE, 0.5, 0.5);
+  node.classList.add('hud-fly');
+  layer.append(node);
+  const s = scope.child();
+  s.add(() => node.remove());
+  const s0 = (from.size ?? RAIL_STAR) / FLY_BASE;
+  const s1 = (to.size ?? RAIL_STAR) / FLY_BASE;
+  const end = at(to.x, to.y, s1);
+  let done: Promise<void>;
+  if (motion.reduced) {
+    node.style.transform = end;
+    done = animate(node, [{ opacity: 0 }, { opacity: 1 }], { duration: 300 }, s);
+  } else {
+    // Sample a quadratic curve that lifts over the straight line; timing eases in and out.
+    const dist = Math.hypot(to.x - from.x, to.y - from.y);
+    const lift = Math.min(70, 20 + dist * 0.18);
+    const mx = (from.x + to.x) / 2;
+    const my = Math.max(12, Math.min(from.y, to.y) - lift);
+    const steps = 14;
+    const frames: Keyframe[] = [];
+    for (let i = 0; i <= steps; i++) {
+      const lin = i / steps;
+      const t = lin * lin * (3 - 2 * lin);
+      const x = (1 - t) * (1 - t) * from.x + 2 * (1 - t) * t * mx + t * t * to.x;
+      const y = (1 - t) * (1 - t) * from.y + 2 * (1 - t) * t * my + t * t * to.y;
+      const grow = 1 + 0.2 * Math.sin(Math.PI * t);
+      frames.push({ transform: at(x, y, (s0 + (s1 - s0) * t) * grow), opacity: 1, offset: lin });
+    }
+    done = animate(node, frames, { duration: opts.duration ?? 900, easing: 'linear' }, s);
+  }
+  return done.then(() => s.dispose());
+}

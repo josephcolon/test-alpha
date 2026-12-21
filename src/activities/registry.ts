@@ -1,0 +1,35 @@
+/**
+ * Discovers the activities: every file in `defs/` default-exports one
+ * ActivityDef. Adding an activity is adding one file.
+ */
+import type { ActivityKind } from '../core/types';
+import type { ActivityPools } from './index';
+import type { ActivityDef } from './kit';
+
+const modules = import.meta.glob<{ default: ActivityDef }>('./defs/*.ts', { eager: true });
+
+const defs = new Map<string, ActivityDef>();
+for (const mod of Object.values(modules)) {
+  const def = mod.default;
+  if (def && typeof def.id === 'string' && typeof def.run === 'function') defs.set(def.id, def);
+}
+
+export const findDef = (id: string): ActivityDef | undefined => defs.get(id);
+
+export const allDefs = (): ActivityDef[] => [...defs.values()];
+
+export function pools(): ActivityPools {
+  const out: ActivityPools = { p1: { learning: [], delight: [] }, p2: { learning: [], delight: [] }, both: [] };
+  for (const def of [...defs.values()].sort((a, b) => a.id.localeCompare(b.id))) {
+    if (def.track === 'both') out.both.push(def.id);
+    else if (def.kind === 'learning') out[def.track].learning.push(def.id);
+    else out[def.track].delight.push(def.id);
+  }
+  return out;
+}
+
+export function kindOf(id: string): ActivityKind {
+  const def = defs.get(id);
+  if (!def) return 'both';
+  return def.track === 'both' ? 'both' : def.kind;
+}

@@ -1,0 +1,113 @@
+/**
+ * The scene frame around every activity: a calm full-stage backdrop for the
+ * track, the caption, the two characters in the bottom corners, the def's own
+ * content, one small celebration, and a clean exit. An activity cannot fail:
+ * whatever happens inside, the frame ends it and resolves.
+ */
+import { audio } from '../audio';
+import { animate, fade } from '../core/anim';
+import { el } from '../core/dom';
+import { makeRng } from '../core/rng';
+import { stage } from '../core/stage';
+import { Scope } from '../core/time';
+import { curriculum } from '../state';
+import { createDemoHand } from '../ui/hand';
+import { popIn } from '../ui/fx';
+import { backdropSvg } from './draw';
+import type { ActivityRequest, ActivityResult } from './index';
+import { createCtx, type ActivityOutcome } from './kit';
+import { findDef } from './registry';
+
+interface Running {
+  cancel(): void;
+}
+
+let running: Running | null = null;
+
+/** Close a running activity at once. Its promise resolves with assisted: true. */
+export function cancelRunning(): void {
+  running?.cancel();
+}
+
+export function openActivity(req: ActivityRequest): Promise<ActivityResult> {
+  cancelRunning();
+  const def = findDef(req.activityId);
+  if (!def) {
+    if (import.meta.env.DEV) console.warn(`[activities] unknown activity "${req.activityId}"`);
+    return Promise.resolve({ assisted: false });
+  }
+
+  return new Promise<ActivityResult>((resolve) => {
+    const scope = new Scope();
+    const track = def.track;
+    const scene = el('div', { class: 'act-scene', 'data-activity': def.id, 'data-track': track, 'data-state': 'opening' });
+    const backdrop = el('div', { class: 'stage-fill act-backdrop' });
+    backdrop.innerHTML = backdropSvg(track);
+    const root = el('div', { class: 'act-root' });
+    const fx = el('div', { class: 'act-fx' });
+    const captionEl = el('div', { class: 'rh-caption rh-caption--big rh-caption--top act-caption' });
+    captionEl.style.visibility = 'hidden';
+    scene.append(backdrop, root, fx, captionEl);
+    scene.style.opacity = '0';
+    stage.field.append(scene);
+
+    let settled = false;
+    const finish = (result: ActivityResult): void => {
+      if (settled) return;
+      settled = true;
+      if (running === me) running = null;
+      scope.dispose();
+      scene.remove();
+      resolve(result);
+    };
+    const me: Running = { cancel: () => finish({ assisted: true }) };
+    running = me;
+
+    const handle = createCtx({
+      req,
+      def,
+      scope,
+      root,
+      fx,
+      captionEl,
+      rng: makeRng(req.seed),
+      curriculum: curriculum(),
+      hand: createDemoHand(fx, scope),
+    });
+    const { ctx } = handle;
+
+    const play = async (): Promise<void> => {
+      void fade(scene, 1, 400, scope);
+      let outcome: ActivityOutcome | undefined;
+      let failed = false;
+      const body = (async () => {
+        try {
+          // Start the def at once so its picture is there while the frame arrives.
+          const pending = def.run(ctx);
+          void popIn(root, scope, 420);
+          outcome = (await pending) ?? undefined;
+        } catch (err) {
+          failed = true;
+          if (import.meta.env.DEV) console.error(`[activities] "${def.id}" failed`, err);
+        }
+      })();
+      await body;
+      if (!scope.alive) return;
+      const assisted = failed || handle.assisted();
+
+      // One small, slow celebration: praise for effort and teamwork, never for being clever.
+      scene.dataset.state = 'celebrate';
+      ctx.caption(track !== 'both' && assisted ? 'kept_trying' : 'teamwork');
+      audio.sfx('sparkle');
+      await ctx.cheer();
+      await scope.wait(1250);
+
+      scene.dataset.state = 'closing';
+      await animate(scene, [{ opacity: 1 }, { opacity: 0 }], { duration: 400 }, scope);
+      const decor = (outcome as ActivityOutcome | undefined)?.decor;
+      finish(decor ? { assisted, decor } : { assisted });
+    };
+    scene.dataset.state = 'play';
+    void play();
+  });
+}
