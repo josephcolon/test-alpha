@@ -81,6 +81,8 @@ const CONFIGS: Config[] = [
 interface Measure {
   /** Rounded geometry of everything measured; equal twice in a row means the screen is still. */
   sig: string;
+  /** A CSS transition is still running (a label sliding out, a mark fading in). */
+  moving: boolean;
   issues: string[];
   taps: string[];
 }
@@ -256,7 +258,7 @@ function measureInPage(o: MeasureOpts): Measure {
     const words = (c.textContent ?? '').trim().split(/\s+/).filter(Boolean);
     if (words.length > 6) issues.push(`b: caption "${(c.textContent ?? '').trim()}" has ${words.length} words (> 6)`);
   }
-  return { sig: `${W}x${H}@${u}|${sig.join(';')}`, issues, taps: seenTaps };
+  return { sig: `${W}x${H}@${u}|${sig.join(';')}`, moving: document.getAnimations().some((a) => a instanceof CSSTransition && a.playState === 'running'), issues, taps: seenTaps };
 }
 
 /* ---------- The audit around a page ---------- */
@@ -276,7 +278,7 @@ class Audit {
     private readonly opts: MeasureOpts,
   ) {}
 
-  /** Measure until two readings 100 ms apart agree (or give up after ~1 s and use the last). */
+  /** Measure until two readings 100 ms apart agree and nothing is in transition (or give up after ~1 s and use the last). */
   async check(screen: string, mode: MeasureOpts['mode'] = this.opts.mode): Promise<void> {
     const o = { ...this.opts, mode };
     let prev = await this.page.evaluate(measureInPage, o);
@@ -284,7 +286,7 @@ class Audit {
     for (let i = 0; i < 10; i++) {
       await this.page.waitForTimeout(100);
       const next = await this.page.evaluate(measureInPage, o);
-      if (next.sig === prev.sig) {
+      if (next.sig === prev.sig && !next.moving) {
         still = true;
         prev = next;
         break;
@@ -318,7 +320,6 @@ class Audit {
         root ? `${root.getAttribute('data-activity')}:${root.getAttribute('data-state')}` : '',
         root ? `hint=${root.querySelectorAll('.is-hint, .rh-glow').length > 0}` : '',
         document.querySelector('[data-tap="ride-choice"]') ? 'picker' : '',
-        document.querySelector('[data-tap="keepsake"]') ? 'card' : '',
         `cap=${cap}`,
       ]
         .filter(Boolean)
@@ -329,7 +330,7 @@ class Audit {
 
   /** A trip bot poll: measure whenever the screen is a new one. */
   readonly onPoll = async (h: Hooks): Promise<void> => {
-    // The stars settling over the roof change the caption on their own; once is enough, so the keepsake card is not missed.
+    // The stars settling over the roof change the caption on their own; once is enough, so the building step is not missed.
     const k = h.phase === 'arriveStars' ? 'arriveStars ' : await this.key(h);
     if (k === this.lastKey) return;
     this.lastKey = k;

@@ -13,16 +13,6 @@ import { makeRng } from '../core/rng';
 export const REST_MS = 10 * 60 * 1000;
 /** A pause this long between trips starts a new sitting. */
 export const SITTING_GAP_MS = 30 * 60 * 1000;
-/** The house holds this many keepsakes in all. */
-export const MAX_KEEPSAKES = 12;
-/** How many keepsakes are offered after a trip. */
-export const KEEPSAKE_OFFER = 3;
-
-// Typed as a full record so a new kind cannot be forgotten here.
-const KIND_ORDER: Record<KeepsakeKind, number> = { flowerBox: 0, flag: 1, tireSwing: 2, cone: 3, lantern: 4 };
-/** Every keepsake kind, in a fixed order (so a seed always offers the same three). */
-export const KEEPSAKE_KINDS = Object.keys(KIND_ORDER) as KeepsakeKind[];
-
 /**
  * False while the road is resting. A rest can never have more than REST_MS
  * left: one that claims more was set while the device clock ran ahead, and
@@ -76,50 +66,4 @@ export function applyTripLimit(progress: Progress, settings: Settings, now: numb
 /** A grown-up wakes the road: the rest ends and a new sitting begins. */
 export function wakeRoad(progress: Progress): Progress {
   return { ...progress, sitting: { ...progress.sitting, restUntil: 0, count: 0 } };
-}
-
-/* ---------- Keepsakes ---------- */
-
-/** The lowest free slot for `kind`, or -1 when the kind (or the whole house) is full. */
-function freeSlot(progress: Progress, kind: KeepsakeKind, slotsPerKind: Record<KeepsakeKind, number>): number {
-  if (progress.keepsakes.length >= MAX_KEEPSAKES) return -1;
-  const taken = new Set(progress.keepsakes.filter((k) => k.kind === kind).map((k) => k.slot));
-  for (let slot = 0; slot < (slotsPerKind[kind] ?? 0); slot++) {
-    if (!taken.has(slot)) return slot;
-  }
-  return -1;
-}
-
-/**
- * Up to three different kinds that still have a free slot, drawn by the seed.
- * Empty once the house is full or nothing is free.
- */
-export function keepsakeChoices(
-  progress: Progress,
-  seed: number,
-  slotsPerKind: Record<KeepsakeKind, number>,
-): KeepsakeKind[] {
-  const free = KEEPSAKE_KINDS.filter((kind) => freeSlot(progress, kind, slotsPerKind) >= 0);
-  return makeRng(seed).sample(free, KEEPSAKE_OFFER);
-}
-
-/**
- * Add a keepsake of `kind` in its lowest free slot; afterwards the other
- * player is the next to pick. A solo ride leaves the picking order alone, so
- * nobody loses a turn by not being there. No change if the kind is full.
- */
-export function addKeepsake(
-  progress: Progress,
-  kind: KeepsakeKind,
-  by: PlayerId,
-  slotsPerKind: Record<KeepsakeKind, number>,
-  solo: boolean,
-): Progress {
-  const slot = freeSlot(progress, kind, slotsPerKind);
-  if (slot < 0) return progress;
-  return {
-    ...progress,
-    keepsakes: [...progress.keepsakes, { kind, slot, by }],
-    nextKeepsakePicker: solo ? progress.nextKeepsakePicker : other(by),
-  };
 }

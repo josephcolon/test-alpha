@@ -84,7 +84,7 @@ export function closePanel(): void {
 type Updater = () => void;
 
 const STYLE_TEXT: Record<RideStyle, { label: string; text: string }> = {
-  cozy: { label: 'Cozy', text: 'Only play stops: no letters, words or numbers.' },
+  cozy: { label: 'Cozy', text: 'Only play stops: no letters, words or sums.' },
   mixed: { label: 'Mixed', text: 'Each child gets one learning stop and one play stop.' },
   school: { label: 'School', text: 'Every stop practises this week’s school work.' },
 };
@@ -358,7 +358,7 @@ function playerCard(scope: Scope, p: PlayerId, updaters: Updater[]): HTMLElement
     sideLabel.textContent = sideOf(p) === 'left' ? 'Left end' : 'Right end';
     const markup = characterSvg(p);
     // Redraw only when something it shows changed (each drawing has fresh ids).
-    const key = JSON.stringify([state.progress.rides[p], state.photos[p]?.length ?? 0, state.photos[p]?.slice(-32)]);
+    const key = JSON.stringify([state.progress.rides[p], state.photos[p]?.length ?? 0, state.photos[p]?.slice(-32), state.progress.creations]);
     if (key !== lastPortrait) {
       lastPortrait = key;
       portrait.innerHTML = markup;
@@ -688,7 +688,7 @@ function resetSection(scope: Scope): HTMLElement {
   const no = button('panel-reset-no', 'Cancel', {}, 'rhp-btn rhp-btn--quiet');
   const box = el('div', { class: 'rhp-confirm', hidden: true }, [
     el('span', { class: 'rhp-note' }, [
-      'This clears names, seats, settings, levels, school words, photos, rides and the keepsakes at the house, and ends the trip.',
+      'This clears names, seats, settings, levels, school words, photos, rides, the treehouse and everything made or collected, and ends the trip.',
     ]),
     el('div', { class: 'rhp-confirm__btns' }, [no, yes]),
   ]);

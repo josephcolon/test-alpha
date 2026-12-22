@@ -4,8 +4,7 @@
  * The planner is pure (src/engine/plan.ts), so the suite can predict every
  * trip's road, rolls and activities in Node. Each browser trip checks that the
  * game drew exactly the predicted plan, which is what lets the coverage test
- * prove, without playing anything, that the matrix opens all thirteen
- * activities.
+ * prove, without playing anything, that the matrix opens every activity.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -20,34 +19,47 @@ export interface ActivityMeta {
   id: string;
   track: PlayerId | 'both';
   kind: 'learning' | 'delight' | 'both';
-  /** Offers one right answer among wrong ones (uses the kit's chooseOne). */
+  /** Always offers wrong answers somewhere (the def's own `hasWrong`). */
   chooser: boolean;
+  favourite: boolean;
+  near: boolean;
+  cozy: boolean;
 }
 
-/** Every activity def on disk, read from its `id`, `track` and `kind` fields. */
+/** Every activity def on disk, read from the plain fields at the top of its ActivityDef. */
 export function activityDefs(): ActivityMeta[] {
   return readdirSync(DEFS)
     .filter((f) => f.endsWith('.ts'))
     .map((f) => {
       const src = readFileSync(join(DEFS, f), 'utf8');
+      // Projects have steps and tools with ids and kinds of their own, so read only the def itself.
+      const own = src.slice(Math.max(0, src.indexOf('ActivityDef = {')));
       const pick = (key: string): string => {
-        const m = new RegExp(`\\b${key}:\\s*'([^']+)'`).exec(src);
+        const m = new RegExp(`\\b${key}:\\s*'([^']+)'`).exec(own);
         if (!m) throw new Error(`${f}: no ${key}`);
         return m[1];
       };
-      return { id: pick('id'), track: pick('track') as ActivityMeta['track'], kind: pick('kind') as ActivityMeta['kind'], chooser: /\bchooseOne\(/.test(src) };
+      return { id: pick('id'), track: pick('track') as ActivityMeta['track'], kind: pick('kind') as ActivityMeta['kind'], chooser: /\bhasWrong: true/.test(own), favourite: /\bfavourite: true/.test(own), near: /\bfavourite: 'near'/.test(own), cozy: /\bcozy: true/.test(own) };
     });
 }
 
 /** The pools exactly as src/activities/registry.ts builds them (sorted by id). */
 export function activityPools(): ActivityPools {
   const out: ActivityPools = { p1: { learning: [], delight: [] }, p2: { learning: [], delight: [] }, both: [] };
+  const favourites: Record<PlayerId, string[]> = { p1: [], p2: [] };
+  const nearFavourites: Record<PlayerId, string[]> = { p1: [], p2: [] };
+  const cozy: Record<PlayerId, string[]> = { p1: [], p2: [] };
   for (const d of activityDefs().sort((a, b) => a.id.localeCompare(b.id))) {
+    if (d.track !== 'both') {
+      if (d.favourite) favourites[d.track].push(d.id);
+      if (d.near) nearFavourites[d.track].push(d.id);
+      if (d.cozy) cozy[d.track].push(d.id);
+    }
     if (d.track === 'both') out.both.push(d.id);
     else if (d.kind === 'learning') out[d.track].learning.push(d.id);
     else out[d.track].delight.push(d.id);
   }
-  return out;
+  return { ...out, favourites, nearFavourites, cozy };
 }
 
 export interface TripCase {
@@ -78,7 +90,7 @@ export const SIZES: Array<[number, number]> = [
 const SEEDS: Record<RideStyle, number[]> = {
   cozy: [11, 12, 13, 14, 15, 16, 17, 18],
   mixed: [1, 2, 3, 4, 5, 6, 7, 8],
-  school: [1, 2, 4, 6, 9, 10, 21, 22],
+  school: [1, 143, 4, 6, 9, 10, 21, 22],
 };
 
 export function tripCases(): TripCase[] {

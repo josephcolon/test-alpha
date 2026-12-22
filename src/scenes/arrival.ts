@@ -16,22 +16,27 @@ import {
   blanketSvg,
   CHAR,
   CROWN,
-  crownSvg,
+  FRIEND,
   garageDoorSvg,
   KEEPSAKE_SLOTS,
   keepsakeSvg,
   mirrorX,
   starSvg,
+  TREE,
+  treehouseLightsSvg,
+  treehouseSvg,
 } from '../art';
 import { audio } from '../audio';
 import { animate, EASE, EASE_OUT, motion } from '../core/anim';
 import { at, el, sprite, U } from '../core/dom';
 import { stage } from '../core/stage';
 import type { Scope } from '../core/time';
-import type { KeepsakeKind, TripDecor, Who } from '../core/types';
-import { onStateChange, rides, sideOf, state } from '../state';
-import { characterSvg } from '../ui/character';
+import type { TripDecor, Who } from '../core/types';
+import { treehouseOf } from '../core/treehouse';
+import { onStateChange, sideOf, state } from '../state';
+import { characterSvg, headwearSvg } from '../ui/character';
 import { FIELD, ZONES } from '../world/layout';
+import { benchThings, lastFriend, THING_SIZE, TOY_SIZE, toyOf } from './yard';
 
 export type ArrivalStep = 'garage' | 'stable' | 'stars' | 'rest';
 /**
@@ -56,20 +61,6 @@ export interface ArrivalScene {
   playStars(from: Array<{ x: number; y: number }>, owners: Who[]): Promise<void>;
   /** The resting loop: the window glow breathes very slowly, everyone asleep, stars on the roof. */
   rest(): void;
-  /**
-   * A keepsake has just been picked: `add` stores it (synchronously), and it
-   * floats from `from` (bottom-centre, field units, scale of the 60-unit box)
-   * to its slot by the house, where it stays. Resolves when it has landed.
-   */
-  flyKeepsake(from: { x: number; y: number; scale: number }, add: () => void): Promise<void>;
-  /** Resolves once no keepsake is in flight (at once when none is). */
-  keepsakeLanded(): Promise<void>;
-  /**
-   * Softly hide the keepsakes already standing under `box` (field units), so
-   * that a card standing over them never leaves a stray corner poking out;
-   * null shows them again.
-   */
-  veilKeepsakes(box: { x0: number; x1: number; y0: number; y1: number } | null): void;
 }
 
 const FADE_MS = 800;
@@ -81,17 +72,6 @@ const CROWN_MS = 1000;
 const STAR_MS = 1200;
 const STAR_GAP_MS = 300;
 const GLOW_MS = 1500;
-const KEEPSAKE_FLY_MS = 1500;
-/** How high a keepsake's path arcs above the higher of its two ends (field units). */
-const KEEPSAKE_ARC = 46;
-/** A keepsake lands this much bigger than its slot (never bigger than it was on its tile), then settles to size. */
-const KEEPSAKE_LAND_GROW = 1.6;
-const KEEPSAKE_SETTLE_MS = 700;
-/** It stays big while the ring glows, then settles. */
-const KEEPSAKE_SETTLE_DELAY_MS = 600;
-/** The soft ring that shows where a keepsake has landed. */
-const KEEPSAKE_RING_MS = 1600;
-const KEEPSAKE_RING_MIN = 52;
 
 const STAR_BOX = 40;
 /** Roof stars are a little smaller than their box so that neighbours never touch. */
@@ -101,6 +81,16 @@ const STAR_START_SCALE = 0.62;
 const CROWN_HOOK_SCALE = 0.62;
 /** Star owners in the usual order, for a cold start at 'rest' without owners. */
 const DEFAULT_OWNERS: Who[] = ['p2', 'p1', 'p2', 'p1', 'both'];
+
+/** Things from the workbench on the front lawn (bottom-centre, unmirrored), clear of the path, the buttons and the caption. */
+const LAWN = [{ x: 478, y: 292 }, { x: 226, y: 290 }, { x: 166, y: 293 }] as const;
+const LAWN_W = 52;
+/** The wooden toy stands on the sill of the lit window. */
+const TOY_AT = { x: 382, y: 214 } as const;
+const TOY_W = 30;
+/** A friend in the clothes that were made for them, at the front door. */
+const FRIEND_AT = { x: 334, y: 254 } as const;
+const FRIEND_H = 62;
 
 const STEP_NAMES: readonly ArrivalStep[] = ['garage', 'stable', 'stars', 'rest'];
 const STEP_INDEX: Record<ArrivalStep, number> = { garage: 0, stable: 1, stars: 2, rest: 3 };
@@ -126,8 +116,20 @@ export function createArrivalScene(
   bg.innerHTML = arrivalSvg({ mirrored });
   const lights = el('div', { class: 'stage-fill rh-arrival-glow' });
   lights.innerHTML = arrivalLightsSvg({ mirrored });
+  // The tree in the garden on player one's side, and the evening lights in it.
+  const treeAt = at(mx(ARRIVAL.tree.x), ARRIVAL.tree.y, ARRIVAL.tree.scale);
+  const tree = sprite('', TREE.w, TREE.h, 0.5, TREE.groundY / TREE.h);
+  tree.classList.add('rh-arrival-tree');
+  tree.style.transform = treeAt;
+  const treeShine = el('div', { class: 'rh-arrival-glow rh-arrival-keeps' });
+  const treeLights = sprite('', TREE.w, TREE.h, 0.5, TREE.groundY / TREE.h);
+  treeLights.style.transform = treeAt;
+  treeShine.append(treeLights);
+  const glows = [lights, treeShine];
   const keepsBack = el('div', { class: 'rh-arrival-keeps' });
   const keepsFront = el('div', { class: 'rh-arrival-keeps' });
+  const madeBack = el('div', { class: 'rh-arrival-keeps' });
+  const madeFront = el('div', { class: 'rh-arrival-keeps' });
 
   // Characters stand on the ground line; they face right unless flipped.
   const charAnchorY = CHAR.groundY / CHAR.h;
@@ -178,8 +180,8 @@ export function createArrivalScene(
   const blanketFrom = { x: mx(ARRIVAL.blanket.from.x), y: ARRIVAL.blanket.from.y };
   const blanketTo = { x: mx(ARRIVAL.blanket.to.x), y: ARRIVAL.blanket.to.y };
 
-  // The crown that travels is the one the unicorn wears.
-  const crown = sprite(crownSvg(opts.decor.unicorn.crown ?? 'default', rides().p1), CROWN.w, CROWN.h, 0.5, 0.5);
+  // The crown (or hat) that travels is the one the unicorn wears.
+  const crown = sprite(headwearSvg(opts.decor), CROWN.w, CROWN.h, 0.5, 0.5);
   crown.classList.add('rh-arrival-crown');
   const hookScale = CROWN_HOOK_SCALE * uniScale;
   const crownOnHook = at(mx(ARRIVAL.crownHook.x), ARRIVAL.crownHook.y, hookScale);
@@ -188,51 +190,65 @@ export function createArrivalScene(
   const starLayer = el('div', { class: 'rh-arrival-stars' });
   let stars: HTMLDivElement[] = [];
 
-  root.append(bg, lights, keepsBack, truck, garage, blanket, unicorn, crown, keepsFront, starLayer);
+  root.append(bg, lights, tree, treeShine, madeBack, keepsBack, truck, garage, blanket, unicorn, crown, madeFront, keepsFront, starLayer);
   stage.field.append(root);
   scope.add(() => root.remove());
 
   /* ---------- Keepsakes ---------- */
 
-  /** Keepsakes from this index on are in flight, and drawn by the flight until they land. */
-  let flyingFrom: number | null = null;
-  let landing: Promise<void> = Promise.resolve();
-  type Box = { x0: number; x1: number; y0: number; y1: number };
-  /** While a card stands over the garden, the keepsakes under it are hidden. */
-  let veil: Box | null = null;
-  const VEIL_MARGIN = 4;
-  const underVeil = (x: number, y: number, scale: number): boolean => {
-    if (!veil) return false;
-    const half = 30 * scale;
-    return x + half > veil.x0 - VEIL_MARGIN && x - half < veil.x1 + VEIL_MARGIN && y > veil.y0 - VEIL_MARGIN && y - 60 * scale < veil.y1 + VEIL_MARGIN;
-  };
-
-  const underVeilNode = (node: HTMLElement): boolean => {
-    const [x = 0, y = 0, sc = 0] = (node.dataset.at ?? '').split(' ').map(Number);
-    return underVeil(x, y, sc);
-  };
-
   const drawKeepsakes = (): void => {
     keepsBack.replaceChildren();
     keepsFront.replaceChildren();
-    for (const [i, k] of state.progress.keepsakes.entries()) {
-      if (flyingFrom !== null && i >= flyingFrom) continue;
+    for (const k of state.progress.keepsakes) {
       const slot = KEEPSAKE_SLOTS.arrival[k.kind]?.[k.slot];
       if (!slot) continue;
       const s = sprite(keepsakeSvg(k.kind), 60, 60, 0.5, 1);
       s.dataset.keepsake = k.kind;
       s.style.transform = at(mx(slot.x), slot.y, slot.scale);
-      s.dataset.at = `${mx(slot.x)} ${slot.y} ${slot.scale}`;
-      if (underVeil(mx(slot.x), slot.y, slot.scale)) {
-        s.style.opacity = '0';
-        s.dataset.veiled = 'true';
-      }
       // Things standing in front of the ground line are nearer than the characters.
       (slot.y > ARRIVAL.groundY ? keepsFront : keepsBack).append(s);
     }
   };
-  drawKeepsakes();
-  scope.add(onStateChange(drawKeepsakes));
+
+  /* The treehouse, as far as it has been built; its lights come on with the windows. */
+  let treeKey = '';
+  let madeKey = '';
+  const drawTree = (): void => {
+    const key = JSON.stringify(state.progress.creations.home.pieces);
+    if (key === treeKey) return;
+    treeKey = key;
+    const built = treehouseOf(state.progress.creations.home.pieces);
+    tree.innerHTML = treehouseSvg(built, { evening: 0.2 });
+    treeLights.innerHTML = treehouseLightsSvg(built);
+  };
+  /* What the stops left behind: things from the workbench on the lawn, the toy in the window, a friend at the door. */
+  const drawMade = (): void => {
+    const c = state.progress.creations;
+    const key = JSON.stringify([c.home.pieces, c.wardrobe.friends]);
+    if (key === madeKey) return;
+    madeKey = key;
+    madeBack.replaceChildren();
+    madeFront.replaceChildren();
+    const put = (parent: HTMLElement, name: string, markup: string, w: number, h: number, x: number, y: number): HTMLElement => {
+      const node = sprite(markup, w, h, 0.5, 1);
+      node.dataset.made = name;
+      node.style.transform = at(mx(x), y, 1);
+      parent.append(node);
+      return node;
+    };
+    const toy = toyOf(c.home.pieces);
+    if (toy) put(madeBack, 'toy', toy, TOY_W, (TOY_W * TOY_SIZE.h) / TOY_SIZE.w, TOY_AT.x, TOY_AT.y);
+    const friend = lastFriend(c);
+    if (friend) put(madeBack, 'friend', friend.svg, (FRIEND_H * FRIEND.w) / FRIEND.h, FRIEND_H, FRIEND_AT.x, FRIEND_AT.y).classList.add('rh-arrival-friend');
+    benchThings(c.home.pieces, LAWN.length).forEach((t, i) => put(madeFront, t.key, t.svg, LAWN_W, (LAWN_W * THING_SIZE.h) / THING_SIZE.w, LAWN[i].x, LAWN[i].y));
+  };
+  const drawYard = (): void => {
+    drawTree();
+    drawMade();
+    drawKeepsakes();
+  };
+  drawYard();
+  scope.add(onStateChange(drawYard));
 
   /* ---------- State ---------- */
 
@@ -284,9 +300,10 @@ export function createArrivalScene(
 
     // Stars and glow
     setStars(owners, n >= 3);
-    lights.classList.remove('is-resting');
-    lights.style.opacity = n >= 3 ? '1' : '0';
-    if (n >= 3) lights.classList.add('is-resting');
+    for (const g of glows) {
+      g.classList.toggle('is-resting', n >= 3);
+      g.style.opacity = n >= 3 ? '1' : '0';
+    }
   };
 
   /** A slow move. With motion reduced the thing fades out here and in there instead of travelling. */
@@ -446,83 +463,8 @@ export function createArrivalScene(
 
     beat('glow');
     audio.sfx('home');
-    await animate(lights, [{ opacity: 0 }, { opacity: 1 }], { duration: GLOW_MS, easing: EASE }, s);
+    await Promise.all(glows.map((g) => animate(g, [{ opacity: 0 }, { opacity: 1 }], { duration: GLOW_MS, easing: EASE }, s)));
     advance(3);
-  };
-
-  /* ---------- A keepsake floats to the house ---------- */
-
-  const flyKeepsakeTo = async (
-    kind: KeepsakeKind,
-    a: { x: number; y: number; scale: number },
-    b: { x: number; y: number; scale: number },
-  ): Promise<void> => {
-    // On the scene's own scope, not a step's: the flight outlives the phase that picked it.
-    const s = scope.child();
-    const node = sprite(keepsakeSvg(kind), 60, 60, 0.5, 1);
-    node.classList.add('rh-arrival-keepsake-flying');
-    node.dataset.keepsake = kind;
-    node.style.transform = at(a.x, a.y, a.scale);
-    // A soft gold ring behind the landing spot, so a small keepsake far from the picker is easy to find.
-    const big = Math.max(b.scale, Math.min(a.scale, b.scale * KEEPSAKE_LAND_GROW));
-    const ringD = Math.max(KEEPSAKE_RING_MIN, 60 * big + 16);
-    const ring = el('div', { class: 'rh-arrival-keepsake-ring' });
-    ring.style.width = U(ringD);
-    ring.style.height = U(ringD);
-    ring.style.left = U(b.x - ringD / 2);
-    ring.style.top = U(b.y - 30 * b.scale - ringD / 2);
-    ring.style.opacity = '0';
-    root.append(ring, node);
-    const glowRing = (): Promise<void> =>
-      animate(
-        ring,
-        motion.reduced
-          ? [{ opacity: 0 }, { opacity: 0.9, offset: 0.3 }, { opacity: 0.9, offset: 0.6 }, { opacity: 0 }]
-          : [
-              { opacity: 0, transform: 'scale(0.8)' },
-              { opacity: 0.9, transform: 'scale(1)', offset: 0.3 },
-              { opacity: 0.9, transform: 'scale(1.04)', offset: 0.6 },
-              { opacity: 0, transform: 'scale(1.1)' },
-            ],
-        { duration: KEEPSAKE_RING_MS, easing: EASE },
-        s,
-      );
-    try {
-      const end = at(b.x, b.y, b.scale);
-      if (motion.reduced) {
-        await animate(node, [{ opacity: 1 }, { opacity: 0 }], { duration: 300 }, s);
-        node.style.transform = end;
-        const ringDone = glowRing();
-        await animate(node, [{ opacity: 0 }, { opacity: 1 }], { duration: 400 }, s);
-        audio.sfx('starLand', { pan: panAt(b.x) });
-        await ringDone;
-        return;
-      } else {
-        // A soft arc: up and over, then gently down into the slot.
-        const top = Math.min(a.y, b.y) - KEEPSAKE_ARC;
-        const frames: Keyframe[] = [];
-        const N = 8;
-        for (let i = 0; i <= N; i++) {
-          const t = i / N;
-          const u = 1 - t;
-          const x = u * u * a.x + 2 * u * t * ((a.x + b.x) / 2) + t * t * b.x;
-          const y = u * u * a.y + 2 * u * t * top + t * t * b.y;
-          const sc = a.scale + (big - a.scale) * t;
-          frames.push({ transform: at(x, y, sc), offset: t });
-        }
-        await animate(node, frames, { duration: KEEPSAKE_FLY_MS, easing: EASE }, s);
-      }
-      audio.sfx('starLand', { pan: panAt(b.x) });
-      const ringDone = glowRing();
-      settle(node, [{ transform: 'scale(1, 1)' }, { transform: 'scale(1.08, 0.92)', offset: 0.4 }, { transform: 'scale(1, 1)' }], 500);
-      // Landed a little big, so everyone sees it; then it settles softly to its own size.
-      await animate(node, [{ transform: at(b.x, b.y, big) }, { transform: end }], { duration: KEEPSAKE_SETTLE_MS, delay: KEEPSAKE_SETTLE_DELAY_MS, easing: EASE }, s);
-      await ringDone;
-    } finally {
-      ring.remove();
-      node.remove();
-      s.dispose();
-    }
   };
 
   /** One step at a time; a second call while a step plays (or after it has played) changes nothing. */
@@ -549,48 +491,7 @@ export function createArrivalScene(
     playStars: (from, owners) => once('stars', 2, () => starsStep(from, owners)),
     rest() {
       if (done < 3) show('rest');
-      lights.classList.add('is-resting');
-    },
-    flyKeepsake(from, add) {
-      const index = state.progress.keepsakes.length;
-      flyingFrom = index;
-      try {
-        add();
-      } catch (err) {
-        flyingFrom = null;
-        drawKeepsakes();
-        throw err;
-      }
-      const k = state.progress.keepsakes[index];
-      const slot = k ? KEEPSAKE_SLOTS.arrival[k.kind]?.[k.slot] : undefined;
-      if (!k || !slot) {
-        flyingFrom = null;
-        drawKeepsakes();
-        return Promise.resolve();
-      }
-      landing = flyKeepsakeTo(k.kind, from, { x: mx(slot.x), y: slot.y, scale: slot.scale }).finally(() => {
-        flyingFrom = null;
-        drawKeepsakes();
-      });
-      return landing;
-    },
-    keepsakeLanded: () => landing,
-    veilKeepsakes(box) {
-      veil = box;
-      const nodes = [...keepsBack.children, ...keepsFront.children] as HTMLElement[];
-      for (const node of nodes) {
-        const hide = node.dataset.veiled !== 'true' && box !== null && underVeilNode(node);
-        const show = node.dataset.veiled === 'true' && (box === null || !underVeilNode(node));
-        if (hide) {
-          node.dataset.veiled = 'true';
-          void animate(node, [{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: EASE }, scope);
-        } else if (show) {
-          delete node.dataset.veiled;
-          void animate(node, [{ opacity: 0 }, { opacity: 1 }], { duration: 400, easing: EASE }, scope).then(() => {
-            node.style.opacity = '';
-          });
-        }
-      }
+      for (const g of glows) g.classList.add('is-resting');
     },
   };
 }

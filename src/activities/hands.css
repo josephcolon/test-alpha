@@ -1,0 +1,245 @@
+/*
+ * Hands-on work: fasteners, nails, pumps, rubbing, parts, swatches, regions,
+ * the strip of step pictures and the done button. Sizes in rem (1rem = 10
+ * design units). Only transform and opacity move.
+ */
+.act-work {
+  position: absolute;
+  display: block;
+  --r: 2.6rem;
+  border-radius: var(--r);
+  z-index: 1;
+}
+.act-work[data-done='true'] {
+  pointer-events: none;
+}
+.act-layer {
+  position: absolute;
+  pointer-events: none;
+}
+.act-layer > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+/* The shank is cut off at the hole's front edge. */
+.act-well {
+  overflow: hidden;
+}
+/* Seen a little from above: what turns inside this looks like it turns on the table. */
+.act-flat {
+  transform: scaleY(0.74);
+}
+/* The tool comes out for the one being worked on. */
+.act-toolhold {
+  opacity: 0;
+  transition: opacity 260ms var(--ease);
+}
+.is-held .act-toolhold {
+  opacity: 1;
+}
+.act-work.is-held {
+  z-index: 3;
+}
+.act-hammer {
+  transform-origin: 96% 34%;
+}
+.act-fastener,
+.act-nail {
+  --r: 50%;
+}
+.act-work.rh-glow::after,
+.act-work.is-hint::after {
+  border-radius: calc(var(--r) + 0.9rem);
+}
+.act-fastener.is-hint::after,
+.act-nail.is-hint::after {
+  border-radius: 50%;
+}
+
+/* ---------- Parts ---------- */
+.act-part {
+  z-index: 2;
+  background: rgba(255, 250, 240, 0.92);
+  box-shadow: 0 0.4rem 0 rgba(74, 68, 102, 0.13);
+}
+.act-part--bare {
+  background: none;
+  box-shadow: none;
+}
+.act-part-art {
+  position: absolute;
+  inset: 0.8rem;
+  pointer-events: none;
+}
+.act-part--bare .act-part-art,
+.act-part[data-done='true'] .act-part-art {
+  inset: 0;
+}
+.act-part-art > svg,
+.act-swatch-art > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.act-part.is-lifted {
+  z-index: 5;
+}
+.act-part.is-lifted .act-part-art {
+  transform: scale(1.08);
+}
+/* On its way and in its place it is just the part, without its tile. */
+.act-part.is-going {
+  z-index: 4;
+  background: none;
+  box-shadow: none;
+}
+
+/* ---------- Swatches and regions ---------- */
+.act-swatch {
+  --r: 50%;
+}
+.act-swatch-art {
+  position: absolute;
+  inset: 0.7rem;
+  pointer-events: none;
+  transform: scale(0.88);
+  transition: transform 300ms var(--ease);
+}
+.act-swatch[data-picked='true'] .act-swatch-art {
+  transform: scale(1);
+}
+/* The one in the hand keeps a steady paper ring with a gold edge. */
+.act-swatch::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--paper);
+  border: 0.45rem solid var(--gold);
+  opacity: 0;
+  transition: opacity 300ms var(--ease);
+}
+.act-swatch[data-picked='true']::before {
+  opacity: 1;
+}
+.act-region {
+  z-index: 2;
+}
+
+/* ---------- Steps ---------- */
+.act-steps {
+  position: absolute;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: flex-end;
+  gap: 0.6rem 0.4rem;
+  pointer-events: none;
+}
+.act-stepmark {
+  position: relative;
+  width: 3.7rem;
+  height: 3.7rem;
+  border-radius: 50%;
+  background: rgba(255, 250, 240, 0.95);
+  box-shadow: 0 0.25rem 0 rgba(74, 68, 102, 0.12);
+  opacity: 0.55;
+  transform: scale(0.86);
+  transition:
+    opacity 400ms var(--ease),
+    transform 400ms var(--ease);
+}
+.act-stepmark > .act-stepicon {
+  position: absolute;
+  inset: 0.4rem;
+}
+.act-stepicon > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.act-stepmark::after {
+  content: '';
+  position: absolute;
+  inset: -0.25rem;
+  border-radius: 50%;
+  border: 0.35rem solid var(--gold);
+  opacity: 0;
+  transition: opacity 400ms var(--ease);
+}
+.act-stepmark[data-state='now'] {
+  opacity: 1;
+  transform: scale(1.08);
+}
+.act-stepmark[data-state='now']::after {
+  opacity: 1;
+}
+.act-stepmark[data-state='done'] {
+  opacity: 1;
+  transform: scale(1);
+}
+.act-stepstar {
+  position: absolute;
+  right: -0.5rem;
+  top: -0.5rem;
+  width: 1.7rem;
+  height: 1.7rem;
+  opacity: 0;
+}
+.act-stepstar > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* ---------- Done ---------- */
+.act-done {
+  --r: 50%;
+  z-index: 4;
+  background: var(--gold);
+  box-shadow:
+    0 0.6rem 0 var(--gold-deep),
+    0 1.1rem 0.3rem rgba(74, 68, 102, 0.16);
+}
+.act-done > svg {
+  position: absolute;
+  inset: 16%;
+  width: 68%;
+  height: 68%;
+  overflow: visible;
+}
+
+/* ---------- The waiting player's help ---------- */
+button.act-portrait {
+  z-index: 2;
+}
+.act-gift {
+  z-index: 3;
+}
+.act-pool {
+  position: absolute;
+  width: 17rem;
+  height: 13rem;
+  margin: -6.5rem 0 0 -8.5rem;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 246, 196, 0.85), rgba(255, 246, 196, 0.5) 55%, rgba(255, 246, 196, 0));
+  opacity: 0;
+}
+/* Wide awake: a slow, small breath, as if about to hop. */
+@keyframes act-ready {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-0.3rem);
+  }
+}
+.act-portrait-char.is-ready > svg {
+  animation: act-ready 1600ms var(--ease) infinite alternate;
+}
+.reduce-motion .act-portrait-char.is-ready > svg {
+  animation: none;
+}

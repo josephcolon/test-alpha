@@ -1,0 +1,235 @@
+/* The fix-it shop: garage, visitor, close-up card, tray. Sizes in rem (1rem = 10 units). Only transform and opacity move. */
+.fix-visitor-holder > svg,
+.fix-photo > svg,
+.fix-face > svg,
+.fix-bench > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.fix-visitor-holder {
+  will-change: transform;
+}
+.fix-visitor-holder > svg {
+  overflow: visible;
+}
+
+/* A tired visitor and a glad one. */
+.fix-sad,
+.fix-glad {
+  transition: opacity 400ms var(--ease);
+}
+.is-glad .fix-sad {
+  opacity: 0;
+}
+.is-glad .fix-glad {
+  opacity: 1;
+}
+
+/* What a mended visitor shows it can do. */
+.fix-arm {
+  transform-box: view-box;
+  transform-origin: 60.4% 56%;
+}
+.is-testing .fix-arm {
+  animation: fix-arm 1400ms var(--ease) infinite alternate;
+}
+@keyframes fix-arm {
+  to {
+    transform: rotate(-16deg);
+  }
+}
+.is-testing .fix-puff {
+  animation: fix-puff 1500ms ease-out infinite;
+}
+@keyframes fix-puff {
+  0% {
+    transform: translate(0, 0.6rem);
+    opacity: 0;
+  }
+  40% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate(-1.6rem, -1rem);
+    opacity: 0;
+  }
+}
+
+/* The close-up: a paper-edged card that grows out of the broken place. */
+.fix-card {
+  border-radius: 3rem;
+  background: var(--paper);
+  box-shadow:
+    0 0 0 0.6rem var(--paper),
+    0 1rem 0 0.4rem rgba(74, 68, 102, 0.14);
+  will-change: transform, opacity;
+}
+.fix-clip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 2.7rem;
+}
+.fix-bench,
+.fix-layer {
+  position: absolute;
+  inset: 0;
+}
+.fix-bench {
+  z-index: 0;
+}
+.act-box.fix-piece {
+  z-index: 2;
+}
+.fix-piece > svg,
+.fix-layer > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* A sheet of paper under the tiles. */
+.fix-tray {
+  border-radius: 3.2rem;
+  background: rgba(255, 250, 240, 0.78);
+}
+
+/* The visitor's face keeps the mender company. */
+.fix-face {
+  border-radius: 50%;
+  background: #d5ebfb;
+  box-shadow:
+    0 0 0 0.5rem var(--paper),
+    0 0.8rem 0 0.3rem rgba(74, 68, 102, 0.14);
+  overflow: hidden;
+}
+
+/* Parts and tools on the tray. */
+.fix-tile .fix-tile-art {
+  position: absolute;
+  inset: 0.7rem;
+  pointer-events: none;
+}
+.fix-tile-art > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* The place that is waiting for a part. */
+.fix-ghost {
+  opacity: 0.55;
+}
+.fix-ghost.is-now {
+  animation: fix-wait 1100ms var(--ease) infinite alternate;
+}
+@keyframes fix-wait {
+  from {
+    opacity: 0.6;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* A big part that rolls away on its own. */
+.fix-rolls .act-part-art {
+  transition: transform 460ms var(--ease);
+}
+.fix-rolls.is-going .act-part-art {
+  transform: rotate(-190deg);
+}
+.act-part.fix-rolls,
+.act-part.fix-old {
+  --r: 50%;
+}
+
+/* Things that turn once they are mended. `--t` is one turn. */
+.fix-turn > svg {
+  animation: fix-turn var(--t, 3s) linear infinite;
+}
+.fix-turn--back > svg {
+  animation-direction: reverse;
+}
+@keyframes fix-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.fix-hum {
+  animation: fix-hum 420ms var(--ease) infinite alternate;
+}
+@keyframes fix-hum {
+  from {
+    transform: translateY(0.12rem);
+  }
+  to {
+    transform: translateY(-0.12rem);
+  }
+}
+
+.fix-glow {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--g), rgba(255, 255, 255, 0));
+}
+
+/* Little bubbles show where the air gets out. */
+.fix-bubble {
+  position: absolute;
+  opacity: 0;
+  animation: fix-bubble 1500ms ease-out infinite;
+}
+.fix-bubble > svg {
+  display: block;
+}
+@keyframes fix-bubble {
+  0% {
+    transform: translate(0, 0) scale(0.4);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--dx, 0), -4.6rem) scale(1.1);
+    opacity: 0;
+  }
+}
+/* A loose wheel leans a little, this way and that. */
+.fix-loose {
+  animation: fix-loose 1300ms var(--ease) infinite alternate;
+}
+@keyframes fix-loose {
+  from {
+    transform: rotate(-3deg);
+  }
+  to {
+    transform: rotate(3deg);
+  }
+}
+
+/* A dent, and the hammer that taps it flat. */
+.act-toolhold.fix-hammer {
+  transform-origin: 96% 34%;
+}
+
+.reduce-motion .fix-turn > svg,
+.reduce-motion .fix-hum,
+.reduce-motion .fix-loose,
+.reduce-motion .fix-bubble,
+.reduce-motion .fix-ghost.is-now,
+.reduce-motion .is-testing .fix-arm,
+.reduce-motion .is-testing .fix-puff {
+  animation: none;
+}
+.reduce-motion .fix-ghost.is-now {
+  opacity: 1;
+}
+.reduce-motion .fix-bubble {
+  opacity: 0.9;
+}

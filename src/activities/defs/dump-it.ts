@@ -1,37 +1,36 @@
 /**
- * Dump it (player two track, delight: nothing to get right).
- * The dump truck carries a heap of dirt. Every tap tips the bed a little
- * further; clumps tumble out of the back and pile up into a little hill.
- * After the last tip a small flag pops up on top, the bed comes down and the
- * truck gives a soft toot. The hill and its flag stay beside the road
+ * Dump it (player two track, delight: nothing to get right). Make a hill:
+ *   dig    the digger scoops dirt into the truck, scoop by scoop
+ *   drive  off to an empty place
+ *   tip    every tap tips the bed a little further and the dirt tumbles out
+ *   shape  the spade pats the heap into a hill (another kind every time)
+ *   top    pick what stands on it
+ * Then a friend comes to see. The hill stays beside the road on the board
  * (the director decides where: see placeDecor in src/game/star.ts).
  */
-import { CHAR, truckSvg } from '../../art';
 import { audio } from '../../audio';
 import { animate, EASE, EASE_OUT, motion } from '../../core/anim';
+import { fabric, piece } from '../../core/creations';
 import { el, sprite, U } from '../../core/dom';
-import { rides } from '../../state';
-import { characterSvg } from '../../ui/character';
-import { bounce, popIn } from '../../ui/fx';
-import {
-  DUMP_FLAG_BASE,
-  DUMP_HINGE,
-  DUMP_REAR,
-  dirtClumpSvg,
-  dumpFlagSvg,
-  dumpHillSvg,
-  dumpLip,
-  dumpOutcome,
-  HILL_GROWTH,
-  LOAD_LEFT,
-  TIPS,
-} from '../draw-jojo-b';
-import { box, choice, freePlay, PLAY, type ActivityDef, type Point } from '../kit';
-
+import { bounce, popIn, popOut } from '../../ui/fx';
+import { clearingSvg, DIGGER, DIGGER_ARM, diggerArmSvg, diggerSvg, dirtPileSvg, friendSvg, HILL_PLACES, hillSvg, spadeSvg, topperSvg } from '../draw-two';
+import { DUMP_HINGE, DUMP_REAR, dirtClumpSvg, dumpLip, dumpOutcome, HILL_GROWTH, LOAD_LEFT, TIPS } from '../draw-jojo-b';
+import { fitParts, makePart, workAll } from '../hands';
+import { box, PLAY, type ActivityDef, type Point } from '../kit';
+import { FRIENDS, HILL_FORMS, planToppers, scoopsFor, TOPPER_PLACES, type Topper } from '../plan-two';
+import { project } from '../project';
+import { driveStep, gift, glad, glide, Line, makeWorld, sided, sideSign, stageTruck, stepAside, tapTool, toss } from '../two';
 
 const SCALE = 2.1;
 const GROUND_Y = 352;
-const HILL_SCALE = 2.5;
+/** The truck beside the digger. */
+const SMALL = 1.4 / SCALE;
+const DIG_X = 140;
+/** The heap where it falls, and the hill it becomes. */
+const HEAP = { x: 142, w: 176, h: 114 };
+const HILL = { x: 136, w: 226, h: 147 };
+const TOP = 66;
+const PATS = 4;
 
 const def: ActivityDef = {
   id: 'dump-it',
@@ -40,171 +39,277 @@ const def: ActivityDef = {
 
   async run(ctx) {
     const { root, scope, rng } = ctx;
-    ctx.caption('act_dump_it');
+    const form = ctx.draw(HILL_FORMS);
+    const toppers = planToppers(rng);
+    const friend = friendSvg(rng.pick(FRIENDS));
+    const scoops = scoopsFor(ctx.level);
+    const world = makeWorld(ctx, 900);
+    const back = stepAside(ctx);
+    gift(ctx, () => dirtClumpSvg(1));
 
-    // The player's own dump truck when that is their ride; otherwise a dump truck for the job.
-    const own = rides().p2 === 'dump';
-    const art = own
-      ? characterSvg('p2', { decor: ctx.req.decor, load: 'dirt' })
-      : truckSvg('dump', { load: 'dirt', shiny: ctx.req.decor.truckShiny });
-
-    const w = CHAR.w * SCALE;
-    const h = CHAR.h * SCALE;
-    const x = PLAY.x + PLAY.w - w - 4;
-    const y = GROUND_Y - CHAR.groundY * SCALE;
-    const hinge: Point = { x: x + DUMP_HINGE.x * SCALE, y: y + DUMP_HINGE.y * SCALE };
-
-    // The hill grows on the ground behind the truck; it starts as nothing.
-    const hillW = 60 * HILL_SCALE;
-    const hillH = 48 * HILL_SCALE;
-    const hillX = Math.max(PLAY.x + 2, hinge.x - hillW - 28);
-    const hillBox = box(root, { x: hillX, y: GROUND_Y + 4 - hillH, w: hillW, h: hillH }, 'act-dump-hill', dumpHillSvg());
-    const hill = hillBox.firstElementChild as SVGElement;
-    hill.style.transformOrigin = '50% 94%';
-    hill.style.transform = 'scale(0)';
-    const flagBox = box(root, { x: hillX, y: GROUND_Y + 4 - hillH, w: hillW, h: hillH }, 'act-dump-flag', dumpFlagSvg());
-    const flag = flagBox.firstElementChild as SVGElement;
-    flag.style.transformOrigin = `${DUMP_FLAG_BASE.x * 100}% ${DUMP_FLAG_BASE.y * 100}%`;
-    flag.style.opacity = '0';
-
-    const truck = box(root, { x, y, w, h }, 'act-dump-truck');
-    const body = el('div');
-    body.style.cssText = 'position:absolute;inset:0;';
-    body.innerHTML = art;
-    truck.append(body);
+    /* ---------- The truck: big for the tipping, smaller beside the digger ---------- */
+    const x = PLAY.x + PLAY.w - 120 * SCALE - 4;
+    const truck = stageTruck(ctx, root, { x, groundY: GROUND_Y, scale: SCALE, dump: true });
+    const { body } = truck;
+    truck.el.style.transformOrigin = '50% 92%';
+    truck.el.style.transform = `translate(${U(384 + 84 - (x + 126))}, 0) scale(${SMALL})`;
     const bed = body.querySelector<SVGGElement>('.rh-bed');
     const load = body.querySelector<SVGGElement>('.rh-load');
-    // Pivot about the hinge in the drawing's own units, so it does not depend on the bed's box.
     if (bed) {
       bed.style.transformBox = 'view-box';
       bed.style.transformOrigin = `${DUMP_HINGE.x}px ${DUMP_HINGE.y}px`;
     }
-    if (load) {
+    const loadAt = (px: number, py: number): void => {
+      if (!load) return;
       load.style.transformBox = 'view-box';
-      load.style.transformOrigin = `${DUMP_REAR.x + 4}px ${DUMP_REAR.y + 4}px`;
-    }
+      load.style.transformOrigin = `${px}px ${py}px`;
+    };
+    // The bed fills from its floor up.
+    loadAt(32, 46);
+    if (load) load.style.transform = 'scale(0)';
 
-    // When the big truck is the player's own ride it *is* them: the small one in their corner
-    // steps aside meanwhile (its spot stays), so there are never two of the same truck side by side.
-    const corner = own ? (ctx.actorChar?.closest<HTMLElement>('.act-portrait') ?? ctx.actorChar) : null;
-    if (corner) void animate(corner, [{ opacity: 1 }, { opacity: 0 }], { duration: 400, easing: EASE }, scope);
-
-    // One big pad over the whole scene: any tap tips the bed.
-    const pad = choice(root, { x: PLAY.x - 6, y: PLAY.y + 2, w: PLAY.w + 12, h: PLAY.h - 2 }, true, 'act-dump-pad');
-    pad.style.borderRadius = U(30);
-    const fx = box(root, { x: 0, y: 0, w: 694, h: 390 }, 'act-dump-fx');
-
-    let angle = 0;
-    let tipped = 0;
-    let chain: Promise<void> = Promise.resolve();
-
-    /** Where the open back of the bed is at a given tip angle. */
-    const lip = (deg: number): Point => {
-      const p = dumpLip(deg);
-      return { x: x + p.x * SCALE, y: y + p.y * SCALE };
+    const pile = box(root, { x: 268, y: GROUND_Y - 82, w: 118, h: 86 }, '', dirtPileSvg());
+    pile.style.transformOrigin = '50% 95%';
+    const digger = box(root, { x: DIG_X, y: GROUND_Y - 106, w: DIGGER.w, h: DIGGER.h }, '', diggerSvg());
+    const pin = { x: DIG_X + DIGGER.pin.x, y: GROUND_Y - 106 + DIGGER.pin.y };
+    const arm = box(root, { x: pin.x - DIGGER_ARM.pin.x, y: pin.y - DIGGER_ARM.pin.y, w: DIGGER_ARM.w, h: DIGGER_ARM.h }, 'two-arm', diggerArmSvg());
+    const REST = -24;
+    const DOWN = 4;
+    const HIGH = -34;
+    arm.style.transform = `rotate(${REST}deg)`;
+    const swing = (to: number, ms: number): Promise<void> => {
+      const from = Number(arm.dataset.at ?? REST);
+      arm.dataset.at = String(to);
+      return animate(arm, [{ transform: `rotate(${from}deg)` }, { transform: `rotate(${to}deg)` }], { duration: motion.reduced ? 160 : ms, easing: EASE }, scope);
     };
 
-    /** A few clumps tumble from the back of the bed onto the hill. */
-    const spill = (deg: number, grown: number): Promise<void> => {
-      const from = lip(deg);
-      const count = motion.reduced ? 1 : 3;
-      const top = GROUND_Y - hillH * 0.62 * grown;
-      const falls: Promise<void>[] = [];
-      for (let i = 0; i < count; i += 1) {
-        const size = 26 + rng.int(0, 10);
-        const c = sprite(dirtClumpSvg(rng.int(0, 3)), size, size * 0.84, 0.5, 0.5);
-        c.style.opacity = '0';
-        fx.append(c);
-        const to = { x: hillX + hillW * (0.42 + rng.next() * 0.2), y: top + rng.int(0, 10) };
-        const mid = { x: (from.x + to.x) / 2, y: Math.min(from.y, to.y) - 16 };
-        const lerp = (a: Point, b: Point, k: number): Point => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k });
-        const t = (p: Point, s: number): string => `translate(${U(p.x)}, ${U(p.y)}) scale(${s})`;
-        falls.push(
-          animate(
-            c,
-            [
-              // Out over the back of the bed: small and quickly solid, so it never reads as a ghost.
-              { transform: t(from, 0.55), opacity: 0 },
-              { transform: t(lerp(from, mid, 0.25), 0.8), opacity: 1, offset: 0.1 },
-              { transform: t(mid, 1), opacity: 1, offset: 0.4 },
-              { transform: t(to, 0.9), opacity: 1, offset: 0.85 },
-              { transform: t(to, 0.8), opacity: 0 },
-            ],
-            { duration: 760, delay: i * 140, easing: EASE },
-            scope,
-          ).then(() => c.remove()),
-        );
-      }
-      return Promise.all(falls).then(() => undefined);
-    };
+    /** What stands on the hill, in the order of its places (yard.ts draws it the same way). */
+    const onTop: Topper[] = [];
+    let heap: HTMLElement | null = null;
+    let hill: HTMLElement | null = null;
 
-    /** One tap's worth: tip further, spill, grow the hill. */
-    const tip = async (n: number): Promise<void> => {
-      const k = Math.min(n, TIPS.length) - 1;
-      const to = TIPS[k];
-      audio.sfx('tip', { step: n });
-      const turning = bed
-        ? animate(bed, [{ transform: `rotate(${angle}deg)` }, { transform: `rotate(${to}deg)` }], { duration: 760, easing: EASE }, scope)
-        : scope.wait(760);
-      angle = to;
-      if (load) {
-        const was = k === 0 ? 1 : LOAD_LEFT[k - 1];
-        const now = LOAD_LEFT[k];
-        void animate(
-          load,
-          [
-            { transform: `scale(${was})`, opacity: 1 },
-            { transform: `scale(${Math.max(now, 0.12)})`, opacity: now > 0 ? 1 : 0 },
-          ],
-          { duration: 900, delay: 260 },
-          scope,
-        );
-      }
-      await scope.wait(320);
-      const falling = spill(to, HILL_GROWTH[k]);
-      await scope.wait(480);
-      audio.sfx('flump');
-      void animate(
-        hill,
-        [{ transform: `scale(${k === 0 ? 0 : HILL_GROWTH[k - 1]})` }, { transform: `scale(${HILL_GROWTH[k]})` }],
-        { duration: 600, easing: EASE_OUT },
-        scope,
-      );
-      await Promise.all([turning, falling]);
-      tipped = n;
-    };
-
-    await scope.wait(500);
-    await freePlay(ctx, pad, {
-      taps: TIPS.length,
-      onTap(_pt, n) {
-        chain = chain.then(() => (scope.alive ? tip(n) : undefined));
+    await project(ctx, [
+      {
+        id: 'dig',
+        caption: 'dump_it_dig',
+        icon: dirtPileSvg(),
+        async run() {
+          const line = new Line(scope);
+          const pad = tapTool(ctx, root, {
+            rect: { x: DIG_X, y: 214, w: 250, h: 150 },
+            taps: scoops,
+            cls: 'two-pad',
+            aim: () => ({ x: 326, y: 300 }),
+            onTap(n) {
+              line.add(async (q) => {
+                await swing(DOWN, 320 * q);
+                audio.sfx('sand');
+                arm.classList.add('is-full');
+                void animate(pile, [{ transform: `scale(${1 - ((n - 1) / scoops) * 0.62})` }, { transform: `scale(${1 - (n / scoops) * 0.62})` }], { duration: 300 }, scope);
+                await scope.wait(140 * q);
+                await swing(HIGH, 460 * q);
+                arm.classList.remove('is-full');
+                const a = (HIGH * Math.PI) / 180;
+                const mouth = { x: pin.x + 152 * Math.cos(a) + 30, y: pin.y + 152 * Math.sin(a) + 24 };
+                const drops = Array.from({ length: motion.reduced ? 1 : 3 }, (_, i) =>
+                  scope.wait(i * 60).then(() => toss(ctx, root, dirtClumpSvg(i), mouth, { x: 420 + i * 12, y: 276 }, { size: 26, duration: 380, lift: 6 })).then((c) => c.remove()),
+                );
+                await Promise.all(drops);
+                audio.sfx('flump');
+                if (load) void animate(load, [{ transform: `scale(${(n - 1) / scoops})` }, { transform: `scale(${n / scoops})` }], { duration: 320, easing: EASE_OUT }, scope);
+                ctx.count(n, body);
+              });
+            },
+          });
+          await workAll(ctx, [pad]);
+          pad.el.remove();
+          await line.done();
+          await swing(REST, 420);
+          await scope.wait(200);
+        },
       },
-      // The hand taps the bed itself, so the picture says where the action is.
-      autoPoint: () => ({ x: x + 36 * SCALE, y: y + 40 * SCALE }),
-    });
-    pad.dataset.used = 'true';
-    await chain;
-    if (!scope.alive || tipped < TIPS.length) return dumpOutcome();
+      {
+        id: 'drive',
+        caption: 'tap_to_drive',
+        icon: '<svg viewBox="0 0 60 60"><path d="M6 24H30V13L55 30L30 47V36H6Z" fill="#52ace6" stroke="#52ace6" stroke-width="5" stroke-linejoin="round"/></svg>',
+        async run() {
+          for (const node of [pile, digger, arm]) void animate(node, [{ opacity: 1 }, { opacity: 0 }], { duration: 420 }, scope).then(() => node.remove());
+          world.place({ x: -210, y: 0, w: 994, h: 400 }, clearingSvg());
+          await Promise.all([world.show(), glide(truck.el, 0, 0, 1, 760, scope, EASE)]);
+          await driveStep(ctx, { world, truck: truck.el, body, tap: { x: x - 4, y: 190, w: 256, h: 174 }, stretches: 2, exhaust: { x: x + 8, y: 330 } });
+        },
+      },
+      {
+        id: 'tip',
+        caption: 'act_dump_it',
+        icon: dirtClumpSvg(0),
+        async run() {
+          loadAt(DUMP_REAR.x + 4, DUMP_REAR.y + 4);
+          heap = box(root, { x: HEAP.x, y: GROUND_Y + 4 - HEAP.h, w: HEAP.w, h: HEAP.h }, 'two-hill', hillSvg('lumpy'));
+          heap.style.transformOrigin = '50% 95%';
+          heap.style.transform = 'scale(0)';
+          // The truck stands in front of the hill's foot.
+          root.append(truck.el);
+          const h = heap;
+          const lip = (deg: number): Point => {
+            const p = dumpLip(deg);
+            return { x: truck.rect.x + p.x * SCALE, y: truck.rect.y + p.y * SCALE };
+          };
+          const spill = (deg: number, grown: number): Promise<unknown> => {
+            const from = lip(deg);
+            return Promise.all(
+              Array.from({ length: motion.reduced ? 1 : 3 }, (_, i) => {
+                const size = 26 + rng.int(0, 10);
+                const c = sprite(dirtClumpSvg(rng.int(0, 3)), size, size * 0.84, 0.5, 0.5);
+                c.style.opacity = '0';
+                root.append(c);
+                const to = { x: HEAP.x + HEAP.w * (0.4 + rng.next() * 0.2), y: GROUND_Y - HEAP.h * 0.66 * grown };
+                const mid = { x: (from.x + to.x) / 2, y: Math.min(from.y, to.y) - 16 };
+                const t = (p: Point, s: number): string => `translate(${U(p.x)}, ${U(p.y)}) scale(${s})`;
+                return animate(
+                  c,
+                  [
+                    { transform: t(from, 0.55), opacity: 0 },
+                    { transform: t(mid, 1), opacity: 1, offset: 0.4 },
+                    { transform: t(to, 0.9), opacity: 1, offset: 0.85 },
+                    { transform: t(to, 0.8), opacity: 0 },
+                  ],
+                  { duration: 700, delay: i * 120, easing: EASE },
+                  scope,
+                ).then(() => c.remove());
+              }),
+            );
+          };
+          let angle = 0;
+          const line = new Line(scope);
+          const pad = tapTool(ctx, root, {
+            rect: { x: PLAY.x, y: 150, w: PLAY.w, h: 214 },
+            taps: TIPS.length,
+            cls: 'two-pad',
+            aim: () => ({ x: truck.rect.x + 36 * SCALE, y: truck.rect.y + 42 * SCALE }),
+            onTap(n) {
+              line.add(async (q) => {
+                const k = n - 1;
+                audio.sfx('tip', { step: n });
+                if (bed) void animate(bed, [{ transform: `rotate(${angle}deg)` }, { transform: `rotate(${TIPS[k]}deg)` }], { duration: 640 * q, easing: EASE }, scope);
+                angle = TIPS[k];
+                if (load) {
+                  const was = k ? LOAD_LEFT[k - 1] : 1;
+                  void animate(load, [{ transform: `scale(${was})`, opacity: 1 }, { transform: `scale(${Math.max(LOAD_LEFT[k], 0.12)})`, opacity: LOAD_LEFT[k] > 0 ? 1 : 0 }], { duration: 760 * q, delay: 200 * q }, scope);
+                }
+                await scope.wait(280 * q);
+                const falling = spill(angle, HILL_GROWTH[k]);
+                await scope.wait(420 * q);
+                audio.sfx('flump');
+                void animate(h, [{ transform: `scale(${k ? HILL_GROWTH[k - 1] : 0})` }, { transform: `scale(${HILL_GROWTH[k]})` }], { duration: 520, easing: EASE_OUT }, scope);
+                await falling;
+              });
+            },
+          });
+          await workAll(ctx, [pad]);
+          pad.el.remove();
+          await line.done();
+          if (bed) await animate(bed, [{ transform: `rotate(${angle}deg)` }, { transform: 'rotate(0deg)' }], { duration: 800, easing: EASE }, scope);
+        },
+      },
+      {
+        id: 'shape',
+        caption: 'dump_it_shape',
+        icon: spadeSvg(),
+        async run() {
+          // The truck has done its job and rolls away; the heap has the place to itself.
+          body.classList.add('is-rolling');
+          audio.sfx('go');
+          void animate(truck.el, [{ transform: 'translateX(0)', opacity: 1 }, { transform: `translateX(${U(150)})`, opacity: 0 }], { duration: 900, easing: EASE }, scope).then(() => truck.el.remove());
+          const at = sided(ctx, { x: HILL.x, y: GROUND_Y + 6 - HILL.h, w: HILL.w, h: HILL.h });
+          const old = heap;
+          if (old) {
+            const to = at.x + at.w / 2 - (HEAP.x + HEAP.w / 2);
+            await glide(old, to, 0, HILL.w / HEAP.w, 620, scope, EASE);
+          }
+          hill = box(root, at, 'two-hill', hillSvg(form));
+          const h = hill;
+          h.style.transformOrigin = '50% 95%';
+          h.style.opacity = '0';
+          const spade = box(root, { x: at.x + at.w / 2 - 28, y: at.y - 46, w: 56, h: 84 }, '', spadeSvg());
+          void popIn(spade, scope, 360);
+          const spots = [[-66, 26], [60, 22], [0, 0], [0, 4]];
+          const pad = tapTool(ctx, root, {
+            rect: { x: at.x, y: 176, w: at.w, h: 188 },
+            taps: PATS,
+            cls: 'two-pad',
+            slide: 60,
+            onTap(n) {
+              const [dx, dy] = spots[(n - 1) % spots.length];
+              void glide(spade, dx, dy + 12, 1, 200, scope).then(() => glide(spade, dx, dy - 16, 1, 260, scope));
+              scope.after(180, () => {
+                audio.sfx('flump', { gain: 0.8 });
+                // Each pat it looks a little more like what it is going to be.
+                void animate(h, [{ opacity: (n - 1) / PATS }, { opacity: n / PATS }], { duration: 360 }, scope);
+                if (old && n === PATS) void animate(old, [{ opacity: 1 }, { opacity: 0 }], { duration: 420, delay: 200 }, scope).then(() => old.remove());
+                if (!motion.reduced) for (const m of [h.firstElementChild, old?.firstElementChild]) if (m) void animate(m, [{ transform: 'scale(1, 1)' }, { transform: 'scale(1.04, 0.95)', offset: 0.4 }, { transform: 'scale(1, 1)' }], { duration: 380, easing: EASE, hold: false }, scope);
+              }, 'anim');
+            },
+          });
+          await workAll(ctx, [pad]);
+          pad.el.remove();
+          ctx.sparkles({ x: at.x + at.w / 2, y: at.y + 30 }, 5);
+          await popOut(spade, scope);
+          spade.remove();
+        },
+      },
+      {
+        id: 'top',
+        caption: 'dump_it_top',
+        icon: topperSvg(toppers[0]),
+        async run() {
+          const at = sided(ctx, { x: HILL.x, y: GROUND_Y + 6 - HILL.h, w: HILL.w, h: HILL.h });
+          const k = HILL.w / 200;
+          // The first goes on the very top, the next ones beside it.
+          const order = [1, 0, 2].slice(0, TOPPER_PLACES);
+          let used = 0;
+          const nextPlace = () => {
+            const [px, py] = HILL_PLACES[form][order[Math.min(used, order.length - 1)]];
+            used += 1;
+            return { x: at.x + px * k - TOP / 2, y: at.y + py * k + 4 - (TOP * 56) / 60, w: TOP, h: TOP };
+          };
+          const parts = toppers.map((t, i) => {
+            const r = sided(ctx, { x: 380 + (i % 2) * 104, y: 134 + Math.floor(i / 2) * 104, w: 84, h: 84 });
+            return makePart(root, { rect: r, to: nextPlace, markup: topperSvg(t) });
+          });
+          for (const p of parts) void popIn(p.el.firstElementChild as HTMLElement, scope, 420);
+          await fitParts(ctx, parts, {
+            need: TOPPER_PLACES,
+            // The hill is full: the one left over is not on offer any more.
+            onFit: (p, n) => {
+              onTop.push(toppers[parts.indexOf(p)]);
+              n === TOPPER_PLACES && parts.forEach((p) => p.el.dataset.done !== 'true' && (p.el.dataset.used = 'true'));
+            },
+          });
+          for (const p of parts) {
+            if (p.el.dataset.done === 'true') p.el.classList.add('is-turning');
+            else void animate(p.el, [{ opacity: 1 }, { opacity: 0 }], { duration: 320 }, scope).then(() => p.el.remove());
+          }
+        },
+      },
+    ]);
 
-    // The empty bed comes down, a flag pops up on the new hill, and the truck toots softly.
-    await scope.wait(200);
-    if (bed) await animate(bed, [{ transform: `rotate(${angle}deg)` }, { transform: 'rotate(0deg)' }], { duration: 1000, easing: EASE }, scope);
+    // Somebody comes to look, and is delighted.
+    const side = sideSign(ctx);
+    const seat = sided(ctx, { x: 404, y: GROUND_Y - 116, w: 100, h: 120 });
+    const who = box(root, seat);
+    const inner = el('div', { class: 'two-fill' });
+    inner.innerHTML = friend;
+    who.append(inner);
     audio.sfx('pop');
-    flag.style.opacity = '1';
-    await popIn(flag, scope, 520);
+    await animate(who, motion.reduced ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: `translateX(${U(90 * side)})` }, { opacity: 1, transform: 'translateX(0)' }], { duration: 620, easing: EASE_OUT }, scope);
     audio.sfx('sparkle');
-    ctx.sparkles({ x: hillX + hillW * DUMP_FLAG_BASE.x, y: GROUND_Y + 4 - hillH + hillH * 0.12 }, 5);
-    await scope.wait(450);
-    audio.sfx('chime2');
-    body.classList.add('is-lit');
-    await bounce(body, scope, 0.6);
+    ctx.sparkles({ x: seat.x + 50, y: seat.y }, 6);
+    const shown = hill as HTMLElement | null;
+    await Promise.all([glad(inner, scope, 3), shown?.firstElementChild ? bounce(shown.firstElementChild, scope, 0.3) : null]);
+    await back();
     await scope.wait(500);
-    body.classList.remove('is-lit');
-    // Back in the corner for the celebration's hop.
-    if (corner) await animate(corner, [{ opacity: 0 }, { opacity: 1 }], { duration: 400, easing: EASE }, scope);
-    await scope.wait(200);
-    return dumpOutcome();
+    return { ...dumpOutcome(), creations: { home: [{ id: 'hill', by: 'p2', ...piece(form, fabric('brown')) }, ...onTop.slice(0, TOPPER_PLACES).map((t, i) => ({ id: `hill.${i + 1}`, by: 'p2' as const, ...piece(t, fabric('green')) }))] } };
   },
 };
 

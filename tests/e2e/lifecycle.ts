@@ -268,7 +268,7 @@ export async function startStorm(page: Page, opts: StormOptions): Promise<void> 
       const ph = document.documentElement.dataset.phase ?? '';
       if (!rep.phases.includes(ph)) rep.phases.push(ph);
       const targets = [
-        ...document.querySelectorAll('[data-tap="go"], [data-tap="half"], [data-tap="choice"], [data-tap="hold"], [data-tap="keepsake"], [data-tap="ride-choice"], [data-activity] [data-tap]'),
+        ...document.querySelectorAll('[data-tap="go"], [data-tap="half"], [data-tap="choice"], [data-tap="hold"], [data-tap="ride-choice"], [data-activity] [data-tap]'),
       ].filter((b) => b.getClientRects().length > 0);
       for (let i = 0; i < opts.perStorm; i++) {
         let x: number;

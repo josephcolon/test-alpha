@@ -13,7 +13,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { CLIP_DIR, readLines, renderScript, SCRIPT_PATH } from './vo-script.mjs';
 
 const MIN_LINES = 45;
-const MAX_LINES = 60;
+const MAX_LINES = 160;
 const MAX_WORDS = 8;
 const NUMBERS = ['one', 'two', 'three', 'four', 'five'];
 const NAMES = ['Lina', 'Jojo'];

@@ -48,6 +48,16 @@
  *   hook        0.08    0.41 s   tiny bell, E6
  *   home        0.14    1.18 s   G5, E5, C5, slowly, with a low octave
  *   pick        0.11    0.40 s   D5 then A5
+ *   ratchet     0.09    0.14 s   three tiny clicks, a little higher each step (1..7)
+ *   screw       0.08    0.19 s   soft rising squeak (step 1..7)
+ *   hammer      0.15    0.11 s   wooden tock, a little higher each step (1..7)
+ *   seat        0.13    0.40 s   snug tock and a C6 bell: the fastener is home
+ *   pump        0.10    0.31 s   puff of air, higher each step (1..7)
+ *   sand        0.07    0.20 s   one soft paper stroke
+ *   snip        0.10    0.12 s   two light scissor ticks
+ *   brush       0.08    0.29 s   one wet brush stroke with a faint note (step 1..7)
+ *   rustle      0.08    0.39 s   two soft cloth sweeps
+ *   fit         0.13    0.21 s   click and a small G5: a part snaps into place
  *
  * (The unit tests recompute these and hold every bound at or under 0.18.)
  */
@@ -79,7 +89,18 @@ export type SfxName =
   | 'flump'
   | 'hook'
   | 'home'
-  | 'pick';
+  | 'pick'
+  // Hands-on tools
+  | 'ratchet'
+  | 'screw'
+  | 'hammer'
+  | 'seat'
+  | 'pump'
+  | 'sand'
+  | 'snip'
+  | 'brush'
+  | 'rustle'
+  | 'fit';
 
 export const SFX_NAMES: readonly SfxName[] = [
   'tap',
@@ -109,6 +130,16 @@ export const SFX_NAMES: readonly SfxName[] = [
   'hook',
   'home',
   'pick',
+  'ratchet',
+  'screw',
+  'hammer',
+  'seat',
+  'pump',
+  'sand',
+  'snip',
+  'brush',
+  'rustle',
+  'fit',
 ];
 
 /** The two long, very soft pads. They are the only effects over 1.5 s. */
@@ -327,6 +358,36 @@ export function recipe(name: SfxName, step?: number, variation = 0): Part[] {
       return bell(E6, 0, 0.07, 0.4);
     case 'home':
       return [...warm(G5, 0, 0.09, 0.5), ...warm(E5, 0.36, 0.09, 0.5), ...warm(C5, 0.72, 0.1, 0.45)];
+    case 'ratchet': {
+      const f = pick(PENTATONIC, step) * 2;
+      return [0, 0.045, 0.09].flatMap((at) => [noise(3400, 2, at, 0.04, 0.02, 0.002), tone(f, at, 0.05, 0.035, 0.003)]);
+    }
+    case 'screw': {
+      const f = pick(PENTATONIC, step);
+      return [slide(f, f * 1.26, 0.13, 0, 0.055, 0.17, 0.02), noise(2800, 3, 0, 0.022, 0.12, 0.02)];
+    }
+    case 'hammer': {
+      const f = pick(PENTATONIC, step);
+      return [tone(f, 0, 0.09, 0.09, 0.003), tone(f * 2, 0, 0.03, 0.05, 0.003), noise(1500, 2.5, 0, 0.03, 0.03, 0.002)];
+    }
+    case 'seat':
+      return [tone(G5, 0, 0.07, 0.08, 0.003), noise(1800, 2.5, 0, 0.03, 0.03, 0.002), tone(C6, 0.07, 0.07, 0.32, 0.006)];
+    case 'pump': {
+      const f = pick(PENTATONIC, step);
+      return [{ ...noise(1300, 0.9, 0, 0.05, 0.26, 0.05), to: 2600, glide: 0.22 }, slide(f, f * 1.2, 0.2, 0, 0.05, 0.24, 0.03)];
+    }
+    case 'sand':
+      return [{ ...noise(3000, 1.1, 0, 0.07, 0.16, 0.04), to: 2300, glide: 0.16 }];
+    case 'snip':
+      return [noise(4200, 2.5, 0, 0.05, 0.03, 0.002), tone(E6, 0, 0.03, 0.03, 0.003), noise(3500, 2.5, 0.08, 0.04, 0.03, 0.002), tone(G6, 0.08, 0.03, 0.035, 0.003)];
+    case 'brush': {
+      const f = pick(PENTATONIC, step);
+      return [{ ...noise(2100, 0.9, 0, 0.05, 0.24, 0.05), to: 1500, glide: 0.24 }, tone(f, 0.03, 0.03, 0.2, 0.03)];
+    }
+    case 'rustle':
+      return [{ ...noise(2600, 0.8, 0, 0.06, 0.2, 0.05), to: 1700, glide: 0.2 }, { ...noise(2000, 0.8, 0.14, 0.045, 0.2, 0.05), to: 2900, glide: 0.2 }];
+    case 'fit':
+      return [noise(2600, 2, 0, 0.035, 0.03, 0.002), tone(C6, 0, 0.045, 0.05, 0.003), tone(G5, 0.05, 0.06, 0.15, 0.005)];
     case 'pick':
       return [...bell(D5, 0, 0.08, 0.22), ...bell(A5, 0.09, 0.085, 0.3)];
   }

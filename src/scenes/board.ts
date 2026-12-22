@@ -25,11 +25,11 @@ import {
   boardSvg,
   CHAR,
   FLAG_HILL,
-  flagHillSvg,
   KEEPSAKE_SLOTS,
   keepsakeSvg,
   PAD,
   padSvg,
+  POND,
   RAINBOW,
   rainbowSvg,
   SCENERY_BOXES,
@@ -37,16 +37,21 @@ import {
   starStopSvg,
   timeOfDay,
   todLayerSvg,
+  TREE,
+  treehouseLightsSvg,
+  treehouseSvg,
 } from '../art';
 import { audio } from '../audio';
 import { animate, EASE, EASE_OUT, motion } from '../core/anim';
 import { at, el, place as placeSprite, sprite } from '../core/dom';
 import { stage } from '../core/stage';
 import { clock, ms, Scope } from '../core/time';
+import { treehouseOf } from '../core/treehouse';
 import { other, PLAYERS, type PlayerId, type TripDecor, type Who } from '../core/types';
 import { sideOf, state } from '../state';
 import { characterSvg } from '../ui/character';
 import { popIn } from '../ui/fx';
+import { benchThings, BRIDGE_BOX, bridgeOf, hillOf, madeBridgeSvg, madeHillSvg, THING_SIZE } from './yard';
 import { FIELD, ROAD_ROWS, scaleAtY, spaceGap, spacePoint, TOKEN, ZONES, type Rect, type RoadPoint } from '../world/layout';
 
 export interface BoardPlan {
@@ -109,6 +114,15 @@ const TOUCH_RADIUS = 46;
 const FOOT = CHAR.groundY / CHAR.h;
 /** Keepsake drawings use a square box of this size, anchored bottom-centre (see art/keepsakes). */
 const KEEPSAKE_BOX = 60;
+/** The treehouse in the yard beside the house: where its trunk stands. */
+const TREE_AT = { x: ZONES.yard.x + 60, y: ZONES.yard.y + 101, scale: 0.46 } as const;
+/** Things from the workbench stand on the lawn before the road (bottom-centre), the newest first. */
+const BENCH_AT = [{ x: 172, y: 385 }, { x: 222, y: 387 }, { x: 272, y: 385 }] as const;
+const BENCH_W = 40;
+/** The hill of an earlier trip: on the meadow at the bend. */
+const OLD_HILL_AT = { x: 134, y: 199, scale: 0.72 } as const;
+/** The bridge over the pond. */
+const BRIDGE_SCALE = 0.31;
 /** Trip decor is drawn a little smaller than the characters so it never crowds them. */
 const RAINBOW_SCALE = 0.86;
 const FLAG_HILL_SCALE = 0.8;
@@ -183,7 +197,17 @@ export function createBoardView(scope: Scope): BoardView {
   const lights = el('div', { class: 'stage-fill board__tod', 'data-tod': 'lights' });
   golden.innerHTML = todLayerSvg('golden');
   dusk.innerHTML = todLayerSvg('dusk');
-  world.append(base, golden, dusk, lights);
+  // The treehouse stands in the yard under the evening washes, and its own lights come on with the windows.
+  const treeAt = at(TREE_AT.x, TREE_AT.y, TREE_AT.scale);
+  const tree = sprite('', TREE.w, TREE.h, 0.5, TREE.groundY / TREE.h);
+  tree.classList.add('board-treehouse');
+  tree.style.transform = treeAt;
+  const treeShine = el('div', { class: 'board__group board__tod', 'data-tod': 'lights' });
+  const treeLights = sprite('', TREE.w, TREE.h, 0.5, TREE.groundY / TREE.h);
+  treeLights.style.transform = treeAt;
+  treeShine.append(treeLights);
+  const made = el('div', { class: 'board__group board-made' });
+  world.append(base, made, tree, golden, dusk, lights, treeShine);
 
   const road = el('div', { class: 'board__road' });
   const padLayer = el('div', { class: 'board__group board__pads' });
@@ -300,8 +324,10 @@ export function createBoardView(scope: Scope): BoardView {
   const drawTokens = (): void => {
     for (const p of PLAYERS) {
       const markup = characterSvg(p, { decor });
-      if (markup === tokenKeys[p]) continue;
-      tokenKeys[p] = markup;
+      // Every drawing has fresh ids for its fabrics and clips; they do not make it a different picture.
+      const key = markup.replace(/\brh[a-z][0-9a-z]+(?=["')])/g, '');
+      if (key === tokenKeys[p]) continue;
+      tokenKeys[p] = key;
       tokens[p].face.innerHTML = markup;
     }
   };
@@ -342,6 +368,7 @@ export function createBoardView(scope: Scope): BoardView {
       [golden, t.golden],
       [dusk, t.dusk],
       [lights, t.lights],
+      [treeShine, t.lights],
     ];
     for (const [layer, value] of layers) {
       layer.style.transitionDuration = instant ? '0ms' : `${Math.round(ms(TOD_MS))}ms`;
@@ -551,18 +578,20 @@ export function createBoardView(scope: Scope): BoardView {
 
     // The flag hill sits in the meadow beside a straight piece of road, near where it was made (see flagSpot).
     const fAt = decor?.flagHillAt ?? null;
-    const fKey = fAt !== null ? `${fAt}:${plan.spaces}:${rKey}` : '';
+    const hill = hillOf(state.progress.creations.home.pieces);
+    const fKey = hill ? `${fAt}:${plan.spaces}:${fAt !== null ? rKey : ''}:${JSON.stringify(hill)}` : '';
     if (fKey !== flagKey) {
       flagKey = fKey;
       flagEl?.remove();
       flagEl = null;
-      if (fAt !== null) {
-        const f = flagSpot(fAt, colors && rAt !== null ? rainbowSpot(rAt) : null);
-        const node = (flagEl = pin(flagHillSvg(), FLAG_HILL.w, FLAG_HILL.h, 0.5, 1));
+      if (hill) {
+        // Made on this trip it stands near where it was made; one from an earlier trip has its own place.
+        const f = fAt === null ? OLD_HILL_AT : flagSpot(fAt, colors && rAt !== null ? rainbowSpot(rAt) : null);
+        const node = (flagEl = pin(madeHillSvg(hill), FLAG_HILL.w, FLAG_HILL.h, 0.5, 1));
         node.classList.add('board-flag-hill');
         placeSprite(node, f.x, f.y, f.scale);
         decorLayer.append(node);
-        void once((sc) => popIn(node.firstElementChild as Element, sc, 520));
+        if (fAt !== null) void once((sc) => popIn(node.firstElementChild as Element, sc, 520));
       }
     }
   };
@@ -582,6 +611,31 @@ export function createBoardView(scope: Scope): BoardView {
       node.dataset.kind = k.kind;
       placeSprite(node, slot.x, slot.y, slot.scale);
       keepsakeLayer.append(node);
+    }
+  };
+
+  let treeKey = '';
+  const drawTree = (): void => {
+    const key = JSON.stringify(state.progress.creations.home.pieces);
+    if (key === treeKey) return;
+    treeKey = key;
+    const built = treehouseOf(state.progress.creations.home.pieces);
+    tree.innerHTML = treehouseSvg(built);
+    treeLights.innerHTML = treehouseLightsSvg(built);
+    // What the stops left behind: things from the workbench on the lawn, and the bridge over the pond.
+    made.textContent = '';
+    benchThings(state.progress.creations.home.pieces, BENCH_AT.length).forEach((t, i) => {
+      const node = pin(t.svg, BENCH_W, (BENCH_W * THING_SIZE.h) / THING_SIZE.w, 0.5, 1);
+      node.dataset.made = t.key;
+      placeSprite(node, BENCH_AT[i].x, BENCH_AT[i].y, 1);
+      made.append(node);
+    });
+    const bridge = bridgeOf(state.progress.creations.home.pieces);
+    if (bridge) {
+      const node = pin(madeBridgeSvg(bridge), BRIDGE_BOX.w, BRIDGE_BOX.h, 0.5, 1);
+      node.dataset.made = 'bridge';
+      placeSprite(node, POND.x + 4, POND.y + 13, BRIDGE_SCALE);
+      made.append(node);
     }
   };
 
@@ -865,6 +919,7 @@ export function createBoardView(scope: Scope): BoardView {
       drawWorld();
       drawTokens();
       drawKeepsakes();
+      drawTree();
     },
 
     respond(player) {
@@ -972,6 +1027,7 @@ export function createBoardView(scope: Scope): BoardView {
   drawTokens();
   drawRoad();
   drawKeepsakes();
+  drawTree();
   applyTod(true);
   view.place(0, leader);
 

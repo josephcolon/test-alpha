@@ -13,11 +13,11 @@ describe('dump-it', () => {
   it('is a player two delight with a short caption', () => {
     const src = readFileSync(join(__dirname, '../../src/activities/defs/dump-it.ts'), 'utf8');
     expect(src).toMatch(/id: 'dump-it',\s*track: 'p2',\s*kind: 'delight'/);
-    expect(src).toContain("ctx.caption('act_dump_it')");
+    expect(src).toContain("caption: 'act_dump_it'");
     const caption = (lines as Array<{ id: string; text: string }>).find((l) => l.id === 'act_dump_it');
     expect(caption?.text.split(/\s+/).length).toBeLessThanOrEqual(6);
-    // Every tap counts: the whole scene is one pad that is always right.
-    expect(src).toMatch(/choice\(root, [^)]*, true, 'act-dump-pad'\)/);
+    // Nothing here can be wrong.
+    expect(src).not.toContain('chooseOne');
   });
 
   it('takes three or four gentle taps, each tipping a little further', () => {

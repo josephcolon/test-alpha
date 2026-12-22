@@ -14,22 +14,28 @@
  *   bottom corners    the actor's portrait on the actor's side, the helper's on the other
  * Choices are <button data-tap="choice" data-correct="true|false">, at least
  * 80 units, at least 18 apart and at least 24 above the bottom edge.
+ *
+ * The other halves of the kit:
+ *   hands.ts     turning, hammering, pumping, rubbing, fitting, painting
+ *   project.ts   ordered steps with a strip of pictures, and the done button
  */
 import './activities.css';
 import { audio } from '../audio';
 import { NUMBER_LINE_IDS, line } from '../content/lines';
 import { animate, EASE, EASE_OUT, motion } from '../core/anim';
+import { drawJob } from '../core/creations';
 import { el, sprite, U } from '../core/dom';
 import { onTap } from '../core/input';
 import type { Rng } from '../core/rng';
 import { clock, ms, type Scope } from '../core/time';
-import type { ActivityKind, Curriculum, PlayerId, Side, TripDecor } from '../core/types';
+import type { ActivityKind, CreationPatch, Curriculum, PlayerId, Side, TripDecor } from '../core/types';
 import { sideOf } from '../state';
 import { characterSvg } from '../ui/character';
 import { bounce, popIn, press, wobble } from '../ui/fx';
 import { handFlip, type DemoHand, type Point, type TapOpts } from '../ui/hand';
 import { FIELD, ZONES, type Rect } from '../world/layout';
 import { sparkleSvg } from './draw';
+import { makeBunting, tuneSvg } from './helping';
 import type { ActivityRequest } from './index';
 
 export type { Point } from '../ui/hand';
@@ -66,8 +72,26 @@ export const WIDE: Rect = {
 /* ---------- Types ---------- */
 
 export interface ActivityOutcome {
+  /** Cosmetics for this trip only. */
   decor?: Partial<TripDecor>;
+  /** Things made that last from trip to trip: garments, truck parts, pieces of the build at home. */
+  creations?: CreationPatch;
 }
+
+/** One tap on the waiting player's character. */
+export interface HelpMoment {
+  /** Who is helping. */
+  player: PlayerId;
+  /** 1, 2, 3 ... */
+  n: number;
+  /** The middle of the helper's portrait (root units). */
+  from: Point;
+  /** Where the work is: the last `ctx.focus`, else the middle of the play area. */
+  to: Point;
+  /** Send a small picture (SVG markup) from the helper to a point; it fades as it arrives, unless `stay`. */
+  send(markup: string, opts?: { size?: number; to?: Point; stay?: boolean }): Promise<HTMLElement>;
+}
+export type HelpFn = (m: HelpMoment) => void;
 
 export interface ActivityDef {
   id: string;
@@ -79,6 +103,16 @@ export interface ActivityDef {
    * another stop instead of opening an empty one. Omitted means always playable.
    */
   playable?(c: Curriculum): boolean;
+  /**
+   * One of the stops this player looks forward to most (fixing and building;
+   * dressing, cloth and paint). The planner puts at least one on every trip.
+   * 'near' counts only on a trip of learning stops.
+   */
+  favourite?: true | 'near';
+  /** A learning stop that is making first: cozy trips open it too. */
+  cozy?: true;
+  /** At least one of its steps offers wrong answers beside the right one, whatever the job. */
+  hasWrong?: true;
   run(ctx: ActivityCtx): Promise<ActivityOutcome | void>;
 }
 
@@ -132,6 +166,33 @@ export interface ActivityCtx {
   sparkles(point: Point, count?: number): void;
   /** The centre of an element in root units. */
   centreOf(target: Element): Point;
+  /**
+   * What the waiting player's character does when they tap it (see HelpMoment).
+   * It must be visible, harmless and quick: never finish a step, choose
+   * anything or wait. null brings back the default (the truck shines its
+   * lights on the work, the unicorn sends sparkles). Calls are at least a
+   * second apart. Nothing happens on a solo ride or a shared activity.
+   * It takes turns with the light (or sparkles) and a little tune, so no two
+   * taps running look the same, and every tap hangs a flag on the bunting.
+   * With `forStep` it stands in for the activity's own until it is null again
+   * (project.ts does this for a step's `help`).
+   */
+  onHelp(fn: HelpFn | null, forStep?: boolean): void;
+  /** Where the work is now (the helper's light and sparkles go there). The hands-on helpers set it themselves. */
+  focus(target: Element | Point): void;
+  /**
+   * Pick a job, a part or a layout for this visit: by the seed, and not one of
+   * the last few (they are remembered from trip to trip). Give each choice a
+   * short id, unique within the activity.
+   */
+  draw<T extends string>(jobs: readonly T[]): T;
+  /** Save something made right now, in the middle of the activity (the outcome's `creations` are saved anyway). */
+  keep(patch: CreationPatch): void;
+}
+
+/** Tell the test bots (and the stuck detector) that something moved on: every step of real work calls this. */
+export function progressed(ctx: ActivityCtx): void {
+  ctx.root.dataset.progress = String((Number(ctx.root.dataset.progress) || 0) + 1);
 }
 
 /* ---------- Building blocks for defs ---------- */
@@ -197,7 +258,11 @@ export function cornerRect(side: Side, size: number): Rect {
   return { x: z.x + (z.w - size) / 2, y: z.y + z.h - size, w: size, h: size };
 }
 
-/* ---------- Context ---------- */
+/* ---------- Context ----------
+ * The pieces marked `export` below but not listed in PLAN.md (innerOf, aim,
+ * gesture, quiet, goLive, intro, handWhenGlowing and the waits) are shared
+ * with hands.ts and project.ts only. Defs do not use them.
+ */
 
 export interface CtxParts {
   req: ActivityRequest;
@@ -215,13 +280,15 @@ export interface CtxParts {
 export interface CtxHandle {
   ctx: ActivityCtx;
   assisted(): boolean;
+  /** The jobs drawn so far. */
+  jobs(): string[];
 }
 
 /**
  * What the helpers share with the frame, per activity. Keyed by the root
  * element, because defs may wrap the ctx in a copy (`{ ...ctx, hintAt }`).
  */
-interface Inner {
+export interface Inner {
   hand: DemoHand;
   /** Choices tapped before any helper was listening to them (the entrance), oldest first. */
   early: Array<{ el: HTMLElement; point: Point; at: number }>;
@@ -231,6 +298,10 @@ interface Inner {
   gesture: number;
   /** The "this is how" gesture at the start has been offered. */
   introDone: boolean;
+  /** Nobody answered the last thing the game had to do itself: the next help comes sooner. */
+  away: boolean;
+  /** How many times in a row the game had to do it itself. From the second on it finishes a whole step in one go. */
+  alone: number;
   /** A demonstration (demoTap/demoAt/demoHold/demoSweep) is running: its token, or 0. */
   demo: number;
   /** Clock time after which a demonstration that never settled no longer blocks gestures. */
@@ -239,11 +310,52 @@ interface Inner {
   demoRun(run: () => Promise<void>, longest: number): Promise<void>;
 }
 const inners = new WeakMap<HTMLElement, Inner>();
-const innerOf = (ctx: ActivityCtx): Inner | undefined => inners.get(ctx.root);
+export const innerOf = (ctx: ActivityCtx): Inner | undefined => inners.get(ctx.root);
+
+/** Idle time before each kind of help once the last thing had to be done for them. */
+const AWAY_WAIT = 2500;
+/** With nobody there the stop still goes on, without the full wait at every step. */
+export const patience = (ctx: ActivityCtx, wait: number): number => (innerOf(ctx)?.away ? Math.min(wait, AWAY_WAIT) : wait);
+/** Somebody is there after all: full patience again. */
+export function present(ctx: ActivityCtx): void {
+  const i = innerOf(ctx);
+  if (!i) return;
+  i.away = false;
+  i.alone = 0;
+}
+/** The game did something itself and nobody joined in. */
+export function nobody(ctx: ActivityCtx): void {
+  const i = innerOf(ctx);
+  if (!i) return;
+  i.away = true;
+  i.alone += 1;
+}
+
+/**
+ * While the player's own character is on the stage it *is* them: the small one
+ * in their corner steps aside, so there are never two of the same. Call the
+ * answer to bring it back for the celebration; without that the one on the
+ * stage takes the applause.
+ */
+export function stepAside(ctx: ActivityCtx): () => Promise<void> {
+  const corner = ctx.actorChar;
+  if (!corner) return () => Promise.resolve();
+  void animate(corner, [{ opacity: 1 }, { opacity: 0 }], { duration: 400 }, ctx.scope);
+  const face = corner.parentElement;
+  if (face) face.style.visibility = 'hidden';
+  return () => {
+    if (face) face.style.visibility = '';
+    return animate(corner, [{ opacity: 0 }, { opacity: 1 }], { duration: 400 }, ctx.scope);
+  };
+}
 let gestures = 0;
 
 /** An early tap is kept this long (design ms) for a helper that starts listening. */
 const EARLY_KEEP = 1500;
+/** The kinds of target whose taps are kept for a helper that is not listening yet. */
+const EARLY = '[data-tap="choice"], [data-tap="tool"], [data-tap="part"]';
+/** The waiting player's help comes at most this often (real ms scaled like idle time). */
+const HELP_EVERY = 1000;
 /** With no input at all, the hand shows how this long (idle ms) after the choices go live. */
 const INTRO_AFTER = 2000;
 
@@ -251,7 +363,7 @@ const INTRO_AFTER = 2000;
  * Where the hand taps an element: low and towards the side the hand hangs
  * from, so the finger never covers the letter, number or picture on it.
  */
-function aim(root: HTMLElement, target: Element, c: Point): Point {
+export function aim(root: HTMLElement, target: Element, c: Point): Point {
   const o = root.getBoundingClientRect();
   const u = o.width / FIELD.w || 1;
   const r = target.getBoundingClientRect();
@@ -263,7 +375,7 @@ function aim(root: HTMLElement, target: Element, c: Point): Point {
 }
 
 /** Show a gesture that a child's tap may cut short. It never interrupts a demonstration. */
-function gesture(ctx: ActivityCtx, run: (hand: DemoHand) => Promise<void>): void {
+export function gesture(ctx: ActivityCtx, run: (hand: DemoHand) => Promise<void>): void {
   const i = innerOf(ctx);
   if (!i || (i.demo && clock.now() < i.demoUntil)) return;
   gestures += 1;
@@ -274,7 +386,7 @@ function gesture(ctx: ActivityCtx, run: (hand: DemoHand) => Promise<void>): void
 }
 
 /** A child acted: a gesture still showing goes away (a demonstration never does). */
-function quiet(ctx: ActivityCtx): void {
+export function quiet(ctx: ActivityCtx): void {
   const i = innerOf(ctx);
   if (!i || !i.gesture) return;
   i.gesture = 0;
@@ -282,7 +394,7 @@ function quiet(ctx: ActivityCtx): void {
 }
 
 /** Start listening to `els`: returns the taps that landed on them before (oldest first). */
-function goLive(ctx: ActivityCtx, s: Scope, els: HTMLElement[]): Array<{ el: HTMLElement; point: Point }> {
+export function goLive(ctx: ActivityCtx, s: Scope, els: HTMLElement[]): Array<{ el: HTMLElement; point: Point }> {
   const i = innerOf(ctx);
   if (!i) return [];
   for (const e of els) i.live.add(e);
@@ -296,7 +408,7 @@ function goLive(ctx: ActivityCtx, s: Scope, els: HTMLElement[]): Array<{ el: HTM
 }
 
 /** Offer the opening "this is how" once per activity, if nobody has touched anything by then. */
-function intro(ctx: ActivityCtx, s: Scope, touched: () => boolean, show: () => void): void {
+export function intro(ctx: ActivityCtx, s: Scope, touched: () => boolean, show: () => void): void {
   const i = innerOf(ctx);
   if (!i || i.introDone) return;
   s.after(INTRO_AFTER, () => {
@@ -311,7 +423,7 @@ function intro(ctx: ActivityCtx, s: Scope, touched: () => boolean, show: () => v
  * hintAt may glow it later). It gives up once `over()` says help has moved
  * on (the demonstration started, or the task is done), or when cancelled.
  */
-function handWhenGlowing(ctx: ActivityCtx, s: Scope, target: HTMLElement, over: () => boolean): () => void {
+export function handWhenGlowing(ctx: ActivityCtx, s: Scope, target: HTMLElement, over: () => boolean): () => void {
   let tries = 0;
   let cancelled = false;
   const check = (): void => {
@@ -337,7 +449,7 @@ function handWhenGlowing(ctx: ActivityCtx, s: Scope, target: HTMLElement, over: 
  * its promise somehow never settles, this delivers it anyway (design ms,
  * comfortably after the hand's own press).
  */
-const DEMO_FALLBACK = 3200;
+export const DEMO_FALLBACK = 3200;
 
 export function createCtx(p: CtxParts): CtxHandle {
   const { req, def, scope, root, fx } = p;
@@ -356,8 +468,16 @@ export function createCtx(p: CtxParts): CtxHandle {
     a.node.classList.add('act-portrait--actor');
     a.node.style.left = U(ra.x);
     a.node.style.top = U(ra.y);
-    const h = portrait(helper, 92, req.decor);
-    const rh = cornerRect(sideOf(helper), 92);
+    // The teammate's character is wide awake and can be tapped to help. In a solo ride nobody is
+    // there to tap it: it stays a companion who gives the hints.
+    const size = req.solo ? 92 : 98;
+    const h = portrait(helper, size, req.decor, req.solo ? 'div' : 'button');
+    const rh = cornerRect(sideOf(helper), size);
+    if (!req.solo) {
+      h.node.dataset.tap = 'helper';
+      h.char.classList.add('is-ready');
+      onTap(h.node, () => help(), scope);
+    }
     h.node.classList.add('act-portrait--helper');
     h.node.style.left = U(rh.x);
     h.node.style.top = U(rh.y);
@@ -380,7 +500,7 @@ export function createCtx(p: CtxParts): CtxHandle {
     });
     return pr;
   };
-  const inner: Inner = { hand: p.hand, early: [], live: new Set(), gesture: 0, introDone: false, demo: 0, demoUntil: 0, demoRun };
+  const inner: Inner = { hand: p.hand, early: [], live: new Set(), gesture: 0, introDone: false, away: false, alone: 0, demo: 0, demoUntil: 0, demoRun };
   inners.set(root, inner);
   scope.add(() => inners.delete(root));
   // The entrance: a choice tapped before its helper listens is answered at once with a press,
@@ -389,7 +509,7 @@ export function createCtx(p: CtxParts): CtxHandle {
     root,
     'pointerdown',
     (ev: PointerEvent) => {
-      const t = ev.target instanceof Element ? ev.target.closest('[data-tap="choice"]') : null;
+      const t = ev.target instanceof Element ? ev.target.closest(EARLY) : null;
       if (!(t instanceof HTMLElement) || !root.contains(t) || inner.live.has(t)) return;
       if (t.dataset.used === 'true' || t.classList.contains('is-wrong')) return;
       if (inner.early.some((e) => e.el === t)) return;
@@ -439,6 +559,100 @@ export function createCtx(p: CtxParts): CtxHandle {
     }
   };
 
+  /* ---------- The waiting player's job ---------- */
+  let helpFn: HelpFn | null = null;
+  let stepHelp: HelpFn | null = null;
+  const bunting = helper && !req.solo ? makeBunting(root, sideOf(helper), scope) : null;
+  let work: Element | Point | null = null;
+  let helps = 0;
+  let helpedAt = -Infinity;
+  const drawn: string[] = [];
+
+  const workPoint = (): Point => {
+    if (work instanceof Element) return work.isConnected ? centreOf(work) : { x: FIELD.w / 2, y: 230 };
+    return work ?? { x: FIELD.w / 2, y: 230 };
+  };
+
+  const send: HelpMoment['send'] = async (markup, o = {}) => {
+    const size = o.size ?? 44;
+    const node = sprite(markup, size, size, 0.5, 0.5);
+    node.classList.add('act-gift');
+    fx.append(node);
+    const a = helperNode ? centreOf(helperNode) : { x: FIELD.w / 2, y: 310 };
+    const b = o.to ?? workPoint();
+    const t = (q: Point, k: number): string => `translate(${U(q.x)}, ${U(q.y)}) scale(${k})`;
+    const mid = { x: (a.x + b.x) / 2, y: Math.max(CONTENT_TOP, Math.min(a.y, b.y) - 34) };
+    await animate(
+      node,
+      motion.reduced
+        ? [{ transform: t(b, 1), opacity: 0 }, { transform: t(b, 1), opacity: 1 }]
+        : [{ transform: t(a, 0.5), opacity: 0 }, { transform: t(mid, 1), opacity: 1, offset: 0.5 }, { transform: t(b, 1), opacity: 1 }],
+      { duration: 640, easing: EASE },
+      scope,
+    );
+    if (!o.stay) void animate(node, [{ opacity: 1 }, { opacity: 0 }], { duration: 500 }, scope).then(() => node.remove());
+    return node;
+  };
+
+  /** What helping looks like unless the activity says otherwise. */
+  const defaultHelp: HelpFn = ({ player, to }) => {
+    if (player === 'p2') {
+      // The truck's lights shine a soft pool of light on the work.
+      audio.sfx('chime2', { gain: 0.6 });
+      helperChar?.classList.add('is-lit');
+      scope.after(1300, () => helperChar?.classList.remove('is-lit'), 'anim');
+      const pool = el('div', { class: 'act-pool' });
+      pool.style.left = U(to.x);
+      pool.style.top = U(to.y);
+      fx.prepend(pool);
+      void animate(pool, [{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 1, offset: 0.65 }, { opacity: 0 }], { duration: 1600 }, scope).then(() => pool.remove());
+    } else {
+      // Sparkles from the unicorn's horn settle round the work.
+      audio.sfx('sparkle', { gain: 0.7 });
+      const c = helperChar ? centreOf(helperChar) : to;
+      for (let i = 0; i < 5; i += 1) {
+        const a = (i / 5) * Math.PI * 2;
+        fly({ x: c.x + 24, y: c.y - 28 }, { x: to.x + Math.cos(a) * 44, y: to.y + Math.sin(a) * 34 }, 18 + (i % 2) * 6, 900, i * 70, 40);
+      }
+    }
+  };
+
+  /** A little tune from the corner: two hops and three notes. */
+  const singAlong: HelpFn = ({ from }) => {
+    audio.sfx(helper === 'p2' ? 'chime2' : 'sparkle', { gain: 0.6 });
+    if (helperChar) scope.after(420, () => void bounce(helperChar as HTMLElement, scope, 0.8), 'anim');
+    (['pink', 'aqua', 'yellow'] as const).forEach((c, i) => {
+      const node = sprite(tuneSvg(c), 24, 27, 0.5, 0.5);
+      node.style.opacity = '0';
+      fx.append(node);
+      const x = from.x - 30 + i * 30;
+      const t = (up: number): string => `translate(${U(x + (motion.reduced ? 0 : up * 0.16))}, ${U(from.y - 48 - (motion.reduced ? 0 : up))})`;
+      void animate(node, [{ transform: t(0), opacity: 0 }, { transform: t(14), opacity: 1, offset: 0.3 }, { transform: t(44), opacity: 0 }], { duration: 1200, delay: i * 180, easing: EASE_OUT }, scope).then(() => node.remove());
+    });
+  };
+
+  function help(): void {
+    if (!helper || !helperNode || !helperChar) return;
+    // Mashing it is fine: it answers about once a second.
+    const now = performance.now();
+    if (now - helpedAt < ms(HELP_EVERY)) return;
+    helpedAt = now;
+    helps += 1;
+    root.dataset.helps = String(helps);
+    void press(helperNode, scope);
+    void bounce(helperChar, scope, 0.7);
+    const moment: HelpMoment = { player: helper, n: helps, from: centreOf(helperNode), to: workPoint(), send };
+    // Never the same trick twice running: hand something over, light up the work, sing along.
+    const own = stepHelp ?? helpFn;
+    const tricks: HelpFn[] = own ? [own, defaultHelp, singAlong] : [defaultHelp, singAlong];
+    try {
+      tricks[(helps - 1) % tricks.length](moment);
+      bunting?.add();
+    } catch (err) {
+      if (import.meta.env.DEV) console.error('[activities] the helper failed', err);
+    }
+  }
+
   const ctx: ActivityCtx = {
     req,
     owner,
@@ -471,6 +685,7 @@ export function createCtx(p: CtxParts): CtxHandle {
     },
 
     hintAt(target) {
+      work = target;
       const to = centreOf(target);
       const land = (): void => {
         if (scope.alive) target.classList.add('is-hint');
@@ -560,15 +775,32 @@ export function createCtx(p: CtxParts): CtxHandle {
         const y0 = 250 - (i % 2) * 16;
         fly({ x, y: y0 }, { x: x + (i - 2) * 6, y: y0 - 70 }, 20 + (i % 2) * 6, 1300, i * 90);
       });
+      bunting?.wave();
       if (actorChar) await bounce(actorChar, scope, 1);
       else await scope.wait(520);
     },
 
     sparkles,
     centreOf,
+
+    onHelp(fn, forStep = false) {
+      if (forStep) stepHelp = fn;
+      else helpFn = fn;
+    },
+    focus(target) {
+      work = target;
+    },
+    draw(jobs) {
+      const job = drawJob(jobs, [...(req.recentJobs ?? []), ...drawn], p.rng);
+      drawn.push(job);
+      return job;
+    },
+    keep(patch) {
+      req.keep?.(patch);
+    },
   };
 
-  return { ctx, assisted: () => assisted };
+  return { ctx, assisted: () => assisted, jobs: () => [...drawn] };
 }
 
 /* ---------- Interaction helpers ---------- */
@@ -579,10 +811,10 @@ export function createCtx(p: CtxParts): CtxHandle {
  *   2 misses or 8 s idle  the teammate's character hints, the answer glows and the hand taps it
  *   1 more miss or 8 s    "Let's do it together": the hand does it, and it counts
  */
-const HINT_AFTER = 8000;
-const DEMO_AFTER = 8000;
+export const HINT_AFTER = 8000;
+export const DEMO_AFTER = 8000;
 /** After a demonstration in tapEach, the child gets this long before the hand does the next one. */
-const DEMO_NEXT = 900;
+export const DEMO_NEXT = 900;
 
 export interface ChooseOpts {
   /** Idle time before the hint, and again before the demonstration (design ms). */
@@ -623,7 +855,7 @@ export function chooseOne(
 
     const armIdle = (): void => {
       cancelIdle();
-      if (!done) cancelIdle = s.after(idle, escalate);
+      if (!done) cancelIdle = s.after(patience(ctx, idle), escalate);
     };
 
     const finish = async (): Promise<void> => {
@@ -644,6 +876,7 @@ export function chooseOne(
       done = true;
       cancelIdle();
       cancelHintHand();
+      if (!touched) nobody(ctx);
       ctx.markAssisted();
       ctx.caption('together');
       // The answer is taken under the finger; a wrapped demoTap without onPress, or a hand
@@ -676,6 +909,7 @@ export function chooseOne(
     const tapped = (c: { el: HTMLButtonElement; correct: boolean }, early: boolean): void => {
       if (done || wobbling.has(c.el) || c.el.classList.contains('is-wrong')) return;
       touched = true;
+      present(ctx);
       quiet(ctx);
       if (c.correct) {
         void finish();
@@ -761,7 +995,7 @@ export function tapEach(
     const left = (): HTMLButtonElement[] => targets.filter((t) => !used.has(t));
     const armIdle = (wait: number): void => {
       cancelIdle();
-      if (!done) cancelIdle = s.after(wait, onIdle);
+      if (!done) cancelIdle = s.after(patience(ctx, wait), onIdle);
     };
     const nextWait = (): number => (help === 2 ? DEMO_NEXT : help === 1 ? DEMO_AFTER : idle);
 
@@ -810,6 +1044,7 @@ export function tapEach(
       if (help === 1) ctx.caption('together');
       help = 2;
       showing = true;
+      nobody(ctx);
       ctx.markAssisted();
       // "Let's do it together": the hand loads every one still needed in one go, each
       // taken under the finger (the child may join in; ones she takes are skipped).
@@ -851,6 +1086,7 @@ export function tapEach(
 
     const take = (t: HTMLButtonElement, pressed: boolean): void => {
       if (done || used.has(t)) return;
+      present(ctx);
       quiet(ctx);
       if (!pressed) void press(t, s);
       // Spare ones still answer the finger, but only `need` are taken.
@@ -1029,7 +1265,10 @@ export function pickAny(ctx: ActivityCtx, options: HTMLButtonElement[], opts: Pi
     const pick = (i: number, byGame: boolean): void => {
       // Tapping the same one again changes nothing, so mashing cannot hold the scene open.
       if (done || locked || i === picked) return;
-      if (!byGame) quiet(ctx);
+      if (!byGame) {
+        present(ctx);
+        quiet(ctx);
+      } else nobody(ctx);
       cancelShow();
       cancelAuto();
       cancelSettle();
@@ -1075,14 +1314,14 @@ export function pickAny(ctx: ActivityCtx, options: HTMLButtonElement[], opts: Pi
       () => picked >= 0 || done,
       () => gesture(ctx, (hand) => hand.sweep(options.map((o) => aim(ctx.root, o, ctx.centreOf(o))))),
     );
-    cancelShow = s.after(HINT_AFTER, () => {
+    cancelShow = s.after(patience(ctx, HINT_AFTER), () => {
       if (picked >= 0 || !options[auto]) return;
       gesture(ctx, (hand) => {
         const c = aim(ctx.root, options[auto], ctx.centreOf(options[auto]));
         return hand.tap(c.x, c.y);
       });
     });
-    cancelAuto = s.after(HINT_AFTER + 6000, () => {
+    cancelAuto = s.after(patience(ctx, HINT_AFTER) + patience(ctx, 6000), () => {
       if (picked >= 0 || !options[auto]) return;
       let given = false;
       const give = (): void => {

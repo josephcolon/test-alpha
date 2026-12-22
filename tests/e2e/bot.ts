@@ -10,6 +10,24 @@
  * The bot reads the hooks on <html> (data-phase, data-turn, data-pos,
  * data-stars, data-scene, data-solo, data-resting) and the live buttons
  * ([data-tap], [data-correct]) and never uses window.__rh.dispatch.
+ *
+ * Inside an activity the bot needs no special case per activity, only these
+ * attributes (set by src/activities/kit.ts, hands.ts and project.ts):
+ *
+ *   data-tap="choice"  a question's answer; data-correct="true|false"
+ *   data-tap="hold"    the shared breath's buttons
+ *   data-tap="tool"    work: tap until it has data-done="true"
+ *   data-tap="part"    tap once: it goes to its place (data-done="true")
+ *   data-tap="region"  tap to fill; data-filled turns from "false" to "true"
+ *   data-tap="swatch"  optional: what the next region is filled with
+ *   data-tap="done"    ends open-ended making
+ *   data-tap="helper"  the waiting player's character: never needed, always harmless
+ *   on .act-root:      data-step / data-steps / data-step-id  where the project is
+ *                      data-progress  goes up with every bit of work (stall detection)
+ *                      data-helps     how often the helper has helped
+ *
+ * Any other data-tap kind is simply tapped. Order of play: choices, then
+ * tools, parts, unfilled regions, then done.
  */
 import { expect, type Page, type TestInfo } from '@playwright/test';
 import type { GameState, PlayerId } from '../../src/core/types';
@@ -220,6 +238,12 @@ export interface ActivityInfo {
   /** Choices the game has marked wrong (wobbled and faded). */
   marked: number;
   holds: string[];
+  /** The next kind of hands-on work there is ('' when none). */
+  work: '' | 'tool' | 'part' | 'region' | 'done';
+  /** Colours or cloths on offer. */
+  swatches: number;
+  /** The waiting player's character can be tapped. */
+  helper: boolean;
   others: string[];
   /** Changes whenever the activity visibly moves on (for stuck detection). */
   signature: string;
@@ -248,20 +272,46 @@ export async function readActivity(page: Page): Promise<ActivityInfo | null> {
       root.querySelectorAll('.is-wrong').length,
       root.querySelectorAll('.is-hint, .rh-glow').length,
       root.querySelectorAll('[disabled]').length,
+      (root.querySelector('.act-root') as HTMLElement | null)?.dataset.progress ?? '',
+      (root.querySelector('.act-root') as HTMLElement | null)?.dataset.step ?? '',
       (document.querySelector('.rh-caption') as HTMLElement | null)?.textContent ?? '',
     ].join('|');
+    const kind = (k: string): HTMLElement[] => all.filter((b) => b.dataset.tap === k && b.dataset.done !== 'true');
+    const known = ['choice', 'hold', 'tool', 'part', 'region', 'swatch', 'done', 'helper'];
+    const work = kind('tool').length
+      ? 'tool'
+      : kind('part').length
+        ? 'part'
+        : kind('region').some((b) => b.dataset.filled !== 'true')
+          ? 'region'
+          : kind('done').length
+            ? 'done'
+            : '';
     return {
       id,
       state,
+      work: work as ActivityInfo['work'],
+      swatches: kind('swatch').length,
+      helper: kind('helper').length > 0,
       right: choice.filter((b) => b.dataset.correct === 'true').length,
       wrong: choice.filter((b) => b.dataset.correct === 'false').length,
       choices: choice.length,
       marked: root.querySelectorAll('[data-tap="choice"].is-wrong').length,
       holds: all.filter((b) => b.dataset.tap === 'hold').map((b) => b.dataset.player ?? ''),
-      others: [...new Set(all.map((b) => b.dataset.tap ?? '').filter((t) => t !== 'choice' && t !== 'hold'))],
+      others: [...new Set(all.map((b) => b.dataset.tap ?? '').filter((t) => !known.includes(t)))],
       signature: sig,
     };
   });
+}
+
+/** One bit of hands-on work, whatever the activity: null when there is none to do. */
+export async function tapWork(page: Page, info: ActivityInfo, rng: BotRng, colourful = false): Promise<TapResult | null> {
+  if (!info.work) return null;
+  const scope = `[data-activity="${info.id}"]`;
+  // Now and then another colour first; changing one's mind is part of it.
+  if (info.work === 'region' && info.swatches > 0 && colourful && rng.chance(0.4)) return tap(page, `${scope} [data-tap="swatch"]`, { nth: rng.int(0, info.swatches - 1) });
+  const left = info.work === 'region' ? '[data-filled="false"]' : ':not([data-done="true"])';
+  return tap(page, `${scope} [data-tap="${info.work}"]${left}`, { nth: colourful ? rng.int(0, 5) : 0, jitter: [rng.next(), rng.next()] });
 }
 
 /* ---------- The trip ---------- */
@@ -274,7 +324,7 @@ export interface TripOptions {
   seed?: number;
   /** Fail if nothing visibly changes for this long (default 30 s). */
   stallMs?: number;
-  /** Fail if the trip has not rested after this long (default 200 s). */
+  /** Fail if the trip has not rested after this long (default 240 s). */
   maxMs?: number;
   /** Stop at this phase instead of the rest. */
   until?: string;
@@ -308,13 +358,12 @@ const POLL_MS = 100;
 export async function playTrip(page: Page, opts: TripOptions): Promise<TripLog> {
   const rng = botRng(opts.seed ?? 1);
   const stallMs = opts.stallMs ?? 30_000;
-  const maxMs = opts.maxMs ?? 200_000;
+  const maxMs = opts.maxMs ?? 240_000;
   const until = opts.until ?? 'rest';
   const present = (p: string): boolean => !opts.solo || opts.solo === p;
   const log: TripLog = { phases: [], phaseTrail: [], activities: [], wrongTaps: {}, offeredWrong: [], taps: 0, covered: [], ms: 0 };
   const t0 = Date.now();
   const rideIndex = { p1: rng.int(0, 2), p2: rng.int(0, 2) };
-  const keepsakeIndex = rng.int(0, 2);
   const held = new Set<number>();
   let wronged = ''; // key of the activity visit whose deliberate wrong tap the game has answered
   let wrongTries = 0;
@@ -367,7 +416,10 @@ export async function playTrip(page: Page, opts: TripOptions): Promise<TripLog> 
       const t = Date.now();
       await opts.onPoll(h);
       lastChange += Date.now() - t;
+      const polled = h.phase;
       h = await hooks(page);
+      // The scene moved on meanwhile: let the caller see the new one too, before the trip may end on it.
+      if (h.phase !== polled) continue;
     }
     if (log.phaseTrail[log.phaseTrail.length - 1] !== h.phase) {
       log.phaseTrail.push(h.phase);
@@ -414,6 +466,8 @@ export async function playTrip(page: Page, opts: TripOptions): Promise<TripLog> 
         if (present(h.turn)) note(await tapHalf(page, h.turn, rng), `hop ${h.turn}`);
         break;
       }
+      // The phase is still called keepsake: it opens the treehouse, which is played like any activity.
+      case 'keepsake':
       case 'activity': {
         const info = await readActivity(page);
         if (!info) break;
@@ -437,7 +491,12 @@ export async function playTrip(page: Page, opts: TripOptions): Promise<TripLog> 
         }
         if (info.wrong > 0 && !log.offeredWrong.includes(info.id)) log.offeredWrong.push(info.id);
         const jitter: [number, number] = [rng.next(), rng.next()];
-        if (opts.mode === 'wrong' && wronged !== visit && info.state === 'play' && (info.wrong > 0 || info.marked > 0)) {
+        // The waiting player helps now and then. It must never change the owner's turn.
+        if (opts.mode === 'random' && info.helper && rng.chance(0.15)) note(await tap(page, `${scope} [data-tap="helper"]`), `help ${info.id}`);
+        const doneNow = info.work === 'done' && (opts.mode !== 'random' || rng.chance(0.4));
+        if (doneNow) {
+          note((await tapWork(page, info, rng)) ?? { ok: false, note: 'missing' }, `done ${info.id}`);
+        } else if (opts.mode === 'wrong' && wronged !== visit && info.state === 'play' && (info.wrong > 0 || info.marked > 0)) {
           // Wrong first: tap one wrong choice until the game answers it (a tap while the choices
           // are still arriving counts as pressed early, not as a miss), then play right.
           if (info.marked > 0 || wrongTries >= 12) {
@@ -452,6 +511,8 @@ export async function playTrip(page: Page, opts: TripOptions): Promise<TripLog> 
           note(await tap(page, `${scope} [data-tap="choice"]:not(.is-wrong)`, { nth: rng.int(0, info.choices - 1), jitter }), `random ${info.id}`);
         } else if (info.right > 0) {
           note(await tap(page, `${scope} [data-tap="choice"][data-correct="true"]`, { nth: rng.int(0, info.right - 1), jitter }), `right ${info.id}`);
+        } else if (info.work) {
+          note((await tapWork(page, info, rng, opts.mode === 'random')) ?? { ok: false, note: 'missing' }, `${info.work} ${info.id}`);
         } else if (info.others.length) {
           note(await tap(page, `${scope} [data-tap="${info.others[0]}"]`), `${info.others[0]} ${info.id}`);
         }
@@ -465,12 +526,6 @@ export async function playTrip(page: Page, opts: TripOptions): Promise<TripLog> 
           sig += `|${st}`;
           if (st === 'home') note(await tap(page, `[data-tap="go"][data-player="${who}"]`), `home ${who}`);
         }
-        break;
-      }
-      case 'keepsake': {
-        const who = await page.evaluate(() => document.querySelector('.rh-keepsake-card[data-player]')?.getAttribute('data-player') ?? null);
-        sig += `|${who}`;
-        if (who && present(who)) note(await tap(page, '[data-tap="keepsake"]', { nth: opts.mode === 'random' ? keepsakeIndex : 0 }), `keepsake ${who}`);
         break;
       }
       default:
@@ -512,7 +567,7 @@ export async function expectTripShape(page: Page, opts: { solo?: PlayerId; style
   expect(owners).toEqual(opts.solo ? [opts.solo, opts.solo, opts.solo, opts.solo, opts.solo] : ['p2', 'p1', 'p2', 'p1', 'both']);
   expect(trip.stars[4].activityId, 'the fifth star is the breath').toBe('breath');
   const own = trip.stars.slice(0, 4);
-  if (opts.style === 'cozy') expect(own.map((x) => x.kind)).toEqual(['delight', 'delight', 'delight', 'delight']);
+  // Cozy trips mix delights with making-first learning stops: trips.spec.ts holds each trip to the exact plan, plan.test.ts the plan to the rule.
   if (opts.style === 'school') expect(own.map((x) => x.kind)).toEqual(['learning', 'learning', 'learning', 'learning']);
   if (opts.style === 'mixed') {
     for (const p of opts.solo ? [opts.solo] : (['p1', 'p2'] as const)) {

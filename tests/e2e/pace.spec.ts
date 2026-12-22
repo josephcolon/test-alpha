@@ -7,7 +7,7 @@
  *   RH_PACE=1 npx playwright test pace --trace off --workers 2
  *   RH_PACE=1 RH_PACE_SEEDS=3,4,5 RH_PACE_OUT=pace.json npx playwright test pace --trace off
  *
- * The child-speed player (PLAN.md section 1 asks for 5-7 minutes):
+ * The child-speed player (PLAN.md section 1 asks for 8-10 minutes):
  *   - buckles up 1.5-3 s after the title is up, picks a ride 2-4 s after the picker opens;
  *   - taps GO 1.5-3 s after it glows;
  *   - hops at counting pace, a tap every 0.7-1.2 s, the first 0.7-1.2 s after the roll is shown;
@@ -15,10 +15,10 @@
  *     a tap-many activity (loading crates, scrubbing, tipping, painting) come at counting pace;
  *   - makes one wrong tap first in 30% of activities that offer one;
  *   - holds the breath button 2-4 s after it glows and lets go when the lantern floats up;
- *   - taps the arrival buttons 2 s after they glow, and a keepsake 2-4 s after the card opens.
+ *   - taps the arrival buttons 2 s after they glow, and builds the treehouse at the pace of a stop.
  */
 import { expect, test } from '@playwright/test';
-import { botRng, gameState, hooks, openGame, readActivity, release, tap, tapHalf, type BotRng } from './bot';
+import { botRng, gameState, hooks, openGame, readActivity, release, tap, tapHalf, tapWork, type BotRng } from './bot';
 
 const SEEDS = (process.env.RH_PACE_SEEDS ?? '3,4,5').split(',').map(Number);
 const MANY_TAPS = new Set(['load-truck', 'car-wash', 'dump-it', 'rainbow']);
@@ -138,6 +138,7 @@ test.describe('pace @pace', () => {
             }
             break;
           }
+          case 'keepsake':
           case 'activity': {
             const info = await readActivity(page);
             if (!info) break;
@@ -170,8 +171,8 @@ test.describe('pace @pace', () => {
               }
               break;
             }
-            if (info.state !== 'play' || info.choices === 0) break;
-            const many = MANY_TAPS.has(info.id) && actCount > 0;
+            if (info.state !== 'play' || (info.choices === 0 && !info.work)) break;
+            const many = actCount > 0 && (MANY_TAPS.has(info.id) || info.work === 'tool' || info.work === 'region');
             const [lo, hi] = many ? [700, 1200] : [2000, 4000];
             if (!schedule(`act-${visit}-${actCount}-${info.marked}`, lo, hi)) break;
             if (wrongPlan && !wrongDone && info.wrong > 0) {
@@ -185,6 +186,8 @@ test.describe('pace @pace', () => {
             } else if (info.right > 0) {
               const r = await tap(page, `${scope} [data-tap="choice"][data-correct="true"]`, { nth: rng.int(0, info.right - 1), jitter: [rng.next(), rng.next()] });
               if (r.ok) actCount++;
+            } else if (info.work) {
+              if ((await tapWork(page, info, rng, true))?.ok) actCount++;
             }
             done();
             break;
@@ -195,13 +198,6 @@ test.describe('pace @pace', () => {
             const st = await page.getAttribute(`[data-tap="go"][data-player="${who}"]`, 'data-state').catch(() => null);
             if (st === 'home' && schedule(`home-${who}`, 2000, 2000)) {
               await tap(page, `[data-tap="go"][data-player="${who}"]`);
-              done();
-            }
-            break;
-          }
-          case 'keepsake': {
-            if ((await page.$('[data-tap="keepsake"]')) && schedule('keepsake', 2000, 4000)) {
-              await tap(page, '[data-tap="keepsake"]', { nth: rng.int(0, 2) });
               done();
             }
             break;

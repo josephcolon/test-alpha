@@ -4,7 +4,7 @@ A calm, cooperative board game for two small players sharing one phone held side
 
 **Play it:** https://josephcolon.github.io/road-home/ (open it in Safari on the iPhone, then add it to the Home Screen as described below).
 
-A unicorn (player one) and a truck (player two) travel together along a winding road to their house. They take turns to roll and hop, stop at five stars for tiny activities, and always arrive together. Nobody can lose, there is no score, and one trip takes five to seven minutes. After the trip the game says goodnight by itself, which makes it easier to put the phone down.
+A unicorn (player one) and a truck (player two) travel together along a winding road to their house. They take turns to roll and hop, stop at five stars for little projects, and always arrive together. Nobody can lose, there is no score, and one trip takes about eight minutes, up to ten when the players take their time. After the trip the game says goodnight by itself, which makes it easier to put the phone down.
 
 The game works fully offline once it has been opened one time, makes no network calls while it runs, and collects nothing.
 
@@ -32,9 +32,20 @@ While you are in the Guided Access options you can also switch off the volume bu
 
 - Each player buckles up by tapping their own big button at their end of the phone. The first time, each chooses a ride with one tap.
 - The banner shows whose turn it is. That player taps **GO**, sees their roll, then taps once for every hop. The game counts along.
-- Five stars wait along the road. Each star belongs to one player (the game says which), and the last one is for both. A star opens a ten to twenty second activity. A wrong tap just wobbles; if someone is stuck, the answer glows and then the game shows how. The star is always won.
+- Five stars wait along the road. Each star belongs to one player (the game says which), and the last one is for both. A star opens a little project of about a minute (see below). A wrong tap just wobbles; if someone is stuck, the answer glows and then the game shows how. The star is always won.
 - At home, the truck goes into the garage, the unicorn goes to its stable, the windows light up, and that is the end. There is deliberately no "play again" button for children.
 - If only one player is there, they can buckle up, wait a moment and tap again to ride solo; the other character comes along and takes its own turns.
+
+- Before the goodnight, one more piece goes up on the treehouse in the garden: player two picks it and fixes it on, player one paints it, and both light it.
+
+### What there is to do
+
+- **Player two fixes and builds.** Repair visitors in the shop (undo bolts, change a wheel, patch a tyre, fit gears under a screwed-down lid), build a birdhouse, boat, wagon or ramp at the workbench with saw, sander, hammer and screwdriver, or fit new parts to their own truck and paint it. There are also cargo to load, a hill to dig and shape, a car wash, a garage of colours, and their own name to build on a number plate.
+- **Player one dresses and makes.** Dress the unicorn or a storybook friend in any shape, colour, pattern and trim; mix paints and dip clothes in them; print cloth with their own stamps; paint a rainbow. The letter, word, sum and pattern stops end in something made as well: gems set on a cape, a painted bridge, a party cake, a crown.
+- **Whoever is waiting has a small job too**: tapping their own character in the corner hands things over, lights up the work or plays a little tune, and hangs a flag on a string of bunting. It never changes what the other player is doing.
+- **What they make stays.** Clothes and truck parts are worn on every trip. The last things from the workbench, the hill, the bridge, the wooden toy and a dressed friend turn up on the board and at home, and the treehouse grows from trip to trip.
+
+Every trip has at least one fixing or building stop for player two and one dressing, cloth or paint stop for player one (on *School* trips that can be the gem or crown stop), and in the usual *Mixed* style no stop comes back on the very next trip. If the app is closed in the middle of a trip, it picks up at the same place for half an hour.
 
 Everything is shown with pictures and a pointing hand as well as sound, so the game can be played on mute.
 
@@ -43,7 +54,7 @@ Everything is shown with pictures and a pointing hand as well as sound, so the g
 Hold the small **lock** at the top centre of the screen for three seconds. Children are unlikely to find it by accident. Inside you can set:
 
 - **Players**: the two names and which end of the phone each one sits at.
-- **Ride style**: *Cozy* (playful activities only), *Mixed* (one learning and one playful star each; the default) or *School* (learning activities only). The last star is always a slow shared breath.
+- **Ride style**: *Cozy* (playful and making activities, no letters, words or sums), *Mixed* (one learning and one playful star each; the default) or *School* (learning activities only). The last star is always a slow shared breath.
 - **Level** for each player: *auto* (the game gently steps up after three unaided answers in a row and down after two helped ones) or a fixed level. Levels are never shown to children.
 - **This week at school**: add a letter that has been taught, type a new sight word, and choose sums to 5 or to 10. Activities only use what is listed here.
 - **Sound**: voice, effects and music switches. Music is off unless you turn it on.

@@ -13,8 +13,8 @@ export const LEVEL_MAX = 3;
 export const STREAK_TO_STEP_UP = 3;
 /** Assisted completions since the last level change that step a skill down. */
 export const ASSISTS_TO_STEP_DOWN = 2;
-/** How many recently played activities are remembered per player. */
-export const RECENT_KEPT = 6;
+/** How many recently played activities are remembered per player: about six trips' worth. */
+export const RECENT_KEPT = 12;
 
 export function newSkill(): SkillState {
   return { level: LEVEL_MIN, streak: 0, assists: 0 };
@@ -66,7 +66,9 @@ export function recordActivity(
   kind: ActivityKind,
   assisted: boolean,
 ): Progress {
-  const recent = [...(progress.recent[player] ?? []), activityId].slice(-RECENT_KEPT);
+  // The shared stop comes round on every trip, so remembering it would only push out the others.
+  const before = progress.recent[player] ?? [];
+  const recent = kind === 'both' ? before : [...before, activityId].slice(-RECENT_KEPT);
   const next: Progress = { ...progress, recent: { ...progress.recent, [player]: recent } };
   if (kind === 'learning' && settings.level[player] === 'auto') {
     const key = skillKey(player, activityId);

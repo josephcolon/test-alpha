@@ -36,9 +36,19 @@ const NOTES: Record<SfxName, string> = {
   hook: 'the crown goes on its hook',
   home: 'home together',
   pick: 'choosing a ride or keepsake',
+  ratchet: 'a bolt turns one part-turn (1 to 7)',
+  screw: 'a screw turns one part-turn (1 to 7)',
+  hammer: 'the hammer taps (1 to 7)',
+  seat: 'a screw, bolt or nail is all the way in (or out)',
+  pump: 'one push of the pump (1 to 7)',
+  sand: 'one rub',
+  snip: 'scissors',
+  brush: 'a region is painted (1 to 7)',
+  rustle: 'cloth moves',
+  fit: 'a part snaps into place',
 };
 
-const STEPS: Partial<Record<SfxName, number>> = { step: 5, count: 5, paint: 7 };
+const STEPS: Partial<Record<SfxName, number>> = { step: 5, count: 5, paint: 7, ratchet: 7, screw: 7, hammer: 7, pump: 7, brush: 7 };
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 

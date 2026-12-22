@@ -21,10 +21,18 @@ export const allDefs = (): ActivityDef[] => [...defs.values()];
 
 /** The activities as the trip planner groups them, leaving out any this week's curriculum cannot fill. */
 export function pools(): ActivityPools {
-  const out: ActivityPools = { p1: { learning: [], delight: [] }, p2: { learning: [], delight: [] }, both: [] };
+  const out: ActivityPools = {
+    p1: { learning: [], delight: [] }, p2: { learning: [], delight: [] }, both: [],
+    favourites: { p1: [], p2: [] }, nearFavourites: { p1: [], p2: [] }, cozy: { p1: [], p2: [] },
+  };
   const c = curriculum();
   for (const def of [...defs.values()].sort((a, b) => a.id.localeCompare(b.id))) {
     if (def.playable && !def.playable(c)) continue;
+    if (def.track !== 'both') {
+      if (def.favourite === true) out.favourites[def.track].push(def.id);
+      if (def.favourite === 'near') out.nearFavourites[def.track].push(def.id);
+      if (def.cozy) out.cozy[def.track].push(def.id);
+    }
     if (def.track === 'both') out.both.push(def.id);
     else if (def.kind === 'learning') out[def.track].learning.push(def.id);
     else out[def.track].delight.push(def.id);

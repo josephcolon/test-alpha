@@ -1,7 +1,8 @@
 /**
  * The shared breath (the fifth star, for both).
- * Both hold their buttons; a paper lantern swells for four seconds, then
- * drifts up for four. Twice. Nobody is checked: the picture sets the pace.
+ * Both hold their buttons; a lantern, a balloon, a bubble or a seed puff
+ * (another one each time) swells for four seconds, then drifts up for four.
+ * Twice. Nobody is checked: the picture sets the pace.
  */
 import { audio } from '../../audio';
 import { animate, EASE, motion } from '../../core/anim';
@@ -10,7 +11,8 @@ import { onHold } from '../../core/input';
 import type { PlayerId } from '../../core/types';
 import { PLAYERS } from '../../core/types';
 import { sideOf } from '../../state';
-import { haloSvg, lanternSvg } from '../draw';
+import { BREATH_THINGS, breathThingSvg, isBreathThing, puffSeedSvg } from '../breath-things';
+import { haloSvg } from '../draw';
 import { cornerRect, portrait, type ActivityDef } from '../kit';
 
 const HOME = { x: 347, y: 262 };
@@ -25,14 +27,17 @@ const def: ActivityDef = {
     const { root, scope } = ctx;
     const solo = ctx.req.solo;
 
-    // The lantern and its halo are two sprites centred on the same point.
+    const drawn = ctx.draw(BREATH_THINGS);
+    const thing = isBreathThing(drawn) ? drawn : 'lantern';
+    root.dataset.thing = thing;
+    // The floating thing and its halo are two sprites centred on the same point.
     const halo = sprite(haloSvg(), 200, 200, 0.5, 0.5);
     halo.classList.add('act-halo');
-    const lantern = sprite(lanternSvg(), 100, 130, 0.5, 62 / 130);
-    lantern.classList.add('act-lantern');
-    root.append(halo, lantern);
+    const floating = sprite(breathThingSvg(thing, ctx.rng), 100, 130, 0.5, 62 / 130);
+    floating.classList.add('act-lantern');
+    root.append(halo, floating);
     const pose = (x: number, y: number, s: number): string => `translate(${U(x)}, ${U(y)}) scale(${s})`;
-    lantern.style.transform = pose(HOME.x, HOME.y, 0.7);
+    floating.style.transform = pose(HOME.x, HOME.y, 0.7);
     halo.style.transform = pose(HOME.x, HOME.y, 0.7);
     halo.style.opacity = '0.3';
 
@@ -123,33 +128,58 @@ const def: ActivityDef = {
       });
 
     const breathe = async (last: boolean): Promise<void> => {
-      // In: the lantern swells and its glow brightens.
+      // In: it swells and its glow brightens.
       ctx.caption('breath_in');
       await ready(last ? 3500 : 6000);
       audio.sfx('breathIn');
       const small = pose(HOME.x, HOME.y, 0.7);
       const big = pose(HOME.x, HOME.y, 1.25);
       void animate(halo, [{ transform: small, opacity: 0.3 }, { transform: big, opacity: 1 }], { duration: 4000, easing: EASE }, scope);
-      void animate(lantern, [{ transform: small }, { transform: big }], { duration: 4000, easing: EASE }, scope);
+      void animate(floating, [{ transform: small }, { transform: big }], { duration: 4000, easing: EASE }, scope);
       await scope.wait(4000);
 
       // Out: it drifts up, shrinking a little. Nobody is checked for letting go.
       ctx.caption('breath_out');
       audio.sfx('breathOut');
+      letSeedsGo();
       for (const b of buttons) b.classList.remove('rh-glow');
       const up = last ? pose(SKY.x, SKY.y, 0.2) : pose(HOME.x, HOME.y - 56, 1);
       const haloUp = last ? pose(SKY.x, SKY.y, 0.26) : pose(HOME.x, HOME.y - 56, 1);
       void animate(halo, [{ transform: big, opacity: 1 }, { transform: haloUp, opacity: last ? 0.9 : 0.55 }], { duration: 4000, easing: EASE }, scope);
-      void animate(lantern, [{ transform: big }, { transform: up }], { duration: 4000, easing: EASE }, scope);
+      void animate(floating, [{ transform: big }, { transform: up }], { duration: 4000, easing: EASE }, scope);
       await scope.wait(4000);
       if (last) return;
 
       // Settle back for one more.
       ctx.caption('breath_again');
       void animate(halo, [{ transform: haloUp, opacity: 0.55 }, { transform: small, opacity: 0.3 }], { duration: 1500, easing: EASE }, scope);
-      void animate(lantern, [{ transform: up }, { transform: small }], { duration: 1500, easing: EASE }, scope);
+      void animate(floating, [{ transform: up }, { transform: small }], { duration: 1500, easing: EASE }, scope);
       await scope.wait(1500);
       for (const b of buttons) if (counts(b.dataset.player as PlayerId)) b.classList.add('rh-glow');
+    };
+
+    /** A few seeds leave the puff and drift the way it is going. Still in reduced motion. */
+    const letSeedsGo = (): void => {
+      if (thing !== 'puff' || motion.reduced) return;
+      for (let i = 0; i < 5; i += 1) {
+        const node = sprite(puffSeedSvg(), 30, 40, 0.5, 0.85);
+        const a = -1.9 + i * 0.75;
+        const x = HOME.x + 46 * Math.sin(a);
+        const y = HOME.y - 46 * Math.cos(a);
+        const at = (dx: number, dy: number, turn: number): string => `translate(${U(x + dx)}, ${U(y + dy)}) rotate(${turn}deg)`;
+        const lean = (a * 180) / Math.PI;
+        root.append(node);
+        void animate(
+          node,
+          [
+            { transform: at(0, 0, lean), opacity: 0 },
+            { transform: at(12 + i * 8, -26, lean * 0.6), opacity: 1, offset: 0.35 },
+            { transform: at(50 + i * 22, -70 - (i % 3) * 14, 12), opacity: 0 },
+          ],
+          { duration: 3600, delay: i * 80, easing: EASE },
+          scope,
+        ).then(() => node.remove());
+      }
     };
 
     ctx.caption('breath_intro');

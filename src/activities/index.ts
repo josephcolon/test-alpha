@@ -2,9 +2,11 @@
  * Public face of the activities lane. CONTRACT: the director only uses what
  * this file exports.
  */
-import type { ActivityKind, PlayerId, TripDecor, Who } from '../core/types';
+import type { ActivityKind, CreationPatch, PlayerId, TripDecor, Who } from '../core/types';
 import { cancelRunning, openActivity } from './host';
 import { kindOf, pools } from './registry';
+import { TREEHOUSE_ID } from '../core/treehouse';
+import { treehouseDef, type TreehouseHooks } from './treehouse';
 
 export interface ActivityRequest {
   activityId: string;
@@ -17,19 +19,40 @@ export interface ActivityRequest {
   seed: number;
   /** Cosmetics chosen so far this trip. */
   decor: TripDecor;
+  /** The jobs this activity drew on earlier visits, most recent last (`ctx.draw` avoids them). */
+  recentJobs?: readonly string[];
+  /** Save something a player made, at once. Called as soon as it is finished, before the celebration. */
+  keep?(patch: CreationPatch): void;
+  /** How far this very stop had come when the app was closed: it goes on from there. */
+  resume?: StopDraft | null;
+  /** Called whenever a step is finished in a stop that can go on later. */
+  saveDraft?(draft: StopDraft): void;
+}
+
+/** A stop in the middle: how many steps are done, and what the def needs to draw them. */
+export interface StopDraft {
+  step: number;
+  data: unknown;
 }
 
 export interface ActivityResult {
   /** True when the hint glow or the demonstration was needed. */
   assisted: boolean;
-  /** Cosmetics the activity produced (Decorate, Paint the rainbow, Dump it, Car wash). */
+  /** Cosmetics the activity produced (Outfit studio, Paint the rainbow, Dump it, Car wash). */
   decor?: Partial<TripDecor>;
+  /** What was made and handed back (already saved through `keep`). */
+  creations?: CreationPatch;
+  /** The jobs drawn with `ctx.draw`, to be remembered. */
+  jobs?: string[];
 }
 
 export interface ActivityPools {
   p1: { learning: string[]; delight: string[] };
   p2: { learning: string[]; delight: string[] };
   both: string[];
+  favourites: Record<PlayerId, string[]>;
+  nearFavourites: Record<PlayerId, string[]>;
+  cozy: Record<PlayerId, string[]>;
 }
 
 /** Ids of the activities that exist, grouped the way the trip planner wants them. */
@@ -50,6 +73,11 @@ export function activityKind(id: string): ActivityKind {
  */
 export function runActivity(req: ActivityRequest): Promise<ActivityResult> {
   return openActivity(req);
+}
+
+/** Build the next piece of the treehouse at home: opens over the arrival scene like an activity, and is never a star. */
+export function runTreehouse(req: Omit<ActivityRequest, 'activityId' | 'owner' | 'level'>, hooks?: TreehouseHooks): Promise<ActivityResult> {
+  return openActivity({ ...req, activityId: TREEHOUSE_ID, owner: 'both', level: 1 }, treehouseDef(hooks));
 }
 
 /** Close a running activity at once (reset, resume). Its promise resolves with assisted: true. */

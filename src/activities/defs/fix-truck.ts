@@ -1,130 +1,179 @@
 /**
- * Fix the truck (player two track, learning: shapes).
- * A box truck in the player's ride colours has one empty place, a wheel or a
- * window, shown as a dashed outline. Pick the piece that fits among two
- * (level 1) or three (levels 2-3); level 3 may offer the same shape in the
- * wrong size. The piece hops into place, the truck smiles and toots.
+ * Fix the truck (player two track, learning: shapes). A wooden toy vehicle has
+ * come apart; put it together again and take it to a friend:
+ *   shapes  the glowing gap asks for a circle, a square, a triangle ...
+ *   wheels  they go on, and are counted
+ *   nails   the hammer holds it all together
+ *   drive   off it rolls, to somebody who has been waiting for it
+ * Which vehicle, its colours and its gaps change every time (planPuzzle).
  */
 import { audio } from '../../audio';
-import { animate, EASE, motion } from '../../core/anim';
+import { animate, EASE } from '../../core/anim';
+import { fabric, piece } from '../../core/creations';
 import { el, U } from '../../core/dom';
-import { rides } from '../../state';
-import { bounce } from '../../ui/fx';
-import { FIX_TRUCK, fixHub, fixPieceSvg, fixTruckSvg, planFix, shapeExtent, SIZE_FACTOR } from '../draw-jojo-b';
-import { box, choice, chooseOne, hopBy, PLAY, row, type ActivityDef } from '../kit';
+import { bounce, popIn } from '../../ui/fx';
+import { stickerSvg } from '../draw';
+import { BLOCK_COLORS, blockSvg, friendSvg, toyColors, toySvg, toyWheelSvg } from '../draw-two';
+import { fitParts, makeNail, makePart, workAll } from '../hands';
+import { TOOL_PICTURES } from '../hands-art';
+import { box, choice, chooseOne, GAP, hopBy, PLAY, row, type ActivityDef } from '../kit';
+import { FRIENDS, planPuzzle, TOY, VEHICLE_IDS, VEHICLES } from '../plan-two';
+import { project } from '../project';
+import { driveStep, gift, glad, glide, makeWorld } from '../two';
 
-/* ---------- Layout (design units) ---------- */
-
-/** Truck viewBox units to design units. */
-const K = 1.28;
-const TILE = 92;
-const TILE_GAP = 34;
-/** How far the mended truck rolls on (the layout leaves this much room on its right). */
-const ROLL = 20;
+const TILE = 84;
+const TRAY_Y = 278;
+const TOY_AT = { x: PLAY.x + (PLAY.w - TOY.w) / 2, y: 121 };
+/** On the ground for the hammering: bigger, so the nails are well apart. */
+const BIG = 1.2;
+const GROUND_Y = 346;
 
 const def: ActivityDef = {
   id: 'fix-truck',
   track: 'p2',
   kind: 'learning',
+  favourite: true,
+  hasWrong: true,
 
   async run(ctx) {
     const { root, scope, rng } = ctx;
-    const round = planFix(ctx.curriculum, ctx.level, rng);
-    const kind = rides().p2;
-    ctx.caption('act_fix_truck');
+    const plan = planPuzzle(ctx.curriculum, ctx.level, rng, ctx.draw(VEHICLE_IDS));
+    const vehicle = VEHICLES[plan.vehicle];
+    const own = rng.sample(BLOCK_COLORS, 3);
+    const colors = toyColors(own);
+    const missing = new Set(plan.holes);
+    const friend = friendSvg(rng.pick(FRIENDS));
+    const world = makeWorld(ctx, 900);
+    gift(ctx, () => stickerSvg('star'));
 
-    // The truck stands in the upper part of the play area, the pieces wait on tiles below it.
-    const tileY = PLAY.y + PLAY.h - TILE;
-    const tw = FIX_TRUCK.w * K;
-    const th = FIX_TRUCK.h * K;
-    const tx = PLAY.x + (PLAY.w - tw) / 2;
-    const ty = PLAY.y + 2;
-    const truck = box(root, { x: tx, y: ty, w: tw, h: th }, 'act-fix-truck');
-    const draw = (opts: { fixed: boolean; grin?: boolean }): void => {
-      truck.innerHTML = fixTruckSvg(kind, {
-        missing: opts.fixed ? null : round.spot,
-        windowShape: round.windowShape,
-        grin: opts.grin,
-      });
+    const mover = box(root, { ...TOY_AT, w: TOY.w, h: TOY.h });
+    mover.style.transformOrigin = '0 0';
+    const cart = el('div', { class: 'two-fill' });
+    const body = el('div', { class: 'two-fill' });
+    cart.append(body);
+    mover.append(cart);
+    let wheels = 0;
+    let nailed = false;
+    const draw = (now: number | null, noWheelHoles: boolean): void => {
+      body.innerHTML = toySvg(plan.vehicle, { colors, missing, now, wheels, noWheelHoles, nailed });
     };
-    draw({ fixed: false });
-    truck.dataset.spot = round.spot;
-    truck.dataset.shape = round.shape;
+    draw(plan.holes[0], true);
+    root.dataset.vehicle = plan.vehicle;
 
-    // Where the empty place is, and how big, in design units.
-    const place =
-      round.spot === 'wheel'
-        ? { x: tx + FIX_TRUCK.wheels[0].x * K, y: ty + FIX_TRUCK.wheels[0].y * K, s: FIX_TRUCK.wheelS * K }
-        : { x: tx + FIX_TRUCK.window.x * K, y: ty + FIX_TRUCK.window.y * K, s: FIX_TRUCK.window.s * K };
-
-    const pieces: HTMLElement[] = [];
-    const choices = row(PLAY, round.choices.length, TILE, TILE_GAP, tileY).map((r, i) => {
-      const c = round.choices[i];
-      const b = choice(root, r, c.correct, 'act-fix-tile rh-tile');
-      b.dataset.shape = c.shape;
-      b.dataset.size = c.size;
-      const s = place.s * SIZE_FACTOR[c.size];
-      const ext = shapeExtent(c.shape, s);
-      const piece = el('div', { class: 'act-fix-piece' });
-      piece.style.cssText = `position:absolute;left:${U((TILE - ext.w) / 2)};top:${U((TILE - ext.h) / 2)};width:${U(ext.w)};height:${U(ext.h)};pointer-events:none;`;
-      piece.innerHTML = fixPieceSvg(round.spot, c.shape, s, fixHub(kind));
-      b.append(piece);
-      pieces.push(piece);
-      return { el: b, correct: c.correct };
-    });
-
-    await scope.wait(500);
-    await chooseOne(ctx, choices);
-
-    // The piece hops from its tile into the empty place and the truck is whole again.
-    const index = choices.findIndex((c) => c.correct);
-    const piece = pieces[index];
-    const tile = choices[index].el;
-    choices.forEach((c, i) => {
-      if (i !== index) void animate(c.el, [{ opacity: c.el.classList.contains('is-wrong') ? 0.36 : 1 }, { opacity: 0 }], { duration: 400 }, scope);
-    });
-    const from = ctx.centreOf(piece);
-    tile.classList.remove('rh-glow', 'is-hint');
-    piece.style.zIndex = '2';
-    tile.style.zIndex = '2';
-    await hopBy(piece, place.x - from.x, place.y - from.y, 1, scope, 640);
-    audio.sfx('crate');
-    draw({ fixed: true });
-    piece.style.opacity = '0';
-    void animate(tile, [{ opacity: 1 }, { opacity: 0 }], { duration: 400 }, scope);
-    ctx.sparkles({ x: place.x, y: place.y - 6 }, 5);
-    // The new piece settles in: the truck gives one soft little squash about its wheels.
-    if (!motion.reduced) {
-      truck.style.transformOrigin = `50% ${(FIX_TRUCK.groundY / FIX_TRUCK.h) * 100}%`;
-      await animate(
-        truck,
-        [
-          { transform: 'scale(1, 1)' },
-          { transform: 'scale(1.025, 0.97)', offset: 0.45 },
-          { transform: 'scale(1, 1)' },
-        ],
-        { duration: 520, easing: EASE },
-        scope,
-      );
-    }
-    await scope.wait(380);
-
-    // A big smile and a soft toot with the lamps.
-    draw({ fixed: true, grin: true });
-    audio.sfx('chime2');
-    truck.classList.add('is-lit');
-    await bounce(truck, scope, 0.8);
-    truck.classList.remove('is-lit');
-    await scope.wait(600);
-    // Whole again: it rolls on a little, wheels turning, and toots once more.
-    truck.classList.add('is-rolling');
-    await animate(truck, [{ transform: 'translateX(0)' }, { transform: `translateX(${U(ROLL)})` }], { duration: 1500, easing: EASE }, scope);
-    truck.classList.remove('is-rolling');
-    truck.classList.add('is-lit');
-    audio.sfx('chime2');
-    await scope.wait(600);
-    truck.classList.remove('is-lit');
-    await scope.wait(200);
+    await project(ctx, [
+      {
+        id: 'shapes',
+        caption: 'act_fix_truck',
+        icon: blockSvg({ shape: 'triangle', w: 60, h: 54 }, 'red'),
+        async run() {
+          const big = Math.max(...plan.pieces.flatMap((p) => [p.w, p.h]));
+          // One scale for all of them: a big square looks bigger than a small one here too.
+          const k = Math.min(1, 68 / big);
+          const queue = [...plan.pieces];
+          const spots = row(PLAY, Math.min(4, queue.length), TILE, GAP, TRAY_Y);
+          const lay = (r: (typeof spots)[number]): { piece: (typeof queue)[number]; el: HTMLButtonElement; art: HTMLElement; r: typeof r } | null => {
+            const p = queue.shift();
+            if (!p) return null;
+            const b = choice(root, r, false, 'two-tile rh-tile');
+            b.dataset.shape = p.shape;
+            const art = el('div', { class: 'two-piece' });
+            art.style.cssText = `left:${U((TILE - p.w * k) / 2)};top:${U((TILE - p.h * k) / 2)};width:${U(p.w * k)};height:${U(p.h * k)};`;
+            // A piece that belongs nowhere takes the colour of the one it resembles least.
+            art.innerHTML = blockSvg(p, colors[(p.block ?? 7) % colors.length]);
+            b.append(art);
+            void popIn(b, scope, 420);
+            return { piece: p, el: b, art, r };
+          };
+          const tray = spots.map(lay).filter((t) => t !== null);
+          await scope.wait(500);
+          for (const hole of plan.holes) {
+            draw(hole, true);
+            const b = vehicle.blocks[hole];
+            const fits = (t: (typeof tray)[number]): boolean => t.piece.block === hole;
+            for (const t of tray) {
+              t.el.classList.remove('is-wrong', 'is-right', 'rh-glow', 'is-hint');
+              t.el.removeAttribute('aria-disabled');
+              delete t.el.dataset.used;
+              delete t.el.dataset.chosen;
+              t.el.dataset.correct = String(fits(t));
+            }
+            await chooseOne(ctx, tray.map((t) => ({ el: t.el, correct: fits(t) })));
+            for (const t of tray) t.el.dataset.used = 'true';
+            const i = tray.findIndex(fits);
+            const t = tray[i];
+            const from = ctx.centreOf(t.art);
+            t.el.classList.remove('rh-glow', 'is-hint');
+            t.el.style.zIndex = '3';
+            await hopBy(t.art, TOY_AT.x + b.x - from.x, TOY_AT.y + b.y - from.y, 1 / k, scope, 600);
+            audio.sfx('fit');
+            missing.delete(hole);
+            draw(null, true);
+            ctx.sparkles({ x: TOY_AT.x + b.x, y: TOY_AT.y + b.y }, 4);
+            t.el.remove();
+            const fresh = lay(t.r);
+            if (fresh) tray[i] = fresh;
+            else tray.splice(i, 1);
+            await scope.wait(260);
+          }
+          for (const t of tray) void animate(t.el, [{ opacity: 1 }, { opacity: 0 }], { duration: 320 }, scope).then(() => t.el.remove());
+        },
+      },
+      {
+        id: 'wheels',
+        caption: 'fix_truck_wheels',
+        icon: toyWheelSvg(colors[5]),
+        async run() {
+          draw(null, false);
+          const markup = toyWheelSvg(colors[5]);
+          const parts = row(PLAY, vehicle.wheels.length, TILE, 40, TRAY_Y).map((r, i) => {
+            const w = vehicle.wheels[i];
+            return makePart(root, { rect: r, to: { x: TOY_AT.x + w.x - w.r, y: TOY_AT.y + TOY.ground - w.r * 2, w: w.r * 2, h: w.r * 2 }, markup, cls: 'act-part--bare' });
+          });
+          for (const p of parts) void popIn(p.el.firstElementChild as HTMLElement, scope, 420);
+          await fitParts(ctx, parts, { onFit: (p, n) => ctx.count(n, p.el) });
+          wheels = vehicle.wheels.length;
+          draw(null, false);
+          for (const p of parts) p.el.remove();
+          void bounce(body, scope, 0.4);
+        },
+      },
+      {
+        id: 'nails',
+        caption: 'hammer_in',
+        icon: TOOL_PICTURES.hammer(),
+        async run() {
+          const x = PLAY.x + (PLAY.w - TOY.w * BIG) / 2;
+          const y = GROUND_Y - TOY.ground * BIG;
+          await glide(mover, x - TOY_AT.x, y - TOY_AT.y, BIG, 620, scope, EASE);
+          const nails = vehicle.nails.map((nx) => makeNail(ctx, root, { x: x + nx * BIG, y: y + (TOY.plankY + 5) * BIG - 25, taps: 2 + ctx.level }));
+          await workAll(ctx, nails, { onDone: (item, k) => ctx.count(k, item.el) });
+          nailed = true;
+          draw(null, false);
+          await Promise.all(nails.map((n) => animate(n.el, [{ opacity: 1 }, { opacity: 0 }], { duration: 300 }, scope)));
+          for (const n of nails) n.el.remove();
+        },
+      },
+      {
+        id: 'drive',
+        caption: 'tap_to_drive',
+        icon: friend,
+        async run() {
+          await Promise.all([world.show(), glide(mover, PLAY.x + 2 - TOY_AT.x, GROUND_Y - TOY.ground - TOY_AT.y, 1, 700, scope, EASE)]);
+          const who = world.place({ x: 462, y: 226, w: 88, h: 106 });
+          const inner = el('div', { class: 'two-fill' });
+          inner.innerHTML = friend;
+          who.append(inner);
+          await driveStep(ctx, { world, truck: cart, body, tap: { x: PLAY.x, y: 190, w: 304, h: 172 }, stretches: 2, exhaust: { x: PLAY.x + 10, y: 320 } });
+          audio.sfx('chime2');
+          body.classList.add('is-lit');
+          for (const [hx, hy] of [[488, 176], [520, 154]]) void popIn(box(root, { x: hx, y: hy, w: 34, h: 34 }, '', stickerSvg('heart')), scope, 480);
+          await Promise.all([glad(inner, scope, 3), bounce(body, scope, 0.6)]);
+          await scope.wait(900);
+        },
+      },
+    ]);
+    // It goes home with them, and stands in the window.
+    return { creations: { home: [{ id: 'toy', by: 'p2', ...piece(plan.vehicle, fabric(own[0], { accent: own[1] }), { kind: 'none', color: own[2] }) }] } };
   },
 };
 

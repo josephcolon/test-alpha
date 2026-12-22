@@ -28,7 +28,7 @@ import {
   CROWN,
   crownSvg,
   FLAG_HILL,
-  flagHillSvg,
+
   GARAGE_DOOR,
   garageDoorSvg,
   KEEPSAKE_SLOTS,
@@ -50,6 +50,7 @@ import {
   type TruckOpts,
   type UnicornOpts,
 } from '../src/art';
+import { madeHillSvg } from '../src/scenes/yard';
 import { boot } from '../src/boot';
 import { at, el, sprite, U } from '../src/core/dom';
 import { stage } from '../src/core/stage';
@@ -310,7 +311,7 @@ function viewBoard(o: BoardViewOpts): Box {
   }
   if (o.decor) {
     const fh = spacePoint(6, SPACES);
-    put(f, flagHillSvg(), FLAG_HILL.w, FLAG_HILL.h, fh.x + 20, fh.y + 44, fh.scale);
+    put(f, madeHillSvg({ form: 'round', toppers: ['flag', 'tree', 'windmill'] }), FLAG_HILL.w, FLAG_HILL.h, fh.x + 20, fh.y + 44, fh.scale);
     const rb = spacePoint(16, SPACES);
     put(f, rainbowSvg([paint.red, paint.orange, paint.yellow, paint.green, paint.blue, paint.purple] as string[]), RAINBOW.w, RAINBOW.h, rb.x, rb.y + 14, rb.scale * 0.8);
   }
@@ -438,7 +439,7 @@ function viewBits(): Box {
   put(f, rainbowSvg([paint.red, paint.orange, paint.yellow, paint.green, paint.aqua, paint.blue, paint.purple] as string[]), RAINBOW.w, RAINBOW.h, 396, 160);
   put(f, rainbowSvg([paint.pink, paint.gold, paint.aqua, paint.violet] as string[]), RAINBOW.w, RAINBOW.h, 520, 160);
   put(f, rainbowSvg([paint.pink as string]), RAINBOW.w, RAINBOW.h, 636, 160, 0.8);
-  put(f, flagHillSvg(), FLAG_HILL.w, FLAG_HILL.h, 370, 232, 1.2);
+  put(f, madeHillSvg({ form: 'round', toppers: ['flag', 'tree', 'windmill'] }), FLAG_HILL.w, FLAG_HILL.h, 370, 232, 1.2);
   label('garage door, blanket', 440, 168, f, 'left');
   put(f, garageDoorSvg(), GARAGE_DOOR.w, GARAGE_DOOR.h, 520, 300, 1);
   put(f, blanketSvg(), BLANKET.w, BLANKET.h, 644, 250, 1.3);

@@ -44,9 +44,8 @@ const SECTIONS = [
         'crown_up',
         'stars_home',
         'home_together',
-        'keepsake',
         'all_done',
-      ].includes(id),
+      ].includes(id) || id.startsWith('treehouse_'),
   },
 ];
 const OTHER = 'Other';

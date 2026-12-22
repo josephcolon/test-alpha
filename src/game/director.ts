@@ -412,7 +412,7 @@ export function createDirector(): void {
   /* ---------- Settings and progress changed (grown-up panel, ride picker) ---------- */
 
   const looks = (): string =>
-    JSON.stringify([saved.settings.names, saved.progress.rides, saved.photos.p1 !== null, saved.photos.p2 !== null, saved.progress.keepsakes.length]);
+    JSON.stringify([saved.settings.names, saved.progress.rides, saved.photos.p1 !== null, saved.photos.p2 !== null, saved.progress.keepsakes.length, saved.progress.creations]);
   const seats = (): string => saved.settings.p1Side;
   const titleSetup = (): string => JSON.stringify([rideStyle(), canStartTrip(saved.progress, Date.now())]);
   let lastLooks = looks();

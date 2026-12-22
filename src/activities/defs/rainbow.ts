@@ -1,44 +1,39 @@
 /**
  * Paint the rainbow (player one track, delight; nothing is wrong).
- * A pale rainbow stands in two clouds. Tapping a stripe paints it: first in
- * its own rainbow colour, then each further tap moves it on to the next soft
- * colour, so one tap per stripe always makes a rainbow and more taps make it
- * her own. When every stripe is painted it settles; after about 15 s the
- * unpainted ones fill themselves; if nobody taps, the hand shows how and the
- * rainbow finishes itself. The painted rainbow becomes the bridge ahead on
- * the board (`decor.rainbow`, placed by the director as `rainbowAt`).
+ * First she mixes two of its colours: two paints go into the bowl, three
+ * stirs, and a new colour appears. The two mixed colours are already on the
+ * rainbow when it comes, and she paints the rest: a tap paints a stripe in its
+ * own colour, each further tap moves it on to the next one. The big button
+ * ends the painting whenever she likes; what is still pale fills itself.
+ * Then something to wear lies at the rainbow's end, in her own colours. The
+ * rainbow is the bridge ahead on the board (`decor.rainbow`).
  */
+import { DYE } from '../../art';
+import { garmentSvg } from '../../art/wear';
 import { audio } from '../../audio';
 import { animate, EASE, motion } from '../../core/anim';
+import { fabric, piece } from '../../core/creations';
+import { U } from '../../core/dom';
 import { ms } from '../../core/time';
+import type { DyeColor, OutfitSlot, Piece } from '../../core/types';
+import { sideOf } from '../../state';
 import { bounce } from '../../ui/fx';
 import { FIELD } from '../../world/layout';
-import {
-  archBox,
-  finalColours,
-  nextColour,
-  paintTarget,
-  rainbowCloudsSvg,
-  RAINBOW_ARCH,
-  rainbowOutlineSvg,
-  rainbowStripeSvg,
-  stripePoint,
-  STRIPES,
-} from '../draw-lina-b';
-import { box, choice, PLAY, type ActivityDef, type Point } from '../kit';
+import { archBox, finalColours, nextColour, paintTarget, rainbowCloudsSvg, RAINBOW_ARCH, RAINBOW_CLASSIC, rainbowOutlineSvg, rainbowStripeSvg, stripePoint, STRIPES } from '../draw-lina-b';
+import { BOWL, bowlMixedSvg, bowlPaintSvg, bowlSvg, giftSvg, potSvg, spoonSvg } from '../draw-one';
+import { fitParts, makePart, tapButton, workAll } from '../hands';
+import { box, PLAY, progressed, row, stepAside, type ActivityDef, type Point } from '../kit';
+import { pickOne, prance, sheet, unicorn, wearInCorner } from '../one';
+import { dyeOf, MIXES, type Mix } from '../plan-one';
+import { openMaking, project } from '../project';
 
 const ARCH = RAINBOW_ARCH;
-/** With nothing touched, the hand paints the first stripe this soon, so the rainbow shows how (as freePlay does). */
-const INTRO = 1600;
-/** Idle before the hand paints a stripe; then the gap between the game's own strokes. */
-const IDLE_FIRST = 6000;
-const IDLE_NEXT = 1400;
-/** After this many strokes by the game in a row (the opening one included), the rest fill themselves. */
-const GAME_STROKES = 2;
-/** Once every stripe is painted, the scene settles this long after the last tap. */
-const SETTLE = 2400;
-/** The longest the painting stays open after the first tap. */
-const CAP = 15000;
+/** After this many strokes the button comes even when a stripe is still pale. */
+const ENOUGH = 10;
+const STIRS = 3;
+const BOWL_AT = { x: 347 - BOWL.w / 2, y: 158, w: BOWL.w, h: BOWL.h };
+/** The two colours each mix paints on the rainbow before it comes. */
+const STRIPE_OF: Partial<Record<DyeColor, number>> = { orange: 1, green: 3, purple: 5 };
 
 const def: ActivityDef = {
   id: 'rainbow',
@@ -46,153 +41,194 @@ const def: ActivityDef = {
   kind: 'delight',
 
   async run(ctx) {
-    const { root, scope } = ctx;
-    ctx.caption('act_rainbow');
-
-    const b = archBox(ARCH);
-    const holder = box(root, b, 'act-rainbow');
-    const stripeLayer = box(holder, { x: 0, y: 0, w: b.w, h: b.h }, 'act-rainbow-stripes', rainbowOutlineSvg(ARCH));
-    box(holder, { x: 0, y: 0, w: b.w, h: b.h }, 'act-rainbow-clouds', rainbowCloudsSvg(ARCH));
-
-    // One big pad over the whole rainbow: anywhere on it paints the stripe nearest the finger.
-    const pad = choice(root, { x: PLAY.x, y: PLAY.y + 2, w: PLAY.w, h: PLAY.h - 2 }, true, 'act-rainbow-pad');
-    pad.style.borderRadius = '3rem';
-
+    const { root, scope, rng } = ctx;
+    const mixes = rng.sample(MIXES, 2);
+    const left = !ctx.actor || sideOf(ctx.actor) === 'left';
     const painted: Array<string | null> = Array.from({ length: STRIPES }, () => null);
-    const layers: Array<HTMLElement | null> = Array.from({ length: STRIPES }, () => null);
-    let done = false;
-    let strokes = 0;
-    let gameInARow = 0;
-    let childTaps = 0;
-    let lastAt = -Infinity;
-    let capArmed = false;
-    let cancelIdle: () => void = () => {};
-    let cancelSettle: () => void = () => {};
-    let resolveDone: () => void = () => {};
-    const finished = new Promise<void>((r) => {
-      resolveDone = r;
+    let holder: HTMLElement | null = null;
+    let found: { slot: OutfitSlot; piece: Piece } | null = null;
+
+    // The waiting player sends a small splash of colour.
+    ctx.onHelp((m) => {
+      const c = (['pink', 'aqua', 'yellow', 'purple'] as const)[m.n % 4];
+      audio.sfx('bubble', { gain: 0.6 });
+      void m.send(`<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4Q34 20 32 28Q29 37 20 37Q11 37 8 28Q6 20 20 4Z" fill="${DYE[c]}"/><ellipse cx="15" cy="26" rx="3" ry="5" fill="#ffffff" opacity="0.6"/></svg>`, { size: 32, to: { x: 210 + ((m.n * 89) % 270), y: 150 } });
     });
 
-    const unpainted = (): number[] => painted.flatMap((c, i) => (c === null ? [i] : []));
-    const syncData = (): void => {
-      holder.dataset.painted = String(STRIPES - unpainted().length);
-      holder.dataset.colours = painted.map((c) => c ?? '').join(',');
-    };
-    syncData();
-
-    /** Paint stripe i with its next colour: the new coat fades in over the old one. */
-    const stroke = (i: number, at?: Point): void => {
-      const colour = nextColour(i, painted[i]);
-      painted[i] = colour;
-      strokes += 1;
-      syncData();
-      const coat = box(stripeLayer, { x: 0, y: 0, w: b.w, h: b.h }, 'act-rainbow-stripe', rainbowStripeSvg(ARCH, i, colour));
-      coat.dataset.stripe = String(i);
-      const old = layers[i];
-      layers[i] = coat;
-      void animate(coat, [{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: EASE }, scope).then(() => old?.remove());
-      const p = at ?? stripePoint(ARCH, i, 90);
-      audio.sfx('paint', { step: Math.min(7, i + 1), pan: (p.x - FIELD.w / 2) / (FIELD.w / 2) });
-      ctx.sparkles(stripePoint(ARCH, i, angleOf(p)), 3);
-    };
-
-    const angleOf = (p: Point): number => {
-      const deg = (Math.atan2(ARCH.cy - p.y, p.x - ARCH.cx) * 180) / Math.PI;
-      return Math.min(170, Math.max(10, deg));
-    };
-
-    const finish = (): void => {
-      if (done) return;
-      done = true;
-      cancelIdle();
-      cancelSettle();
-      resolveDone();
-    };
-
-    /** Unpainted stripes fill themselves, one after another, then the painting ends. */
-    const fillRest = async (): Promise<void> => {
-      if (done) return;
-      done = true;
-      cancelIdle();
-      cancelSettle();
-      for (const i of unpainted()) {
-        stroke(i);
-        await scope.wait(260);
-      }
-      await scope.wait(500);
-      resolveDone();
-    };
-
-    const afterStroke = (byGame: boolean): void => {
-      if (done) return;
-      cancelIdle();
-      cancelSettle();
-      if (unpainted().length === 0) {
-        cancelSettle = scope.after(byGame ? 1200 : SETTLE, finish);
-        return;
-      }
-      if (byGame && gameInARow >= GAME_STROKES) {
-        void fillRest();
-        return;
-      }
-      // After the opening "this is how" stroke the child gets the full wait; after that the game keeps a gentle pace.
-      cancelIdle = scope.after(byGame && gameInARow > 1 ? IDLE_NEXT : IDLE_FIRST, gameStroke);
-    };
-
-    /** Nobody has tapped for a while: the hand paints the next stripe. */
-    function gameStroke(): void {
-      if (done) return;
-      const first = unpainted()[0];
-      if (first === undefined) return;
-      const deg = 90 + (strokes % 2 === 0 ? -28 : 28);
-      const tapsBefore = childTaps;
-      void ctx.demoAt(stripePoint(ARCH, first, deg)).then(() => {
-        // She started painting while the hand was on its way: the hand leaves the painting to her.
-        if (done || childTaps !== tapsBefore || painted[first] !== null) return;
-        gameInARow += 1;
-        stroke(first, stripePoint(ARCH, first, deg));
-        afterStroke(true);
+    const mix = async ({ from, to }: Mix): Promise<void> => {
+      const s = sheet(ctx);
+      const bowl = box(s.el, BOWL_AT, '', bowlSvg());
+      const paint = box(bowl, { x: 0, y: 0, w: BOWL.w, h: BOWL.h });
+      const inBowl: [DyeColor | null, DyeColor | null] = [null, null];
+      const pots = rng.shuffle([...from]);
+      const parts = row(PLAY, 2, 92, 90, PLAY.y + PLAY.h - 92).map((r, i) => makePart(s.el, { rect: r, to: { x: 347 + (i ? 14 : -74), y: 142, w: 60, h: 60 }, markup: potSvg(pots[i]) }));
+      await scope.wait(300);
+      await fitParts(ctx, parts, {
+        onFit(p) {
+          const i = parts.indexOf(p);
+          inBowl[i] = pots[i];
+          paint.innerHTML = bowlPaintSvg(inBowl[0], inBowl[1]);
+          audio.sfx('splash', { gain: 0.6 });
+          ctx.sparkles({ x: 347 + (i ? 44 : -44), y: 194 }, 3);
+          void animate(p.el, [{ opacity: 1 }, { opacity: 0 }], { duration: 420 }, scope);
+        },
       });
-    }
 
-    const toPoint = (ev: PointerEvent): Point | null => {
-      if (!ev.clientX && !ev.clientY) return null;
-      const o = root.getBoundingClientRect();
-      const u = o.width / FIELD.w || 1;
-      return { x: (ev.clientX - o.left) / u, y: (ev.clientY - o.top) / u };
+      // Stir: every tap takes the spoon round and the new colour comes through.
+      const mixed = box(bowl, { x: 0, y: 0, w: BOWL.w, h: BOWL.h }, '', bowlMixedSvg(to));
+      mixed.style.opacity = '0';
+      const tool = tapButton(s.el, { ...BOWL_AT, y: BOWL_AT.y - 8, h: BOWL_AT.h + 8 }, 'tool', 'one-stir');
+      const spoon = box(tool, { x: 98, y: -18, w: 34, h: 92 }, '', spoonSvg());
+      void animate(spoon, [{ opacity: 0 }, { opacity: 1 }], { duration: 300 }, scope);
+      let turns = 0;
+      await workAll(ctx, [
+        {
+          el: tool,
+          total: STIRS,
+          get count() {
+            return turns;
+          },
+          step() {
+            if (turns >= STIRS) return false;
+            turns += 1;
+            audio.sfx('bubble', { step: turns });
+            if (!motion.reduced) {
+              const round = [[0, 0], [30, 5], [4, 13], [-42, 7], [-30, -3], [0, 0]].map(([x, y]) => ({ transform: `translate(${U(x)}, ${U(y)}) rotate(${x / 5}deg)` }));
+              void animate(spoon, round, { duration: 640, easing: EASE }, scope);
+            }
+            void animate(mixed, [{ opacity: (turns - 1) / STIRS }, { opacity: turns / STIRS }], { duration: 560 }, scope);
+            if (turns >= STIRS) tool.dataset.done = 'true';
+            return true;
+          },
+          hold() {},
+        },
+      ]);
+      audio.sfx('sparkle');
+      ctx.sparkles({ x: 347, y: 198 }, 6);
+      void bounce(bowl, scope, 0.8);
+      const stripe = STRIPE_OF[to];
+      if (stripe !== undefined) painted[stripe] = RAINBOW_CLASSIC[stripe];
+      await scope.wait(900);
+      await s.leave();
     };
 
-    scope.listen(pad, 'pointerdown', (ev: PointerEvent) => {
-      if (ev.pointerType === 'mouse' && ev.button !== 0) return;
-      ev.preventDefault();
-      // Ten fingers landing together count as one stroke.
-      if (done || performance.now() - lastAt < ms(140)) return;
-      lastAt = performance.now();
-      const pt = toPoint(ev);
-      const i = pt ? paintTarget(ARCH, pt.x, pt.y, painted) : (unpainted()[0] ?? 0);
-      gameInARow = 0;
-      childTaps += 1;
-      if (!capArmed) {
-        capArmed = true;
-        scope.after(CAP, () => void fillRest());
+    const paintIt = async (): Promise<void> => {
+      const b = archBox(ARCH);
+      const arch = box(root, b, 'act-rainbow');
+      holder = arch;
+      void animate(arch, [{ opacity: 0 }, { opacity: 1 }], { duration: 420 }, scope);
+      const stripeLayer = box(arch, { x: 0, y: 0, w: b.w, h: b.h }, 'act-rainbow-stripes', rainbowOutlineSvg(ARCH));
+      box(arch, { x: 0, y: 0, w: b.w, h: b.h }, 'act-rainbow-clouds', rainbowCloudsSvg(ARCH));
+      const layers: Array<HTMLElement | null> = Array.from({ length: STRIPES }, () => null);
+      // One big pad over the whole rainbow: anywhere on it paints the stripe nearest the finger.
+      const pad = tapButton(root, { x: PLAY.x, y: PLAY.y + 2, w: PLAY.w, h: PLAY.h - 2 }, 'region', 'act-rainbow-pad');
+      pad.dataset.filled = 'false';
+
+      const pale = (): number[] => painted.flatMap((c, i) => (c === null ? [i] : []));
+      const coat = (i: number, colour: string): void => {
+        const next = box(stripeLayer, { x: 0, y: 0, w: b.w, h: b.h }, 'act-rainbow-stripe', rainbowStripeSvg(ARCH, i, colour));
+        next.dataset.stripe = String(i);
+        const old = layers[i];
+        layers[i] = next;
+        void animate(next, [{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: EASE }, scope).then(() => old?.remove());
+      };
+      painted.forEach((c, i) => {
+        if (c) coat(i, c);
+      });
+      let strokes = 0;
+      const stroke = (i: number, at?: Point): void => {
+        const colour = nextColour(i, painted[i]);
+        painted[i] = colour;
+        strokes += 1;
+        if (pale().length === 0 || strokes >= ENOUGH) pad.dataset.filled = 'true';
+        arch.dataset.painted = String(STRIPES - pale().length);
+        coat(i, colour);
+        const p = at ?? stripePoint(ARCH, i, 90);
+        const deg = Math.min(170, Math.max(10, (Math.atan2(ARCH.cy - p.y, p.x - ARCH.cx) * 180) / Math.PI));
+        audio.sfx('paint', { step: Math.min(7, i + 1), pan: (p.x - FIELD.w / 2) / (FIELD.w / 2) });
+        ctx.sparkles(stripePoint(ARCH, i, deg), 3);
+        progressed(ctx);
+      };
+
+      const making = openMaking(ctx, {
+        ready: () => pale().length === 0 || strokes >= ENOUGH,
+        maxMs: 40000,
+        doneAt: { x: left ? 628 : 66, y: 186 },
+        next() {
+          const i = pale()[0];
+          if (i === undefined) return null;
+          const at = stripePoint(ARCH, i, strokes % 2 ? 118 : 62);
+          return { el: pad, at, run: () => stroke(i, at) };
+        },
+      });
+      let lastAt = -Infinity;
+      making.scope.listen(pad, 'pointerdown', (ev: PointerEvent) => {
+        if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+        ev.preventDefault();
+        // Ten fingers landing together count as one stroke.
+        if (performance.now() - lastAt < ms(140)) return;
+        lastAt = performance.now();
+        const o = root.getBoundingClientRect();
+        const u = o.width / FIELD.w || 1;
+        const pt = ev.clientX || ev.clientY ? { x: (ev.clientX - o.left) / u, y: (ev.clientY - o.top) / u } : null;
+        making.touch();
+        stroke(pt ? paintTarget(ARCH, pt.x, pt.y, painted) : (pale()[0] ?? 0), pt ?? undefined);
+      });
+      await making.finished;
+      pad.dataset.filled = 'true';
+      for (const i of pale()) {
+        stroke(i);
+        await scope.wait(240);
       }
-      stroke(i, pt ?? undefined);
-      afterStroke(false);
-    });
+      pad.remove();
+      audio.sfx('sparkle');
+      for (const deg of [30, 90, 150]) ctx.sparkles(stripePoint(ARCH, 1, deg), 4);
+      if (!motion.reduced) await bounce(arch, scope, 0.6);
+      await scope.wait(200);
+    };
 
-    await scope.wait(400);
-    if (strokes === 0) cancelIdle = scope.after(INTRO, gameStroke);
-    await finished;
-    if (!scope.alive) return;
-    pad.dataset.used = 'true';
+    const find = async (): Promise<void> => {
+      // The rainbow steps back a little and the unicorn walks under it.
+      if (holder) {
+        const b = archBox(ARCH);
+        holder.style.transformOrigin = `${U(ARCH.cx - b.x)} ${U(ARCH.cy - b.y)}`;
+        await animate(holder, [{ transform: 'translateY(0) scale(1)' }, { transform: `translateY(${U(-80)}) scale(0.68)` }], { duration: 600, easing: EASE }, scope);
+      }
+      const s = sheet(ctx);
+      const dyes = [...new Set(finalColours(painted).map(dyeOf))];
+      const pool: DyeColor[] = dyes.length > 1 ? dyes : [...dyes, 'white'];
+      const cloth = (i: number, pattern: Parameters<typeof fabric>[1]): ReturnType<typeof fabric> => fabric(pool[i % pool.length], { accent: pool[(i + 2) % pool.length] === pool[i % pool.length] ? 'white' : pool[(i + 2) % pool.length], ...pattern });
+      const start = rng.int(0, pool.length - 1);
+      const kinds: Array<[OutfitSlot, string]> = [['neck', 'scarf'], ['neck', 'bow'], ['cape', 'blanket'], ['cape', 'skirt'], ['boots', 'boots'], ['hat', 'sunhat']];
+      const finds = rng.sample(kinds, 3).map(([slot, style], i) => ({ slot, piece: piece(style, cloth(start + i, { pattern: (['stripes', 'waves', 'stars'] as const)[i], texture: 'satin' })) }));
+      const wear = (f: (typeof finds)[number]) => ({ [f.slot]: f.piece });
+      // She tries it on herself: the small one in the corner has gone on stage.
+      void stepAside(ctx);
+      const model = unicorn(ctx, s.el, 347, 266, 142);
+      const i = await pickOne(ctx, s.el, row(PLAY, 3, 90, 48, PLAY.y + PLAY.h - 90), finds.map((f) => garmentSvg(f.slot, f.piece)), (k) => {
+        model.wear(wear(finds[k]));
+        ctx.sparkles({ x: 347, y: 200 }, 4);
+      });
+      found = finds[i];
+      model.wear(wear(found));
+      for (const t of s.el.querySelectorAll('button')) void animate(t, [{ opacity: 1 }, { opacity: 0 }], { duration: 300 }, scope);
+      ctx.caption('sound_gems_wear');
+      wearInCorner(ctx, wear(found));
+      await prance(ctx, model);
+    };
 
-    // The finished rainbow glows a moment: sparkles along the arch and one soft lift.
-    audio.sfx('sparkle');
-    for (const deg of [30, 90, 150]) ctx.sparkles(stripePoint(ARCH, 1, deg), 4);
-    if (!motion.reduced) await bounce(holder, scope, 0.6);
-    await scope.wait(500);
-    return { decor: { rainbow: finalColours(painted) } };
+    await project(ctx, [
+      ...mixes.map((m, i) => ({ id: `mix-${i + 1}`, caption: 'rainbow_mix', icon: potSvg(m.to), run: () => mix(m) })),
+      { id: 'paint', caption: 'act_rainbow', icon: rainbowIcon(), run: paintIt },
+      { id: 'find', caption: 'sound_gems_pick', icon: giftSvg('purple'), run: find },
+    ]);
+    const kept = found as { slot: OutfitSlot; piece: Piece } | null;
+    return { decor: { rainbow: finalColours(painted) }, ...(kept ? { creations: { outfit: { [kept.slot]: kept.piece } } } : {}) };
   },
 };
+
+/** The rainbow, small, for the strip of steps. */
+const rainbowIcon = (): string =>
+  `<svg viewBox="0 0 60 60" aria-hidden="true">${(['red', 'yellow', 'green', 'blue'] as const).map((c, i) => `<path d="M${8 + i * 6} 44A${22 - i * 6} ${22 - i * 6} 0 0 1 ${52 - i * 6} 44" fill="none" stroke="${DYE[c]}" stroke-width="6"/>`).join('')}</svg>`;
 
 export default def;

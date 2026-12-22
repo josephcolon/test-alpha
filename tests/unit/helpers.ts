@@ -3,6 +3,7 @@
  * state builders, and a well-behaved "director" that plays a trip by sending
  * the one event each phase is waiting for.
  */
+import { emptyCreations } from '../../src/core/creations';
 import type {
   ActivityKind,
   GameEvent,
@@ -26,11 +27,14 @@ import {
   type PlanInput,
 } from '../../src/engine';
 
-/** The activity pools of the real game (PLAN.md, section 3.3). */
-export const POOLS: ActivityPools = {
-  p1: { learning: ['sound-gems', 'word-bridge', 'royal-add-up', 'crown-pattern'], delight: ['decorate', 'rainbow'] },
-  p2: { learning: ['load-truck', 'color-garage', 'fix-truck', 'find-name'], delight: ['car-wash', 'dump-it'] },
+/** The activity pools of the real game (PLAN.md, section 3.3). plan.test.ts checks them against the defs on disk. */
+export const POOLS: Required<ActivityPools> = {
+  p1: { learning: ['crown-pattern', 'paint-mix', 'royal-add-up', 'sound-gems', 'word-bridge'], delight: ['outfit-studio', 'print-shop', 'rainbow'] },
+  p2: { learning: ['color-garage', 'find-name', 'fix-it-wheel', 'fix-truck', 'load-truck', 'workbench'], delight: ['car-wash', 'dump-it', 'fix-it-panel', 'truck-shop'] },
   both: ['breath'],
+  favourites: { p1: ['outfit-studio', 'paint-mix', 'print-shop'], p2: ['fix-it-panel', 'fix-it-wheel', 'fix-truck', 'truck-shop', 'workbench'] },
+  nearFavourites: { p1: ['crown-pattern', 'sound-gems'], p2: [] },
+  cozy: { p1: ['crown-pattern', 'paint-mix'], p2: ['fix-it-wheel', 'workbench'] },
 };
 
 export const STYLES: RideStyle[] = ['cozy', 'mixed', 'school'];
@@ -84,6 +88,8 @@ export function progress(over: Partial<Progress> = {}): Progress {
     sitting: { count: 0, lastEndedAt: 0, restUntil: 0 },
     keepsakes: [],
     nextKeepsakePicker: 'p1',
+    creations: emptyCreations(),
+    jobs: {},
     ...over,
   };
 }
@@ -110,7 +116,7 @@ export function handPlan(over: Partial<TripPlan> = {}): TripPlan {
     seed: 99,
     start: 'school',
     spaces: 12,
-    stars: [star(2, 'p2'), star(4, 'p1', 'decorate'), star(6, 'p2', 'dump-it'), star(8, 'p1', 'rainbow'), star(10, 'both', 'breath', 'both')],
+    stars: [star(2, 'p2'), star(4, 'p1', 'outfit-studio'), star(6, 'p2', 'dump-it'), star(8, 'p1', 'rainbow'), star(10, 'both', 'breath', 'both')],
     rolls: [roll('p2', 2), roll('p1', 3), roll('p2', 1), roll('p1', 2), roll('p2', 3), roll('p1', 2), roll('p2', 1), roll('p1', 4)],
     firstRoller: 'p2',
     solo: null,

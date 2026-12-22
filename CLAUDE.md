@@ -1,6 +1,6 @@
 # Road Home: working rules
 
-Road Home is a calm, cooperative board game for two small players sharing one phone held sideways. Lina rides a unicorn (player one track: letters, words, sums). Jojo drives a truck (player two track: colours, shapes, counting, his printed name). They travel as one convoy along a winding road to their house, taking turns to roll and hop, stopping at five stars for tiny activities. They always arrive, together. Nobody can lose and there is no score.
+Road Home is a calm, cooperative board game for two small players sharing one phone held sideways. Lina rides a unicorn (player one track: letters, words, sums). Jojo drives a truck (player two track: colours, shapes, counting, his printed name). They travel as one convoy along a winding road to their house, taking turns to roll and hop, stopping at five stars for little projects. They always arrive, together. Nobody can lose and there is no score.
 
 The game has one job: **a calm ten minutes that two tired children can share without fighting.** They clash when bored or competing and get along when each has their own job inside one shared goal. Every choice serves that. Read `PLAN.md` for the architecture and `DECISIONS.md` for calls already made (add to it when you make a new one).
 
@@ -16,6 +16,15 @@ The game has one job: **a calm ten minutes that two tired children can share wit
 - Children see very little text. Captions are 6 words or fewer. All text uses the self-hosted Andika font (single-storey a and g). Learning text (letters, words, planks, gems) is lowercase by default; captions are short sentences in sentence case (DECISIONS 82). Text colour is the soft `--ink`, never pure black.
 - Everything is original (or CC0 with the licence noted). No existing characters, brands, logos or licensed music.
 
+## Depth (what a stop is)
+
+- **A stop is a little project**: a beginning, middle and end, 3 to 6 satisfying steps, about 30 to 60 seconds at a child's pace, ending with the result being used or shown off. A whole trip is about 8 to 10 minutes.
+- **Toys, not quizzes.** The fun is in the direct feel of the thing. Learning sits inside the job (count the bolts, match the shape, mix the paint), never in front of it. Making is open-ended: nobody judges the result.
+- **Things last.** What a child makes is saved at once, kept across trips, and seen again on the board, in the stops, on the title and at home (`Creations`, PLAN 3.8).
+- **Every trip differs.** Each activity draws its job, parts, colours and layout with `ctx.draw` and `ctx.rng`, and does not repeat the last ones.
+- **The waiting child has a small job.** Tapping their own character in the corner helps in a visible, harmless way. It never finishes the owner's step, takes a turn or changes the owner's choices, and there is no helper button on a solo ride.
+- Original work only: never recreate the screens, characters, names or levels of an existing app.
+
 ## Sound
 
 - **Nothing depends on sound.** Every instruction is a caption plus an animated demonstration, and every audio cue has a visible twin. The game must be fully playable on mute.
@@ -28,7 +37,7 @@ The game has one job: **a calm ten minutes that two tired children can share wit
 - iPhone Safari 16+, **landscape only**, installed to the Home Screen as a PWA. 667x375 up to 932x430 CSS px, scaling cleanly to 1920x1080. Portrait shows a "turn me sideways" picture.
 - Layout uses design units: the play field is 694 x 390 units, always fully visible and centred; **1rem = 10 units** (`U(n)` in `src/core/dom.ts`). All controls live inside the field; wider screens show scenery bleed only, which keeps controls clear of the notch. Keep controls at least 24 units above the bottom edge (home-indicator strip; see `--safe-b`).
 - Touch: Pointer Events, true multi-touch, act on pointer down (`onTap`). Real sizes: targets >= 72 px, GO buttons >= 96 px, >= 16 px apart. The smallest screen scales units by 0.96, so in design units use **targets >= 80, GO >= 104, gaps >= 18**. The grown-up panel is the only exception (>= 44 px).
-- Children never swipe, drag, double tap or long press. The shared breath and the grown-up lock are the only holds.
+- **A tap always works**, for every step. Dragging or turning with a finger may be offered as a second way to do the same thing: never required, never punished, with generous snapping and a gentle glide back. No double tap and no long press: the shared breath and the grown-up lock are the only holds.
 - Mashing, resting palms and ten fingers at once must never break state or skip a turn: every input becomes an engine event, and invalid events are ignored.
 - Zoom, text selection, callouts, pull-to-refresh and rubber-banding are disabled (`installGuards`).
 - Fully offline: everything is precached, fonts and audio included. **No network calls at runtime**, no analytics, no external fonts or CDNs, no links out, no ads.
@@ -52,6 +61,6 @@ The game has one job: **a calm ten minutes that two tired children can share wit
 - All randomness goes through `Rng` (`src/core/rng.ts`). Never `Math.random()` in game code.
 - Sound goes through `src/audio` (`audio.sfx`, `audio.say`). Text shown to children comes from `voice-lines.json` via `line(id)` so captions and clips cannot drift apart.
 - Shared look and motion live in `src/ui`: `ui.css` (`rh-caption`, `rh-cushion`, `rh-tile`, `rh-card`, `rh-glow`, `is-hint`, `is-wrong`), `fx.ts` (`wobble`, `press`, `popIn`, `popOut`, `bounce`), `hand.ts` (the demo hand) and `character.ts` (`characterSvg(player)`). Use them instead of inventing new ones.
-- Every tappable element is a `<button data-tap="...">`; activity choices also carry `data-correct="true|false"` so the test bots can play right and wrong on purpose.
-- Each module imports its own CSS file. Do not edit another lane's files; shared contracts are `src/core/*`, `src/world/layout.ts`, `src/state/index.ts`, `src/ui/*`, `src/art/index.ts`, `src/audio/index.ts`, `src/activities/kit.ts`.
+- Every tappable element is a `<button data-tap="...">`; activity choices also carry `data-correct="true|false"` so the test bots can play right and wrong on purpose. Hands-on work uses the kinds `tool`, `part`, `region`, `swatch` and `done` (PLAN 3.6), so the bots need no special case per activity.
+- Each module imports its own CSS file. Do not edit another lane's files; shared contracts are `src/core/*`, `src/world/layout.ts`, `src/state/index.ts`, `src/ui/*`, `src/art/index.ts`, `src/audio/index.ts`, `src/activities/kit.ts`, `src/activities/hands.ts`, `src/activities/project.ts`, `src/core/creations.ts`.
 - Checks: `npm run typecheck`, `npm test` (unit), `npm run e2e` (Playwright, WebKit), `npm run vo:check`.

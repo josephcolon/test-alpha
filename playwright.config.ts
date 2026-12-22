@@ -32,7 +32,7 @@ export default defineConfig({
   workers: 2,
   retries: 0,
   // A full trip at ?fast=1 takes 25-60 s; wrong inputs and the 1920x1080 stage take longer.
-  timeout: 240_000,
+  timeout: 300_000,
   expect: { timeout: 10_000 },
   reporter: CI ? [['list'], ['html', { outputFolder: 'test-results/report', open: 'never' }]] : [['list']],
   use: {

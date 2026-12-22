@@ -10,13 +10,19 @@
  * Pure: the same input always gives a deep-equal plan.
  */
 import { makeRng, type Rng } from '../core/rng';
-import { other } from '../core/types';
+import { other, PLAYERS } from '../core/types';
 import type { ActivityKind, PlayerId, RideStyle, Roll, StarStop, TripPlan, Who } from '../core/types';
 
 export interface ActivityPools {
   p1: { learning: string[]; delight: string[] };
   p2: { learning: string[]; delight: string[] };
   both: string[];
+  /** The stops each player looks forward to most: every trip has at least one for each player. */
+  favourites?: Record<PlayerId, string[]>;
+  /** Learning stops close enough to a favourite to count as one on a trip of learning stops only. */
+  nearFavourites?: Record<PlayerId, string[]>;
+  /** Learning stops that are making first: a cozy trip may open them too. */
+  cozy?: Record<PlayerId, string[]>;
 }
 
 export interface PlanInput {
@@ -81,7 +87,7 @@ export function placeStars(spaces: number, rng: Rng): number[] {
 type OwnKind = 'learning' | 'delight';
 const otherKind = (kind: OwnKind): OwnKind => (kind === 'learning' ? 'delight' : 'learning');
 
-/** The kinds of the first four stars for a ride style (the fifth is always the shared one). */
+/** The kinds of the first four stars for a ride style (the fifth is always the shared one). Cozy widens its delights in `choicesFor`. */
 function ownKinds(style: RideStyle, solo: boolean, rng: Rng): OwnKind[] {
   if (style === 'cozy') return ['delight', 'delight', 'delight', 'delight'];
   if (style === 'school') return ['learning', 'learning', 'learning', 'learning'];
@@ -93,18 +99,54 @@ function ownKinds(style: RideStyle, solo: boolean, rng: Rng): OwnKind[] {
   return solo ? [first, second, first, second] : [first, first, second, second];
 }
 
+interface Choice {
+  id: string;
+  kind: OwnKind;
+}
+
+/** What may stand at one star: the pool of its kind, or the owner's other kind when that is empty. */
+function choicesFor(input: PlanInput, owner: PlayerId, kind: OwnKind): Choice[] {
+  const mine = input.pools[owner];
+  const from = mine[kind].length > 0 ? kind : otherKind(kind);
+  const out: Choice[] = mine[from].map((id) => ({ id, kind: from }));
+  if (input.style === 'cozy' && from === 'delight') {
+    for (const id of input.pools.cozy?.[owner] ?? []) if (mine.learning.includes(id)) out.push({ id, kind: 'learning' });
+  }
+  return out;
+}
+
 /**
- * The id in `pool` that was played longest ago. `history` is ordered oldest to
- * newest; ids that are not in it at all come first and the rng settles ties
- * between them. Ids already used on this trip are left out unless the pool has
- * nothing else to offer.
+ * One player's stops for the whole trip, chosen together. Of all the sets that
+ * repeat nothing and hold a favourite, the one whose stops were played longest
+ * ago: first its freshest member counts, then the next, and the rng settles
+ * ties. `history` is ordered oldest to newest; a stop that is not in it at all
+ * is the freshest find of all.
  */
-function leastRecent(pool: readonly string[], history: readonly string[], used: readonly string[], rng: Rng): string {
-  const unused = pool.filter((id) => !used.includes(id));
-  const candidates = unused.length > 0 ? unused : pool;
-  const lastPlayed = (id: string): number => history.lastIndexOf(id);
-  const oldest = Math.min(...candidates.map(lastPlayed));
-  return rng.pick(candidates.filter((id) => lastPlayed(id) === oldest));
+function chooseSet(lists: readonly Choice[][], history: readonly string[], favourites: readonly string[], rng: Rng): Choice[] {
+  const sets: Choice[][] = [];
+  const grow = (set: Choice[]): void => {
+    if (set.length === lists.length) {
+      sets.push(set);
+      return;
+    }
+    for (const c of lists[set.length]) if (!roomy || !set.some((x) => x.id === c.id)) grow([...set, c]);
+  };
+  // With stops enough for every list a repeat can never be the best set, so none is even tried.
+  const roomy = lists.every((list) => new Set(list.map((c) => c.id)).size >= lists.length);
+  grow([]);
+  const scored = sets.map((set) => {
+    const ids = set.map((c) => c.id);
+    const age = ids.map((id) => history.lastIndexOf(id)).sort((a, b) => b - a);
+    // Heaviest first: a repeat within the trip, no favourite, then how lately each was played.
+    const repeats = ids.reduce((n, id) => n + ids.filter((other) => other === id).length - 1, 0);
+    return { set, score: [repeats, ids.some((id) => favourites.includes(id)) ? 0 : 1, ...age] };
+  });
+  const compare = (a: number[], b: number[]): number => {
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i];
+    return 0;
+  };
+  const best = scored.reduce((a, b) => (compare(b.score, a.score) < 0 ? b : a));
+  return rng.pick(scored.filter((s) => compare(s.score, best.score) === 0)).set;
 }
 
 /** Owners, activities and seeds for the stars standing on `spaces`. */
@@ -112,25 +154,23 @@ function chooseStars(input: PlanInput, spaces: readonly number[], rng: Rng): Sta
   const owners = starOwners(input.solo);
   const kinds = ownKinds(input.style, input.solo !== null, rng.fork('kinds'));
   const shared = input.pools.both[0] ?? SHARED_ACTIVITY;
-  const used: string[] = []; // ids chosen so far on this trip, in order
+  const chosen = new Map<number, Choice>();
+  for (const player of PLAYERS) {
+    const mine = kinds.flatMap((kind, i) => {
+      const choices = owners[i] === player ? choicesFor(input, player, kind) : [];
+      return choices.length > 0 ? [{ i, choices }] : [];
+    });
+    if (mine.length === 0) continue;
+    const favourites = [...(input.pools.favourites?.[player] ?? []), ...(input.style === 'school' ? (input.pools.nearFavourites?.[player] ?? []) : [])];
+    const set = chooseSet(mine.map((m) => m.choices), input.recent[player] ?? [], favourites, rng.fork(`activities:${player}`));
+    set.forEach((c, k) => chosen.set(mine[k].i, c));
+  }
   return spaces.map((space, i) => {
-    const owner = owners[i];
     // Each star's own seed is a draw from its own stream, so neighbouring trips share nothing.
     const seed = Math.floor(rng.fork(`star:${i}`).next() * 0x100000000);
-    let activityId = shared;
-    let kind: ActivityKind = 'both';
-    if (i < STAR_COUNT - 1 && owner !== 'both') {
-      const mine = input.pools[owner];
-      // An empty pool falls back to the owner's other kind, and only then to the shared activity.
-      const from = mine[kinds[i]].length > 0 ? kinds[i] : otherKind(kinds[i]);
-      if (mine[from].length > 0) {
-        const history = [...(input.recent[owner] ?? []), ...used];
-        activityId = leastRecent(mine[from], history, used, rng.fork(`activity:${i}`));
-        kind = from;
-        used.push(activityId);
-      }
-    }
-    return { space, owner, activityId, kind, seed };
+    const c = chosen.get(i);
+    const kind: ActivityKind = c?.kind ?? 'both';
+    return { space, owner: owners[i], activityId: c?.id ?? shared, kind, seed };
   });
 }
 

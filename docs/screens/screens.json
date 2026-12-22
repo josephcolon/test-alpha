@@ -102,7 +102,7 @@
    "Tap again to ride now."
   ],
   "cards": [],
-  "hand": false,
+  "hand": true,
   "glow": [
    "go:p1",
    "go:p2"
@@ -141,10 +141,10 @@
   "turn": "p2",
   "pos": "0",
   "stars": "0",
-  "captions": [
-   "Off we go, together."
+  "captions": [],
+  "cards": [
+   "Lina starts next time."
   ],
-  "cards": [],
   "hand": false,
   "glow": [],
   "wrong": 0,
@@ -281,7 +281,7 @@
   "note": "whose star card",
   "phase": "starAnnounce",
   "turn": "p1",
-  "pos": "5",
+  "pos": "3",
   "stars": "0",
   "captions": [],
   "cards": [
@@ -301,7 +301,7 @@
   "note": "star landed, caption",
   "phase": "starAward",
   "turn": "p1",
-  "pos": "5",
+  "pos": "3",
   "stars": "0",
   "captions": [
    "A star for the road home."
@@ -320,7 +320,7 @@
   "group": "trip",
   "note": "after the fourth star: almost home",
   "phase": "turnPass",
-  "turn": "p1",
+  "turn": "p2",
   "pos": "18",
   "stars": "4",
   "captions": [
@@ -340,21 +340,21 @@
   "group": "trip",
   "note": "golden hour, a later turn: hand comes later",
   "phase": "awaitGo",
-  "turn": "p2",
-  "pos": "13",
+  "turn": "p1",
+  "pos": "14",
   "stars": "3",
   "captions": [
-   "Jojo, your turn."
+   "Lina, your turn."
   ],
   "cards": [],
   "hand": true,
   "glow": [
-   "go:p2"
+   "go:p1"
   ],
   "wrong": 0,
   "go": {
-   "p1": "asleep",
-   "p2": "go"
+   "p1": "go",
+   "p2": "asleep"
   }
  },
  {
@@ -363,7 +363,7 @@
   "note": "warm dusk, last turn",
   "phase": "awaitGo",
   "turn": "p2",
-  "pos": "23",
+  "pos": "21",
   "stars": "5",
   "captions": [
    "Jojo, your turn."
@@ -380,15 +380,15 @@
   }
  },
  {
-  "file": "30-car-wash-1-start.png",
+  "file": "30-workbench-1-start.png",
   "group": "trip",
-  "note": "car-wash: as it opens",
+  "note": "workbench: as it opens",
   "phase": "activity",
   "turn": "p1",
-  "pos": "5",
+  "pos": "3",
   "stars": "0",
   "captions": [
-   "Wash the muddy truck."
+   "Saw along the line."
   ],
   "cards": [],
   "hand": false,
@@ -400,19 +400,21 @@
   }
  },
  {
-  "file": "30-car-wash-2-show-how.png",
+  "file": "30-workbench-2-hint.png",
   "group": "trip",
-  "note": "car-wash: ~3 s idle, the hand shows how",
+  "note": "workbench: left alone for 10 s, the hint",
   "phase": "activity",
   "turn": "p1",
-  "pos": "5",
+  "pos": "3",
   "stars": "0",
   "captions": [
-   "Wash the muddy truck."
+   "Saw along the line."
   ],
   "cards": [],
-  "hand": true,
-  "glow": [],
+  "hand": false,
+  "glow": [
+   "tool"
+  ],
   "wrong": 0,
   "go": {
    "p1": "asleep",
@@ -420,15 +422,15 @@
   }
  },
  {
-  "file": "30-car-wash-3-hint.png",
+  "file": "30-workbench-3-fit.png",
   "group": "trip",
-  "note": "car-wash: idle, the hint",
+  "note": "workbench: step 2, fit",
   "phase": "activity",
   "turn": "p1",
-  "pos": "5",
+  "pos": "3",
   "stars": "0",
   "captions": [
-   "Wash the muddy truck."
+   "Which one fits?"
   ],
   "cards": [],
   "hand": false,
@@ -440,15 +442,15 @@
   }
  },
  {
-  "file": "30-car-wash-4-together.png",
+  "file": "30-workbench-4-paint.png",
   "group": "trip",
-  "note": "car-wash: idle again, \"let's do it together\"",
+  "note": "workbench: step 4, paint",
   "phase": "activity",
   "turn": "p1",
-  "pos": "5",
+  "pos": "3",
   "stars": "0",
   "captions": [
-   "Wash the muddy truck."
+   "Paint it your way."
   ],
   "cards": [],
   "hand": false,
@@ -460,15 +462,55 @@
   }
  },
  {
-  "file": "31-decorate-1-start.png",
+  "file": "30-workbench-5-try.png",
   "group": "trip",
-  "note": "decorate: as it opens",
+  "note": "workbench: step 5, try",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "3",
+  "stars": "0",
+  "captions": [
+   "You built it. Try it."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "30-workbench-9-end.png",
+  "group": "trip",
+  "note": "workbench: the ending",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "3",
+  "stars": "0",
+  "captions": [
+   "You kept trying."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "31-paint-mix-1-start.png",
+  "group": "trip",
+  "note": "paint-mix: as it opens",
   "phase": "activity",
   "turn": "p1",
   "pos": "8",
   "stars": "1",
   "captions": [
-   "Dress up your unicorn."
+   "What will they make?"
   ],
   "cards": [],
   "hand": false,
@@ -480,35 +522,15 @@
   }
  },
  {
-  "file": "31-decorate-2-show-how.png",
+  "file": "31-paint-mix-2-hint.png",
   "group": "trip",
-  "note": "decorate: ~3 s idle, the hand shows how",
+  "note": "paint-mix: left alone for 10 s, the hint",
   "phase": "activity",
   "turn": "p1",
   "pos": "8",
   "stars": "1",
   "captions": [
-   "Dress up your unicorn."
-  ],
-  "cards": [],
-  "hand": true,
-  "glow": [],
-  "wrong": 0,
-  "go": {
-   "p1": "asleep",
-   "p2": "asleep"
-  }
- },
- {
-  "file": "31-decorate-3-hint.png",
-  "group": "trip",
-  "note": "decorate: idle, the hint",
-  "phase": "activity",
-  "turn": "p1",
-  "pos": "8",
-  "stars": "1",
-  "captions": [
-   "Dress up your unicorn."
+   "What will they make?"
   ],
   "cards": [],
   "hand": false,
@@ -520,9 +542,69 @@
   }
  },
  {
-  "file": "31-decorate-4-together.png",
+  "file": "31-paint-mix-3-mix.png",
   "group": "trip",
-  "note": "decorate: idle again, \"let's do it together\"",
+  "note": "paint-mix: step 2, mix",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "8",
+  "stars": "1",
+  "captions": [
+   "Pour in the paint."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "31-paint-mix-4-find1.png",
+  "group": "trip",
+  "note": "paint-mix: step 3, find-1",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "8",
+  "stars": "1",
+  "captions": [
+   "Now let's make purple."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "31-paint-mix-5-dip.png",
+  "group": "trip",
+  "note": "paint-mix: step 4, dip",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "8",
+  "stars": "1",
+  "captions": [
+   "Dip it in your colors."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "31-paint-mix-9-end.png",
+  "group": "trip",
+  "note": "paint-mix: the ending",
   "phase": "activity",
   "turn": "p1",
   "pos": "8",
@@ -532,9 +614,7 @@
   ],
   "cards": [],
   "hand": false,
-  "glow": [
-   "choice:right"
-  ],
+  "glow": [],
   "wrong": 0,
   "go": {
    "p1": "asleep",
@@ -542,15 +622,15 @@
   }
  },
  {
-  "file": "32-load-truck-1-start.png",
+  "file": "32-car-wash-1-start.png",
   "group": "trip",
-  "note": "load-truck: as it opens",
+  "note": "car-wash: as it opens",
   "phase": "activity",
-  "turn": "p1",
-  "pos": "13",
+  "turn": "p2",
+  "pos": "14",
   "stars": "2",
   "captions": [
-   "Load the truck."
+   "Wash the dirty truck."
   ],
   "cards": [],
   "hand": false,
@@ -562,40 +642,20 @@
   }
  },
  {
-  "file": "32-load-truck-2-show-how.png",
+  "file": "32-car-wash-2-hint.png",
   "group": "trip",
-  "note": "load-truck: ~3 s idle, the hand shows how",
+  "note": "car-wash: left alone for 10 s, the hint",
   "phase": "activity",
-  "turn": "p1",
-  "pos": "13",
+  "turn": "p2",
+  "pos": "14",
   "stars": "2",
   "captions": [
-   "Load the truck."
+   "Wash the dirty truck."
   ],
   "cards": [],
-  "hand": true,
-  "glow": [],
-  "wrong": 0,
-  "go": {
-   "p1": "asleep",
-   "p2": "asleep"
-  }
- },
- {
-  "file": "32-load-truck-3-hint.png",
-  "group": "trip",
-  "note": "load-truck: idle, the hint",
-  "phase": "activity",
-  "turn": "p1",
-  "pos": "13",
-  "stars": "2",
-  "captions": [
-   "Load the truck."
-  ],
-  "cards": [],
-  "hand": true,
+  "hand": false,
   "glow": [
-   "choice:right"
+   "tool"
   ],
   "wrong": 0,
   "go": {
@@ -604,35 +664,15 @@
   }
  },
  {
-  "file": "32-load-truck-4-together.png",
+  "file": "32-car-wash-3-soap.png",
   "group": "trip",
-  "note": "load-truck: idle again, \"let's do it together\"",
+  "note": "car-wash: step 2, soap",
   "phase": "activity",
-  "turn": "p1",
-  "pos": "13",
+  "turn": "p2",
+  "pos": "14",
   "stars": "2",
   "captions": [
-   "Let's do it together."
-  ],
-  "cards": [],
-  "hand": true,
-  "glow": [],
-  "wrong": 0,
-  "go": {
-   "p1": "asleep",
-   "p2": "asleep"
-  }
- },
- {
-  "file": "33-crown-pattern-1-start.png",
-  "group": "trip",
-  "note": "crown-pattern: as it opens",
-  "phase": "activity",
-  "turn": "p1",
-  "pos": "18",
-  "stars": "3",
-  "captions": [
-   "What comes next?"
+   "Pick your bubbles."
   ],
   "cards": [],
   "hand": false,
@@ -644,18 +684,18 @@
   }
  },
  {
-  "file": "33-crown-pattern-2-show-how.png",
+  "file": "32-car-wash-4-rinse.png",
   "group": "trip",
-  "note": "crown-pattern: ~3 s idle, the hand shows how",
+  "note": "car-wash: step 4, rinse",
   "phase": "activity",
-  "turn": "p1",
-  "pos": "18",
-  "stars": "3",
+  "turn": "p2",
+  "pos": "14",
+  "stars": "2",
   "captions": [
-   "What comes next?"
+   "Rinse it clean."
   ],
   "cards": [],
-  "hand": true,
+  "hand": false,
   "glow": [],
   "wrong": 0,
   "go": {
@@ -664,20 +704,80 @@
   }
  },
  {
-  "file": "33-crown-pattern-3-hint.png",
+  "file": "32-car-wash-5-dry.png",
   "group": "trip",
-  "note": "crown-pattern: idle, the hint",
+  "note": "car-wash: step 5, dry",
   "phase": "activity",
-  "turn": "p1",
+  "turn": "p2",
+  "pos": "14",
+  "stars": "2",
+  "captions": [
+   "Dry it till it shines."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "32-car-wash-9-end.png",
+  "group": "trip",
+  "note": "car-wash: the ending",
+  "phase": "activity",
+  "turn": "p2",
+  "pos": "14",
+  "stars": "2",
+  "captions": [
+   "You kept trying."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "33-rainbow-1-start.png",
+  "group": "trip",
+  "note": "rainbow: as it opens",
+  "phase": "activity",
+  "turn": "p2",
   "pos": "18",
   "stars": "3",
   "captions": [
-   "What comes next?"
+   "Mix a new color."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "33-rainbow-2-hint.png",
+  "group": "trip",
+  "note": "rainbow: left alone for 10 s, the hint",
+  "phase": "activity",
+  "turn": "p2",
+  "pos": "18",
+  "stars": "3",
+  "captions": [
+   "Mix a new color."
   ],
   "cards": [],
   "hand": false,
   "glow": [
-   "choice:right"
+   "part"
   ],
   "wrong": 0,
   "go": {
@@ -686,21 +786,79 @@
   }
  },
  {
-  "file": "33-crown-pattern-4-together.png",
+  "file": "33-rainbow-3-mix2.png",
   "group": "trip",
-  "note": "crown-pattern: idle again, \"let's do it together\"",
+  "note": "rainbow: step 2, mix-2",
   "phase": "activity",
-  "turn": "p1",
+  "turn": "p2",
   "pos": "18",
   "stars": "3",
   "captions": [
-   "Let's do it together."
+   "Mix a new color."
   ],
   "cards": [],
   "hand": false,
-  "glow": [
-   "choice:right"
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "33-rainbow-4-paint.png",
+  "group": "trip",
+  "note": "rainbow: step 3, paint",
+  "phase": "activity",
+  "turn": "p2",
+  "pos": "18",
+  "stars": "3",
+  "captions": [
+   "Paint the rainbow."
   ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "33-rainbow-5-find.png",
+  "group": "trip",
+  "note": "rainbow: step 4, find",
+  "phase": "activity",
+  "turn": "p2",
+  "pos": "18",
+  "stars": "3",
+  "captions": [
+   "Pick the one you like."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "33-rainbow-9-end.png",
+  "group": "trip",
+  "note": "rainbow: the ending",
+  "phase": "activity",
+  "turn": "p2",
+  "pos": "18",
+  "stars": "3",
+  "captions": [
+   "You kept trying."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
   "wrong": 0,
   "go": {
    "p1": "asleep",
@@ -713,7 +871,7 @@
   "note": "breath: as it opens",
   "phase": "activity",
   "turn": "p1",
-  "pos": "23",
+  "pos": "21",
   "stars": "4",
   "captions": [
    "Big belly breath, together."
@@ -731,12 +889,12 @@
   }
  },
  {
-  "file": "34-breath-2-show-how.png",
+  "file": "34-breath-2-hint.png",
   "group": "trip",
-  "note": "breath: ~3 s idle, the hand shows how",
+  "note": "breath: left alone for 10 s, the hint",
   "phase": "activity",
   "turn": "p1",
-  "pos": "23",
+  "pos": "21",
   "stars": "4",
   "captions": [
    "Hold your button. Breathe in."
@@ -754,45 +912,19 @@
   }
  },
  {
-  "file": "34-breath-3-hint.png",
+  "file": "34-breath-9-end.png",
   "group": "trip",
-  "note": "breath: idle, the hint",
+  "note": "breath: the ending",
   "phase": "activity",
   "turn": "p1",
-  "pos": "23",
+  "pos": "21",
   "stars": "4",
   "captions": [
-   "Hold your button. Breathe in."
+   "Good teamwork."
   ],
   "cards": [],
   "hand": false,
-  "glow": [
-   "hold:p1",
-   "hold:p2"
-  ],
-  "wrong": 0,
-  "go": {
-   "p1": "asleep",
-   "p2": "asleep"
-  }
- },
- {
-  "file": "34-breath-4-together.png",
-  "group": "trip",
-  "note": "breath: idle again, \"let's do it together\"",
-  "phase": "activity",
-  "turn": "p1",
-  "pos": "23",
-  "stars": "4",
-  "captions": [
-   "Hold your button. Breathe in."
-  ],
-  "cards": [],
-  "hand": false,
-  "glow": [
-   "hold:p1",
-   "hold:p2"
-  ],
+  "glow": [],
   "wrong": 0,
   "go": {
    "p1": "asleep",
@@ -805,7 +937,7 @@
   "note": "player two: tap to park (button shows a house)",
   "phase": "arriveGarage",
   "turn": "p2",
-  "pos": "26",
+  "pos": "23",
   "stars": "5",
   "captions": [
    "Jojo, park the truck."
@@ -827,7 +959,7 @@
   "note": "player one: tap to walk to the stable",
   "phase": "arriveStable",
   "turn": "p2",
-  "pos": "26",
+  "pos": "23",
   "stars": "5",
   "captions": [
    "Lina, walk your unicorn home."
@@ -849,7 +981,7 @@
   "note": "the stars settle over the roof",
   "phase": "arriveStars",
   "turn": "p2",
-  "pos": "26",
+  "pos": "23",
   "stars": "5",
   "captions": [
    "The stars are home too."
@@ -869,7 +1001,7 @@
   "note": "home together, high five",
   "phase": "arriveStars",
   "turn": "p2",
-  "pos": "26",
+  "pos": "23",
   "stars": "5",
   "captions": [
    "Home together. High five!"
@@ -884,15 +1016,15 @@
   }
  },
  {
-  "file": "46-keepsake.png",
+  "file": "46-treehouse-fix.png",
   "group": "trip",
-  "note": "keepsake card at the picker's end",
+  "note": "the treehouse: fix",
   "phase": "keepsake",
   "turn": "p2",
-  "pos": "26",
+  "pos": "23",
   "stars": "5",
   "captions": [
-   "Pick one for your house."
+   "Tap the nails in."
   ],
   "cards": [],
   "hand": false,
@@ -904,18 +1036,61 @@
   }
  },
  {
-  "file": "47-keepsake-hand.png",
+  "file": "46-treehouse-light.png",
   "group": "trip",
-  "note": "keepsake, ~4.5 s: hand?",
+  "note": "the treehouse: light",
   "phase": "keepsake",
   "turn": "p2",
-  "pos": "26",
+  "pos": "23",
   "stars": "5",
   "captions": [
-   "Pick one for your house."
+   "Light it up together."
   ],
   "cards": [],
-  "hand": true,
+  "hand": false,
+  "glow": [
+   "tool:p1",
+   "tool:p2"
+  ],
+  "wrong": 0,
+  "go": {
+   "p1": "hidden",
+   "p2": "hidden"
+  }
+ },
+ {
+  "file": "46-treehouse-paint.png",
+  "group": "trip",
+  "note": "the treehouse: paint",
+  "phase": "keepsake",
+  "turn": "p2",
+  "pos": "23",
+  "stars": "5",
+  "captions": [
+   "Lina, choose the colors."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "hidden",
+   "p2": "hidden"
+  }
+ },
+ {
+  "file": "46-treehouse-pick.png",
+  "group": "trip",
+  "note": "the treehouse: pick a piece",
+  "phase": "keepsake",
+  "turn": "p2",
+  "pos": "23",
+  "stars": "5",
+  "captions": [
+   "Jojo, pick a piece."
+  ],
+  "cards": [],
+  "hand": false,
   "glow": [],
   "wrong": 0,
   "go": {
@@ -929,7 +1104,7 @@
   "note": "all done, see you next time",
   "phase": "rest",
   "turn": "p2",
-  "pos": "26",
+  "pos": "23",
   "stars": "5",
   "captions": [
    "All done. See you next time."
@@ -964,15 +1139,15 @@
   }
  },
  {
-  "file": "50-fix-truck-1-start.png",
+  "file": "50-fix-it-wheel-1-start.png",
   "group": "activity",
-  "note": "fix-truck: as it opens",
+  "note": "fix-it-wheel: as it opens",
   "phase": "activity",
   "turn": "p1",
-  "pos": "3",
+  "pos": "5",
   "stars": "0",
   "captions": [
-   "Which one fits?"
+   "Wipe it. Find the hole."
   ],
   "cards": [],
   "hand": false,
@@ -984,18 +1159,40 @@
   }
  },
  {
-  "file": "50-fix-truck-2-show-how.png",
+  "file": "50-fix-it-wheel-2-hint.png",
   "group": "activity",
-  "note": "fix-truck: ~3 s idle, the hand shows how",
+  "note": "fix-it-wheel: left alone for 10 s, the hint",
   "phase": "activity",
   "turn": "p1",
-  "pos": "3",
+  "pos": "5",
   "stars": "0",
   "captions": [
-   "Which one fits?"
+   "Wipe it. Find the hole."
   ],
   "cards": [],
-  "hand": true,
+  "hand": false,
+  "glow": [
+   "tool"
+  ],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "50-fix-it-wheel-3-patch.png",
+  "group": "activity",
+  "note": "fix-it-wheel: step 2, patch",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "5",
+  "stars": "0",
+  "captions": [
+   "Which patch fits the hole?"
+  ],
+  "cards": [],
+  "hand": false,
   "glow": [],
   "wrong": 0,
   "go": {
@@ -1004,21 +1201,19 @@
   }
  },
  {
-  "file": "50-fix-truck-3-hint.png",
+  "file": "50-fix-it-wheel-4-pump.png",
   "group": "activity",
-  "note": "fix-truck: idle, the hint",
+  "note": "fix-it-wheel: step 3, pump",
   "phase": "activity",
   "turn": "p1",
-  "pos": "3",
+  "pos": "5",
   "stars": "0",
   "captions": [
-   "Which one fits?"
+   "Pump it up."
   ],
   "cards": [],
-  "hand": true,
-  "glow": [
-   "choice:right"
-  ],
+  "hand": false,
+  "glow": [],
   "wrong": 0,
   "go": {
    "p1": "asleep",
@@ -1026,15 +1221,35 @@
   }
  },
  {
-  "file": "50-fix-truck-4-together.png",
+  "file": "50-fix-it-wheel-5-cap.png",
   "group": "activity",
-  "note": "fix-truck: idle again, \"let's do it together\"",
+  "note": "fix-it-wheel: step 4, cap",
   "phase": "activity",
   "turn": "p1",
-  "pos": "3",
+  "pos": "5",
   "stars": "0",
   "captions": [
-   "Let's do it together."
+   "Screw the cap on."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "50-fix-it-wheel-9-end.png",
+  "group": "activity",
+  "note": "fix-it-wheel: the ending",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "5",
+  "stars": "0",
+  "captions": [
+   "You kept trying."
   ],
   "cards": [],
   "hand": false,
@@ -1057,7 +1272,7 @@
    "Tap the first letter."
   ],
   "cards": [
-   "🦆"
+   "🎲"
   ],
   "hand": false,
   "glow": [],
@@ -1079,7 +1294,7 @@
    "Tap the first letter."
   ],
   "cards": [
-   "🦆"
+   "🎲"
   ],
   "hand": false,
   "glow": [],
@@ -1090,9 +1305,9 @@
   }
  },
  {
-  "file": "51-sound-gems-3-hint.png",
+  "file": "51-sound-gems-3-gem2.png",
   "group": "activity",
-  "note": "sound-gems: idle, the hint",
+  "note": "sound-gems: step 2, gem-2",
   "phase": "activity",
   "turn": "p1",
   "pos": "8",
@@ -1101,52 +1316,252 @@
    "Tap the first letter."
   ],
   "cards": [
-   "🦆"
+   "🦭"
   ],
-  "hand": true,
-  "glow": [
-   "choice:right"
-  ],
-  "wrong": 1,
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
   "go": {
    "p1": "asleep",
    "p2": "asleep"
   }
  },
  {
-  "file": "51-sound-gems-4-together.png",
+  "file": "51-sound-gems-4-gem4.png",
   "group": "activity",
-  "note": "sound-gems: idle again, \"let's do it together\"",
+  "note": "sound-gems: step 4, gem-4",
   "phase": "activity",
   "turn": "p1",
   "pos": "8",
   "stars": "1",
   "captions": [
-   "Let's do it together."
+   "Tap the first letter."
   ],
   "cards": [
-   "🦆"
+   "🐟"
   ],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "51-sound-gems-5-finish.png",
+  "group": "activity",
+  "note": "sound-gems: step 5, finish",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "8",
+  "stars": "1",
+  "captions": [
+   "Pick the one you like."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "51-sound-gems-9-end.png",
+  "group": "activity",
+  "note": "sound-gems: the ending",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "8",
+  "stars": "1",
+  "captions": [
+   "Good teamwork."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "52-truck-shop-1-start.png",
+  "group": "activity",
+  "note": "truck-shop: as it opens",
+  "phase": "activity",
+  "turn": "p2",
+  "pos": "12",
+  "stars": "2",
+  "captions": [
+   "Pick a part you like."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "52-truck-shop-2-hint.png",
+  "group": "activity",
+  "note": "truck-shop: left alone for 10 s, the hint",
+  "phase": "activity",
+  "turn": "p2",
+  "pos": "12",
+  "stars": "2",
+  "captions": [
+   "Pick a part you like."
+  ],
+  "cards": [],
   "hand": true,
+  "glow": [
+   "region"
+  ],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "52-truck-shop-3-fixwheels.png",
+  "group": "activity",
+  "note": "truck-shop: step 2, fix-wheels",
+  "phase": "activity",
+  "turn": "p2",
+  "pos": "12",
+  "stars": "2",
+  "captions": [
+   "Tighten the bolts."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "52-truck-shop-4-fixflag.png",
+  "group": "activity",
+  "note": "truck-shop: step 4, fix-flag",
+  "phase": "activity",
+  "turn": "p2",
+  "pos": "12",
+  "stars": "2",
+  "captions": [
+   "Tap the nails in."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "52-truck-shop-5-test.png",
+  "group": "activity",
+  "note": "truck-shop: step 6, test",
+  "phase": "activity",
+  "turn": "p2",
+  "pos": "12",
+  "stars": "2",
+  "captions": [
+   "Beep the horn. Try it."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "52-truck-shop-9-end.png",
+  "group": "activity",
+  "note": "truck-shop: the ending",
+  "phase": "activity",
+  "turn": "p2",
+  "pos": "12",
+  "stars": "2",
+  "captions": [
+   "Good teamwork."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "53-print-shop-1-start.png",
+  "group": "activity",
+  "note": "print-shop: as it opens",
+  "phase": "activity",
+  "turn": "p2",
+  "pos": "17",
+  "stars": "3",
+  "captions": [
+   "Pick two stamps."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "53-print-shop-2-hint.png",
+  "group": "activity",
+  "note": "print-shop: left alone for 10 s, the hint",
+  "phase": "activity",
+  "turn": "p2",
+  "pos": "17",
+  "stars": "3",
+  "captions": [
+   "Pick two stamps."
+  ],
+  "cards": [],
+  "hand": false,
   "glow": [
    "choice:right"
   ],
-  "wrong": 1,
+  "wrong": 0,
   "go": {
    "p1": "asleep",
    "p2": "asleep"
   }
  },
  {
-  "file": "52-dump-it-1-start.png",
+  "file": "53-print-shop-3-ink.png",
   "group": "activity",
-  "note": "dump-it: as it opens",
+  "note": "print-shop: step 2, ink",
   "phase": "activity",
   "turn": "p2",
-  "pos": "14",
-  "stars": "2",
+  "pos": "17",
+  "stars": "3",
   "captions": [
-   "Tap to tip the dirt."
+   "Color your stamps."
   ],
   "cards": [],
   "hand": false,
@@ -1158,55 +1573,15 @@
   }
  },
  {
-  "file": "52-dump-it-2-show-how.png",
+  "file": "53-print-shop-4-next.png",
   "group": "activity",
-  "note": "dump-it: ~3 s idle, the hand shows how",
+  "note": "print-shop: step 4, next",
   "phase": "activity",
   "turn": "p2",
-  "pos": "14",
-  "stars": "2",
+  "pos": "17",
+  "stars": "3",
   "captions": [
-   "Tap to tip the dirt."
-  ],
-  "cards": [],
-  "hand": true,
-  "glow": [],
-  "wrong": 0,
-  "go": {
-   "p1": "asleep",
-   "p2": "asleep"
-  }
- },
- {
-  "file": "52-dump-it-3-hint.png",
-  "group": "activity",
-  "note": "dump-it: idle, the hint",
-  "phase": "activity",
-  "turn": "p2",
-  "pos": "14",
-  "stars": "2",
-  "captions": [
-   "Tap to tip the dirt."
-  ],
-  "cards": [],
-  "hand": true,
-  "glow": [],
-  "wrong": 0,
-  "go": {
-   "p1": "asleep",
-   "p2": "asleep"
-  }
- },
- {
-  "file": "52-dump-it-4-together.png",
-  "group": "activity",
-  "note": "dump-it: idle again, \"let's do it together\"",
-  "phase": "activity",
-  "turn": "p2",
-  "pos": "14",
-  "stars": "2",
-  "captions": [
-   "Tap to tip the dirt."
+   "Keep the pattern going."
   ],
   "cards": [],
   "hand": false,
@@ -1218,15 +1593,15 @@
   }
  },
  {
-  "file": "53-rainbow-1-start.png",
+  "file": "53-print-shop-5-make.png",
   "group": "activity",
-  "note": "rainbow: as it opens",
+  "note": "print-shop: step 6, make",
   "phase": "activity",
   "turn": "p2",
-  "pos": "18",
+  "pos": "17",
   "stars": "3",
   "captions": [
-   "Paint the rainbow."
+   "What shall we make?"
   ],
   "cards": [],
   "hand": false,
@@ -1238,38 +1613,18 @@
   }
  },
  {
-  "file": "53-rainbow-2-show-how.png",
+  "file": "53-print-shop-9-end.png",
   "group": "activity",
-  "note": "rainbow: ~3 s idle, the hand shows how",
+  "note": "print-shop: the ending",
   "phase": "activity",
   "turn": "p2",
-  "pos": "18",
+  "pos": "17",
   "stars": "3",
   "captions": [
-   "Paint the rainbow."
+   "You kept trying."
   ],
   "cards": [],
-  "hand": true,
-  "glow": [],
-  "wrong": 0,
-  "go": {
-   "p1": "asleep",
-   "p2": "asleep"
-  }
- },
- {
-  "file": "53-rainbow-3-hint.png",
-  "group": "activity",
-  "note": "rainbow: idle, the hint",
-  "phase": "activity",
-  "turn": "p2",
-  "pos": "18",
-  "stars": "3",
-  "captions": [
-   "Paint the rainbow."
-  ],
-  "cards": [],
-  "hand": true,
+  "hand": false,
   "glow": [],
   "wrong": 0,
   "go": {
@@ -1283,7 +1638,7 @@
   "note": "find-name: as it opens",
   "phase": "activity",
   "turn": "p1",
-  "pos": "4",
+  "pos": "3",
   "stars": "0",
   "captions": [
    "Find your name, Jojo."
@@ -1298,32 +1653,12 @@
   }
  },
  {
-  "file": "60-find-name-2-show-how.png",
+  "file": "60-find-name-2-hint.png",
   "group": "activity",
-  "note": "find-name: ~3 s idle, the hand shows how",
+  "note": "find-name: left alone for 10 s, the hint",
   "phase": "activity",
   "turn": "p1",
-  "pos": "4",
-  "stars": "0",
-  "captions": [
-   "Find your name, Jojo."
-  ],
-  "cards": [],
-  "hand": true,
-  "glow": [],
-  "wrong": 0,
-  "go": {
-   "p1": "asleep",
-   "p2": "asleep"
-  }
- },
- {
-  "file": "60-find-name-3-hint.png",
-  "group": "activity",
-  "note": "find-name: idle, the hint",
-  "phase": "activity",
-  "turn": "p1",
-  "pos": "4",
+  "pos": "3",
   "stars": "0",
   "captions": [
    "Find your name, Jojo."
@@ -1340,37 +1675,15 @@
   }
  },
  {
-  "file": "60-find-name-4-together.png",
+  "file": "60-find-name-3-build.png",
   "group": "activity",
-  "note": "find-name: idle again, \"let's do it together\"",
+  "note": "find-name: step 2, build",
   "phase": "activity",
   "turn": "p1",
-  "pos": "4",
+  "pos": "3",
   "stars": "0",
   "captions": [
-   "Let's do it together."
-  ],
-  "cards": [],
-  "hand": false,
-  "glow": [
-   "choice:right"
-  ],
-  "wrong": 0,
-  "go": {
-   "p1": "asleep",
-   "p2": "asleep"
-  }
- },
- {
-  "file": "61-royal-add-up-1-start.png",
-  "group": "activity",
-  "note": "royal-add-up: as it opens",
-  "phase": "activity",
-  "turn": "p2",
-  "pos": "10",
-  "stars": "1",
-  "captions": [
-   "How many jewels in all?"
+   "Build your name."
   ],
   "cards": [],
   "hand": false,
@@ -1382,79 +1695,15 @@
   }
  },
  {
-  "file": "61-royal-add-up-2-show-how.png",
+  "file": "60-find-name-4-bolt.png",
   "group": "activity",
-  "note": "royal-add-up: ~3 s idle, the hand shows how",
-  "phase": "activity",
-  "turn": "p2",
-  "pos": "10",
-  "stars": "1",
-  "captions": [
-   "How many jewels in all?"
-  ],
-  "cards": [],
-  "hand": true,
-  "glow": [],
-  "wrong": 0,
-  "go": {
-   "p1": "asleep",
-   "p2": "asleep"
-  }
- },
- {
-  "file": "61-royal-add-up-3-hint.png",
-  "group": "activity",
-  "note": "royal-add-up: idle, the hint",
-  "phase": "activity",
-  "turn": "p2",
-  "pos": "10",
-  "stars": "1",
-  "captions": [
-   "How many jewels in all?"
-  ],
-  "cards": [],
-  "hand": true,
-  "glow": [
-   "choice:right"
-  ],
-  "wrong": 0,
-  "go": {
-   "p1": "asleep",
-   "p2": "asleep"
-  }
- },
- {
-  "file": "61-royal-add-up-4-together.png",
-  "group": "activity",
-  "note": "royal-add-up: idle again, \"let's do it together\"",
-  "phase": "activity",
-  "turn": "p2",
-  "pos": "10",
-  "stars": "1",
-  "captions": [
-   "Let's do it together."
-  ],
-  "cards": [],
-  "hand": false,
-  "glow": [
-   "choice:right"
-  ],
-  "wrong": 0,
-  "go": {
-   "p1": "asleep",
-   "p2": "asleep"
-  }
- },
- {
-  "file": "62-color-garage-1-start.png",
-  "group": "activity",
-  "note": "color-garage: as it opens",
+  "note": "find-name: step 3, bolt",
   "phase": "activity",
   "turn": "p1",
-  "pos": "13",
-  "stars": "2",
+  "pos": "3",
+  "stars": "0",
   "captions": [
-   "Find the matching door."
+   "Tighten the bolts."
   ],
   "cards": [],
   "hand": false,
@@ -1466,77 +1715,93 @@
   }
  },
  {
-  "file": "62-color-garage-2-wrong.png",
+  "file": "60-find-name-5-paint.png",
   "group": "activity",
-  "note": "color-garage: after one wrong tap (wobbled and faded)",
+  "note": "find-name: step 4, paint",
   "phase": "activity",
   "turn": "p1",
-  "pos": "13",
-  "stars": "2",
+  "pos": "3",
+  "stars": "0",
   "captions": [
-   "Find the matching door."
+   "Paint it your way."
   ],
   "cards": [],
   "hand": false,
   "glow": [],
-  "wrong": 1,
+  "wrong": 0,
   "go": {
    "p1": "asleep",
    "p2": "asleep"
   }
  },
  {
-  "file": "62-color-garage-3-hint.png",
+  "file": "60-find-name-9-end.png",
   "group": "activity",
-  "note": "color-garage: idle, the hint",
+  "note": "find-name: the ending",
   "phase": "activity",
   "turn": "p1",
-  "pos": "13",
-  "stars": "2",
+  "pos": "3",
+  "stars": "0",
   "captions": [
-   "Find the matching door."
+   "You kept trying."
   ],
   "cards": [],
-  "hand": true,
-  "glow": [
-   "choice:right"
-  ],
-  "wrong": 1,
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
   "go": {
    "p1": "asleep",
    "p2": "asleep"
   }
  },
  {
-  "file": "62-color-garage-4-together.png",
-  "group": "activity",
-  "note": "color-garage: idle again, \"let's do it together\"",
-  "phase": "activity",
-  "turn": "p1",
-  "pos": "13",
-  "stars": "2",
-  "captions": [
-   "Let's do it together."
-  ],
-  "cards": [],
-  "hand": true,
-  "glow": [
-   "choice:right"
-  ],
-  "wrong": 1,
-  "go": {
-   "p1": "asleep",
-   "p2": "asleep"
-  }
- },
- {
-  "file": "63-word-bridge-1-start.png",
+  "file": "61-word-bridge-1-start.png",
   "group": "activity",
   "note": "word-bridge: as it opens",
   "phase": "activity",
   "turn": "p1",
-  "pos": "18",
-  "stars": "3",
+  "pos": "7",
+  "stars": "1",
+  "captions": [
+   "Pick the one you like."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "61-word-bridge-2-hint.png",
+  "group": "activity",
+  "note": "word-bridge: left alone for 10 s, the hint",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "7",
+  "stars": "1",
+  "captions": [
+   "Pick the one you like."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "61-word-bridge-3-plank1.png",
+  "group": "activity",
+  "note": "word-bridge: step 2, plank-1",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "7",
+  "stars": "1",
   "captions": [
    "Find the same word."
   ],
@@ -1550,18 +1815,18 @@
   }
  },
  {
-  "file": "63-word-bridge-2-show-how.png",
+  "file": "61-word-bridge-4-plank3.png",
   "group": "activity",
-  "note": "word-bridge: ~3 s idle, the hand shows how",
+  "note": "word-bridge: step 4, plank-3",
   "phase": "activity",
   "turn": "p1",
-  "pos": "18",
-  "stars": "3",
+  "pos": "7",
+  "stars": "1",
   "captions": [
-   "Find the same word."
+   "Which word matches the picture?"
   ],
   "cards": [],
-  "hand": true,
+  "hand": false,
   "glow": [],
   "wrong": 0,
   "go": {
@@ -1570,15 +1835,561 @@
   }
  },
  {
-  "file": "63-word-bridge-3-hint.png",
+  "file": "61-word-bridge-5-top.png",
   "group": "activity",
-  "note": "word-bridge: idle, the hint",
+  "note": "word-bridge: step 5, top",
   "phase": "activity",
   "turn": "p1",
-  "pos": "18",
+  "pos": "7",
+  "stars": "1",
+  "captions": [
+   "What goes on top?"
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "61-word-bridge-9-end.png",
+  "group": "activity",
+  "note": "word-bridge: the ending",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "7",
+  "stars": "1",
+  "captions": [
+   "Good teamwork."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "62-fix-it-panel-1-start.png",
+  "group": "activity",
+  "note": "fix-it-panel: as it opens",
+  "phase": "activity",
+  "turn": "p2",
+  "pos": "13",
+  "stars": "2",
+  "captions": [
+   "Take out the screws."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "62-fix-it-panel-2-hint.png",
+  "group": "activity",
+  "note": "fix-it-panel: left alone for 10 s, the hint",
+  "phase": "activity",
+  "turn": "p2",
+  "pos": "13",
+  "stars": "2",
+  "captions": [
+   "Take out the screws."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [
+   "tool"
+  ],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "62-fix-it-panel-3-oldbulb.png",
+  "group": "activity",
+  "note": "fix-it-panel: step 2, old-bulb",
+  "phase": "activity",
+  "turn": "p2",
+  "pos": "13",
+  "stars": "2",
+  "captions": [
+   "Take the old bulb out."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "62-fix-it-panel-4-wipe.png",
+  "group": "activity",
+  "note": "fix-it-panel: step 4, wipe",
+  "phase": "activity",
+  "turn": "p2",
+  "pos": "13",
+  "stars": "2",
+  "captions": [
+   "Wipe it clean."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "62-fix-it-panel-5-screwin.png",
+  "group": "activity",
+  "note": "fix-it-panel: step 5, screw-in",
+  "phase": "activity",
+  "turn": "p2",
+  "pos": "13",
+  "stars": "2",
+  "captions": [
+   "Turn the screws in."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "62-fix-it-panel-9-end.png",
+  "group": "activity",
+  "note": "fix-it-panel: the ending",
+  "phase": "activity",
+  "turn": "p2",
+  "pos": "13",
+  "stars": "2",
+  "captions": [
+   "You kept trying."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "63-outfit-studio-1-start.png",
+  "group": "activity",
+  "note": "outfit-studio: as it opens",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "16",
   "stars": "3",
   "captions": [
-   "Find the same word."
+   "Who shall we dress up?"
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "63-outfit-studio-2-hint.png",
+  "group": "activity",
+  "note": "outfit-studio: left alone for 10 s, the hint",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "16",
+  "stars": "3",
+  "captions": [
+   "Who shall we dress up?"
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "63-outfit-studio-3-shape.png",
+  "group": "activity",
+  "note": "outfit-studio: step 2, shape",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "16",
+  "stars": "3",
+  "captions": [
+   "Choose the clothes."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "63-outfit-studio-4-cloth.png",
+  "group": "activity",
+  "note": "outfit-studio: step 4, cloth",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "16",
+  "stars": "3",
+  "captions": [
+   "Now add patterns."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "63-outfit-studio-5-trim.png",
+  "group": "activity",
+  "note": "outfit-studio: step 5, trim",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "16",
+  "stars": "3",
+  "captions": [
+   "Add something pretty."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "63-outfit-studio-9-end.png",
+  "group": "activity",
+  "note": "outfit-studio: the ending",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "16",
+  "stars": "3",
+  "captions": [
+   "Good teamwork."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "70-load-truck-1-start.png",
+  "group": "activity",
+  "note": "load-truck: as it opens",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "3",
+  "stars": "0",
+  "captions": [
+   "Load the truck."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "70-load-truck-2-hint.png",
+  "group": "activity",
+  "note": "load-truck: left alone for 10 s, the hint",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "3",
+  "stars": "0",
+  "captions": [
+   "Load the truck."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [
+   "choice:right"
+  ],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "70-load-truck-3-tie.png",
+  "group": "activity",
+  "note": "load-truck: step 2, tie",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "3",
+  "stars": "0",
+  "captions": [
+   "Tie it down tight."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "70-load-truck-4-drive.png",
+  "group": "activity",
+  "note": "load-truck: step 3, drive",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "3",
+  "stars": "0",
+  "captions": [
+   "Tap the truck to drive."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "70-load-truck-5-unload.png",
+  "group": "activity",
+  "note": "load-truck: step 4, unload",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "3",
+  "stars": "0",
+  "captions": [
+   "Unload it for your friend."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "70-load-truck-9-end.png",
+  "group": "activity",
+  "note": "load-truck: the ending",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "3",
+  "stars": "0",
+  "captions": [
+   "You kept trying."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "71-royal-add-up-1-start.png",
+  "group": "activity",
+  "note": "royal-add-up: as it opens",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "8",
+  "stars": "1",
+  "captions": [
+   "Now put on some more."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "71-royal-add-up-2-hint.png",
+  "group": "activity",
+  "note": "royal-add-up: left alone for 10 s, the hint",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "8",
+  "stars": "1",
+  "captions": [
+   "Now put on some more."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [
+   "tool"
+  ],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "71-royal-add-up-3-order2.png",
+  "group": "activity",
+  "note": "royal-add-up: step 2, order-2",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "8",
+  "stars": "1",
+  "captions": [
+   "Now put on some more."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "71-royal-add-up-4-cake.png",
+  "group": "activity",
+  "note": "royal-add-up: step 3, cake",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "8",
+  "stars": "1",
+  "captions": [
+   "Decorate the party cake."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "71-royal-add-up-5-shoes.png",
+  "group": "activity",
+  "note": "royal-add-up: step 4, shoes",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "8",
+  "stars": "1",
+  "captions": [
+   "Pick the one you like."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "71-royal-add-up-9-end.png",
+  "group": "activity",
+  "note": "royal-add-up: the ending",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "8",
+  "stars": "1",
+  "captions": [
+   "You kept trying."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "72-fix-truck-1-start.png",
+  "group": "activity",
+  "note": "fix-truck: as it opens",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "12",
+  "stars": "2",
+  "captions": [
+   "Which one fits?"
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "72-fix-truck-2-hint.png",
+  "group": "activity",
+  "note": "fix-truck: left alone for 10 s, the hint",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "12",
+  "stars": "2",
+  "captions": [
+   "Which one fits?"
   ],
   "cards": [],
   "hand": true,
@@ -1592,15 +2403,441 @@
   }
  },
  {
-  "file": "63-word-bridge-4-together.png",
+  "file": "72-fix-truck-3-wheels.png",
   "group": "activity",
-  "note": "word-bridge: idle again, \"let's do it together\"",
+  "note": "fix-truck: step 2, wheels",
   "phase": "activity",
   "turn": "p1",
-  "pos": "18",
+  "pos": "12",
+  "stars": "2",
+  "captions": [
+   "Put the wheels on."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "72-fix-truck-4-nails.png",
+  "group": "activity",
+  "note": "fix-truck: step 3, nails",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "12",
+  "stars": "2",
+  "captions": [
+   "Tap the nails in."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "72-fix-truck-5-drive.png",
+  "group": "activity",
+  "note": "fix-truck: step 4, drive",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "12",
+  "stars": "2",
+  "captions": [
+   "Tap the truck to drive."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "72-fix-truck-9-end.png",
+  "group": "activity",
+  "note": "fix-truck: the ending",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "12",
+  "stars": "2",
+  "captions": [
+   "You kept trying."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "73-crown-pattern-1-start.png",
+  "group": "activity",
+  "note": "crown-pattern: as it opens",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "16",
   "stars": "3",
   "captions": [
-   "Let's do it together."
+   "What comes next?"
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "73-crown-pattern-2-hint.png",
+  "group": "activity",
+  "note": "crown-pattern: left alone for 10 s, the hint",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "16",
+  "stars": "3",
+  "captions": [
+   "What comes next?"
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [
+   "choice:right"
+  ],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "73-crown-pattern-3-finish2.png",
+  "group": "activity",
+  "note": "crown-pattern: step 2, finish-2",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "16",
+  "stars": "3",
+  "captions": [
+   "What comes next?"
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "73-crown-pattern-4-own.png",
+  "group": "activity",
+  "note": "crown-pattern: step 3, own",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "16",
+  "stars": "3",
+  "captions": [
+   "Make your own pattern."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "73-crown-pattern-5-color.png",
+  "group": "activity",
+  "note": "crown-pattern: step 4, color",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "16",
+  "stars": "3",
+  "captions": [
+   "Pick the one you like."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "73-crown-pattern-9-end.png",
+  "group": "activity",
+  "note": "crown-pattern: the ending",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "16",
+  "stars": "3",
+  "captions": [
+   "You kept trying."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "80-color-garage-1-start.png",
+  "group": "activity",
+  "note": "color-garage: as it opens",
+  "phase": "activity",
+  "turn": "p2",
+  "pos": "5",
+  "stars": "0",
+  "captions": [
+   "Find the matching door."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "80-color-garage-2-hint.png",
+  "group": "activity",
+  "note": "color-garage: left alone for 10 s, the hint",
+  "phase": "activity",
+  "turn": "p2",
+  "pos": "5",
+  "stars": "0",
+  "captions": [
+   "Find the matching door."
+  ],
+  "cards": [],
+  "hand": true,
+  "glow": [
+   "choice:right"
+  ],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "80-color-garage-3-car2.png",
+  "group": "activity",
+  "note": "color-garage: step 2, car-2",
+  "phase": "activity",
+  "turn": "p2",
+  "pos": "5",
+  "stars": "0",
+  "captions": [
+   "Find the matching door."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "80-color-garage-4-mix.png",
+  "group": "activity",
+  "note": "color-garage: step 3, mix",
+  "phase": "activity",
+  "turn": "p2",
+  "pos": "5",
+  "stars": "0",
+  "captions": [
+   "Mix two paints."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "80-color-garage-5-paint.png",
+  "group": "activity",
+  "note": "color-garage: step 4, paint",
+  "phase": "activity",
+  "turn": "p2",
+  "pos": "5",
+  "stars": "0",
+  "captions": [
+   "Paint the little car."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "80-color-garage-9-end.png",
+  "group": "activity",
+  "note": "color-garage: the ending",
+  "phase": "activity",
+  "turn": "p2",
+  "pos": "5",
+  "stars": "0",
+  "captions": [
+   "You kept trying."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "82-dump-it-1-start.png",
+  "group": "activity",
+  "note": "dump-it: as it opens",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "13",
+  "stars": "2",
+  "captions": [
+   "Dig and fill the truck."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "82-dump-it-2-hint.png",
+  "group": "activity",
+  "note": "dump-it: left alone for 10 s, the hint",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "13",
+  "stars": "2",
+  "captions": [
+   "Dig and fill the truck."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [
+   "tool"
+  ],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "82-dump-it-3-drive.png",
+  "group": "activity",
+  "note": "dump-it: step 2, drive",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "13",
+  "stars": "2",
+  "captions": [
+   "Tap the truck to drive."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "82-dump-it-4-shape.png",
+  "group": "activity",
+  "note": "dump-it: step 4, shape",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "13",
+  "stars": "2",
+  "captions": [
+   "Pat the hill into shape."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "82-dump-it-5-top.png",
+  "group": "activity",
+  "note": "dump-it: step 5, top",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "13",
+  "stars": "2",
+  "captions": [
+   "What goes on top?"
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "asleep"
+  }
+ },
+ {
+  "file": "82-dump-it-9-end.png",
+  "group": "activity",
+  "note": "dump-it: the ending",
+  "phase": "activity",
+  "turn": "p1",
+  "pos": "13",
+  "stars": "2",
+  "captions": [
+   "You kept trying."
   ],
   "cards": [],
   "hand": false,

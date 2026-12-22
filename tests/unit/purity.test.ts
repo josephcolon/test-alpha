@@ -52,7 +52,7 @@ describe('engine purity', () => {
       'SOLO_WAIT_MS', 'defaultDecor', 'initialState', 'reduce', 'currentRoll', 'starOwner', 'nextStar', 'isAuto', 'progressFraction',
       'LEVEL_MIN', 'LEVEL_MAX', 'newSkill', 'adapt', 'skillKey', 'effectiveLevel', 'recordActivity',
       'RESUME_WINDOW_MS', 'resumeOrFresh',
-      'REST_MS', 'SITTING_GAP_MS', 'MAX_KEEPSAKES', 'canStartTrip', 'recordTripStarted', 'recordTripFinished', 'wakeRoad', 'keepsakeChoices', 'addKeepsake',
+      'REST_MS', 'SITTING_GAP_MS', 'canStartTrip', 'recordTripStarted', 'recordTripFinished', 'wakeRoad',
     ];
     for (const name of promised) expect(engine, name).toHaveProperty(name);
     expect([engine.MIN_SPACES, engine.MAX_SPACES, engine.MIN_ROLLS, engine.MAX_ROLLS, engine.STAR_COUNT]).toEqual([22, 26, 9, 12, 5]);

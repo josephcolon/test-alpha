@@ -6,8 +6,9 @@
  *   ?step=garage|stable|stars|rest    cold start of an arrival step
  *   ?play=garage|stable|stars|all     play from that step (all: the whole ritual, then rest)
  *   ?mirrored=1                       player one sits on the right
- *   ?crown=gold|flowers|stars         the unicorn wears a crown from the decorate activity
+ *   ?crown=gold|flowers|stars         the unicorn wears a crown as in saves from before the outfit studio
  *   ?ride1=blossom|starlight|sunny  ?ride2=dump|fire|tow
+ *   ?tree=0..12                       that many pieces of the treehouse
  *   ?keepsakes=1                      every keepsake slot filled
  *   ?picker=p1|p2|both                open the ride picker(s) over a plain field
  *   ?portrait=1                       mount the portrait overlay (use an upright viewport)
@@ -19,6 +20,7 @@ import { boot } from '../src/boot';
 import { ARRIVAL, SLOTS_PER_KIND } from '../src/art';
 import { line } from '../src/content/lines';
 import { el, U } from '../src/core/dom';
+import { makeRng } from '../src/core/rng';
 import { stage } from '../src/core/stage';
 import { Scope } from '../src/core/time';
 import type { CrownKind, Keepsake, KeepsakeKind, PlayerId, TripDecor, TruckKind, UnicornLook, Who } from '../src/core/types';
@@ -27,6 +29,7 @@ import { mountPortraitOverlay } from '../src/scenes/portrait';
 import { closeRidePickers, openRidePicker } from '../src/scenes/ride-picker';
 import { sideOf, state } from '../src/state';
 import { ZONES, type Rect } from '../src/world/layout';
+import { sampleTree } from './sample-tree';
 
 const q = new URLSearchParams(location.search);
 const oneOf = <T extends string>(key: string, all: readonly T[]): T | null => all.find((v) => v === q.get(key)) ?? null;
@@ -49,6 +52,10 @@ function setUp(): void {
     rides: { p1: ride1 ?? state.progress.rides.p1, p2: ride2 ?? state.progress.rides.p2 },
     keepsakes,
   };
+  if (q.has('tree')) {
+    const pieces = sampleTree(makeRng(3), Number(q.get('tree')));
+    state.progress = { ...state.progress, creations: { ...state.progress.creations, home: { pieces } } };
+  }
   // boot() reads this setting and sets motion.reduced and the reduce-motion class from it.
   if (q.get('reduce') === '1') state.settings = { ...state.settings, reduceMotion: true };
 }

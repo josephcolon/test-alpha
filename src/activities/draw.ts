@@ -4,9 +4,9 @@
  * soft plum shadows, no outlines, no filters or masks.
  * Pure functions that return SVG markup strings.
  */
-import { paint, palette } from '../art';
+import { palette } from '../art';
 import { uid } from '../core/dom';
-import type { CrownKind, ManeColor, StickerKind } from '../core/types';
+import type { StickerKind } from '../core/types';
 import { STAGE_VIEWBOX } from '../world/layout';
 
 const SHADOW = '#4a4466';
@@ -135,56 +135,7 @@ export const MUD_SPOTS: ReadonlyArray<{ x: number; y: number; r: number }> = [
   { x: 105, y: 69, r: 9 },
 ];
 
-/** One mud patch: a soft brown splat, viewBox 0 0 40 40. */
-export function mudSvg(variant: number): string {
-  const rot = [0, 70, 150, 215, 290, 35][variant % 6];
-  return svg(
-    '0 0 40 40',
-    `<g transform="rotate(${rot} 20 20)">` +
-      `<path d="M20 4C27 3 34 8 35 16C38 20 37 28 31 31C28 36 20 38 14 35C7 35 2 28 4 21C2 14 7 7 13 7C15 5 17 4 20 4Z" fill="#b8916f"/>` +
-      `<path d="M14 11C19 8 26 9 29 14C24 12 18 12 14 11Z" fill="#cfab8b"/>` +
-      `<circle cx="34.5" cy="33" r="2.6" fill="#b8916f"/><circle cx="5" cy="9.5" r="2" fill="#b8916f"/>` +
-      `</g>`,
-  );
-}
-
 /** The wash arch: two soft posts and a top bar with little spray heads. viewBox 0 0 360 236. */
-export const ARCH = { w: 360, h: 236 } as const;
-export function washArchSvg(): string {
-  let nozzles = '';
-  for (let i = 0; i < 6; i += 1) nozzles += `<rect x="${72 + i * 40}" y="27" width="16" height="9" rx="4.5" fill="#9fd0f1"/>`;
-  const post = (x: number): string =>
-    `<rect x="${x}" y="20" width="24" height="212" rx="12" fill="#86cdd0"/>` +
-    `<rect x="${x}" y="20" width="9" height="212" rx="4.5" fill="#aee1e0"/>` +
-    `<rect x="${x - 5}" y="218" width="34" height="16" rx="8" fill="#63b5bd"/>`;
-  const stripes = (x: number): string => {
-    let s = '';
-    for (let y = 58; y < 200; y += 34) s += `<rect x="${x}" y="${y}" width="24" height="12" fill="#fff7e8" opacity="0.75"/>`;
-    return s;
-  };
-  return svg(
-    `0 0 ${ARCH.w} ${ARCH.h}`,
-    `<ellipse cx="180" cy="232" rx="176" ry="4" fill="${SHADOW}" opacity="0.1"/>` +
-      post(6) +
-      stripes(6) +
-      post(330) +
-      stripes(330) +
-      `<rect x="0" y="4" width="360" height="28" rx="14" fill="#63b5bd"/>` +
-      `<rect x="0" y="2" width="360" height="24" rx="12" fill="#86cdd0"/>` +
-      `<rect x="10" y="5" width="340" height="8" rx="4" fill="#aee1e0"/>` +
-      nozzles,
-  );
-}
-
-/** The rinse: a soft curtain of water that sweeps across. viewBox 0 0 90 220. */
-export function rinseSvg(): string {
-  let drops = '';
-  [10, 26, 42, 58, 73].forEach((x, i) => {
-    drops += `<rect x="${x}" y="${(i % 2) * 14}" width="8" height="${204 - (i % 3) * 16}" rx="4" fill="#ffffff" opacity="0.9"/>`;
-  });
-  return svg('0 0 90 220', `<rect x="0" y="0" width="90" height="220" rx="36" fill="#a9def5" opacity="0.7"/>${drops}`);
-}
-
 /* ---------- Sound gems ---------- */
 
 const GEM_TINTS = [
@@ -206,26 +157,7 @@ export function gemSvg(tint: number): string {
   );
 }
 
-/* ---------- Decorate ---------- */
-
-const MANES: Record<ManeColor, [string, string, string]> = {
-  pink: ['#fcc5db', '#f79ac0', '#e4749f'],
-  aqua: ['#b9ede7', '#7fd8d6', '#4fbcc0'],
-  gold: ['#ffe596', '#ffc94f', '#f2a531'],
-  violet: ['#dcc8f8', '#b68ae8', '#8a5cc9'],
-  rainbow: ['#ffd972', '#f79ac0', '#7fd8d6'],
-};
-
-/** A little lock of mane in the given colour, viewBox 0 0 60 60. */
-export function maneSwatchSvg(color: ManeColor): string {
-  const [light, main, deep] = MANES[color];
-  const lock = (dx: number, fill: string): string =>
-    `<path d="M${14 + dx} 10C${26 + dx} 4 ${38 + dx} 10 ${36 + dx} 24C${34 + dx} 34 ${24 + dx} 36 ${24 + dx} 46C${24 + dx} 51 ${27 + dx} 54 ${31 + dx} 55C${21 + dx} 58 ${11 + dx} 52 ${11 + dx} 41C${11 + dx} 31 ${21 + dx} 29 ${21 + dx} 21C${21 + dx} 16 ${18 + dx} 12 ${14 + dx} 10Z" fill="${fill}"/>`;
-  if (color === 'rainbow') {
-    return svg('0 0 60 60', lock(-6, paint.pink) + lock(2, paint.gold) + lock(10, paint.aqua) + lock(18, paint.violet));
-  }
-  return svg('0 0 60 60', lock(-2, deep) + lock(6, main) + lock(14, light));
-}
+/* ---------- Dressing up ---------- */
 
 /** A sticker, viewBox 0 0 60 60. */
 export function stickerSvg(kind: StickerKind): string {
@@ -251,10 +183,6 @@ export function stickerSvg(kind: StickerKind): string {
   }
   return svg('0 0 60 60', body);
 }
-
-export const CROWN_KINDS: readonly CrownKind[] = ['gold', 'flowers', 'stars'];
-export const MANE_COLORS: readonly ManeColor[] = ['pink', 'aqua', 'gold', 'violet', 'rainbow'];
-export const STICKER_KINDS: readonly StickerKind[] = ['heart', 'star', 'moon', 'flower'];
 
 /** A round rug for the unicorn to stand on, viewBox 0 0 220 40. */
 export function rugSvg(): string {

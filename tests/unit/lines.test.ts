@@ -122,9 +122,9 @@ describe('clip skip rule', () => {
 });
 
 describe('voice-lines.json', () => {
-  it('has 45 to 60 lines', () => {
+  it('has 45 to 160 lines', () => {
     expect(LINES.length).toBeGreaterThanOrEqual(45);
-    expect(LINES.length).toBeLessThanOrEqual(60);
+    expect(LINES.length).toBeLessThanOrEqual(160);
   });
 
   it('has unique, well-formed ids', () => {
@@ -163,7 +163,11 @@ describe('voice-lines.json', () => {
 
 describe('sound effect recipes', () => {
   const steps = (name: SfxName): number[] =>
-    name === 'step' || name === 'count' ? [1, 2, 3, 4, 5] : name === 'paint' ? [1, 2, 3, 4, 5, 6, 7] : [1];
+    name === 'step' || name === 'count'
+      ? [1, 2, 3, 4, 5]
+      : ['paint', 'ratchet', 'screw', 'hammer', 'pump', 'brush'].includes(name)
+        ? [1, 2, 3, 4, 5, 6, 7]
+        : [1];
   const variants = SFX_NAMES.flatMap((name) =>
     steps(name).flatMap((step) =>
       (name === 'bubble' ? [0, 1, 2, 3, 4, 5, 6] : [0]).map((v) => ({ name, step, parts: recipe(name, step, v) })),
@@ -171,8 +175,8 @@ describe('sound effect recipes', () => {
   );
 
   it('covers every effect', () => {
-    expect(SFX_NAMES.length).toBe(27);
-    expect(new Set(SFX_NAMES).size).toBe(27);
+    expect(SFX_NAMES.length).toBe(37);
+    expect(new Set(SFX_NAMES).size).toBe(37);
     for (const v of variants) expect(v.parts.length, v.name).toBeGreaterThan(0);
   });
 

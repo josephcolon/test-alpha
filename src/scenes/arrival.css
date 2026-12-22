@@ -110,12 +110,20 @@
   }
 }
 
-/* Where a keepsake has just landed: a soft gold ring that glows once and goes. */
-.rh-arrival-keepsake-ring {
-  position: absolute;
-  border-radius: 50%;
-  border: 0.5rem solid var(--gold);
-  background: rgba(255, 241, 201, 0.35);
-  pointer-events: none;
-  will-change: transform, opacity;
+/* The friend at the door sways a little, glad to see everybody home. */
+.rh-arrival-friend > svg {
+  overflow: visible;
+  transform-origin: 50% 92%;
+  animation: rh-arrival-sway 2600ms var(--ease) infinite alternate;
+}
+@keyframes rh-arrival-sway {
+  from {
+    transform: rotate(-2.4deg);
+  }
+  to {
+    transform: rotate(2.4deg);
+  }
+}
+.reduce-motion .rh-arrival-friend > svg {
+  animation: none;
 }

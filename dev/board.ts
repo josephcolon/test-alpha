@@ -16,6 +16,7 @@
 import { boot } from '../src/boot';
 import { motion } from '../src/core/anim';
 import { el, U } from '../src/core/dom';
+import { makeRng } from '../src/core/rng';
 import { onTap } from '../src/core/input';
 import { stage } from '../src/core/stage';
 import { clock, Scope } from '../src/core/time';
@@ -24,6 +25,7 @@ import { createBoardView, type BoardPlan } from '../src/scenes/board';
 import { state } from '../src/state';
 import { SLOTS_PER_KIND } from '../src/art';
 import { ZONES, type Rect } from '../src/world/layout';
+import { sampleTree } from './sample-tree';
 
 const q = new URLSearchParams(location.search);
 const num = (key: string, fallback: number): number => {
@@ -75,6 +77,10 @@ async function start(): Promise<void> {
     };
   }
 
+  if (q.has('tree')) {
+    const pieces = sampleTree(makeRng(3), Number(q.get('tree')));
+    state.progress = { ...state.progress, creations: { ...state.progress.creations, home: { pieces } } };
+  }
   const spaces = Math.round(num('spaces', 24));
   const plan: BoardPlan = {
     spaces,

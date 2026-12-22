@@ -390,7 +390,7 @@ const BUSHES: Array<[TreeTint, number, number, number]> = [
 ];
 
 /** Where the pond lies on the board. */
-const POND = { x: 392, y: 172 } as const;
+export const POND = { x: 392, y: 172 } as const;
 
 /** A tree's footprint around its base point, before scaling (see the trees in toy.ts). */
 const TREE_FOOT: Record<TreeKind, { l: number; r: number; t: number; b: number }> = {
@@ -607,19 +607,5 @@ export function rainbowSvg(colors: string[]): string {
   );
 }
 
-export const FLAG_HILL = { w: 60, h: 48 } as const;
-/** The little hill of dirt left beside the road, with a flag on top. Anchor bottom-centre. */
-export function flagHillSvg(): string {
-  return svg(
-    '0 0 60 48',
-    shadow(30.6, 45.6, 27, 2.6, 0.15) +
-      path('M4 45.4Q5 31 17 29.4Q24 17 35 21.4Q47 21 50.6 32.6Q57.4 36 56 45.4Z', palette.dirt) +
-      path('M19 30Q25 21 34 24.4Q25 24 19 30Z', palette.dirtLight) +
-      path('M36 45.4Q46 44 49 33Q56.4 36.6 56 45.4Z', palette.dirtShade, { opacity: 0.5 }) +
-      rect(29.6, 4, 2.8, 19, 1.4, palette.wallLight) +
-      soft('M33 5.4L45.6 9.4L33 13.6Z', '#f1837e', 1.6) +
-      path('M33 9.6L45.6 9.4L33 13.6Z', '#dc686b', { opacity: 0.5 }) +
-      circle(31, 3.6, 2, palette.gold),
-    { className: 'rh-flag-hill' },
-  );
-}
+/** Room for the hill that was made at a stop (scenes/yard.ts draws it). Anchor bottom-centre. */
+export const FLAG_HILL = { w: 60, h: 52.8 } as const;

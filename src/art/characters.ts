@@ -7,9 +7,12 @@
  * hidden even where art.css is not loaded (any CSS rule wins over the attribute).
  */
 import { esc, uid } from '../core/dom';
-import type { CrownKind, ManeColor, StickerKind, TruckKind, UnicornDecor, UnicornLook } from '../core/types';
+import type { CrownKind, ManeColor, Outfit, StickerKind, TruckBuild, TruckKind, UnicornDecor, UnicornLook } from '../core/types';
+import { DYE, dyeDeep, dyeLight, fabricPaint } from './fabrics';
 import { palette } from './palette';
-import { circle, crescent, ellipse, group, n, path, rect, shadow, soft, sparkle, starPath, stroke, svg } from './toy';
+import { circle, crescent, ellipse, group, mix, n, path, rect, shadow, soft, sparkle, starPath, stroke, svg } from './toy';
+import { bumperMarkup, flagMarkup, hornMarkup, lightMarkup, partWheel, stripeOn } from './truck-parts';
+import { hatBox, hatMarkup, wear } from './wear';
 
 export const CHAR = { w: 120, h: 100, groundY: 92 } as const;
 const CHAR_VIEWBOX = '0 0 120 100';
@@ -23,10 +26,14 @@ export interface TruckOpts {
   load?: 'none' | 'dirt';
   /** Photo badge (data URL), shown as a small round badge. */
   photo?: string | null;
+  /** Parts fitted and painted in the workshop. */
+  build?: Partial<TruckBuild> | null;
 }
 
 export interface UnicornOpts {
   decor?: UnicornDecor | null;
+  /** Garments. A hat takes the little crown's place. */
+  outfit?: Partial<Outfit> | null;
   /** Hide the crown (it is hanging on its hook at home). */
   noCrown?: boolean;
   photo?: string | null;
@@ -58,11 +65,14 @@ interface Livery {
   partDeep: string;
   mouth: string;
   blush: string;
+  /** Flat colour of the body, where a pattern would be lost (wheel caps). */
+  cap: string;
 }
 
 const TRUCKS: Record<TruckKind, Livery> = {
   dump: {
     body: '#ffd65e',
+    cap: '#ffd65e',
     light: '#ffea9c',
     deep: '#f5b942',
     part: '#ffc44f',
@@ -73,6 +83,7 @@ const TRUCKS: Record<TruckKind, Livery> = {
   },
   fire: {
     body: '#f1837e',
+    cap: '#f1837e',
     light: '#f8ada4',
     deep: '#dc686b',
     part: '#fff3dc',
@@ -83,6 +94,7 @@ const TRUCKS: Record<TruckKind, Livery> = {
   },
   tow: {
     body: '#64c4c8',
+    cap: '#64c4c8',
     light: '#a6e4df',
     deep: '#46a9b2',
     part: '#ffd166',
@@ -116,7 +128,7 @@ function wheel(cx: number, cy: number, r: number, hub: string): string {
 }
 
 /** The cab every truck shares: window eyes, lamp nose, a hint of a smile. */
-function truckCab(c: Livery): string {
+function truckCab(c: Livery, kind: TruckKind, build: Partial<TruckBuild>): string {
   const cab = 'M64 77V34Q64 22 76 22H90Q98 22 102 29L109 44Q117.5 46 117.5 54V71Q117.5 77 111.5 77Z';
   const win = 'M71 33.5Q71 28 76.5 28H89Q94.5 28 96.8 33L102.6 45Q104.6 50.4 98.6 50.4H76.5Q71 50.4 71 44.9Z';
   return (
@@ -126,6 +138,7 @@ function truckCab(c: Livery): string {
     path('M64 67H117.5V71Q117.5 77 111.5 77H64Z', c.deep) +
     // front wheel arch
     path('M71.5 77A18.5 18.5 0 0 1 108.5 77Z', c.deep) +
+    (build.stripe ? stripeOn(kind, build.stripe, 'cab') : '') +
     // window
     path(win, palette.glassLight) +
     path('M71 41.4H100.9L102.6 45Q104.6 50.4 98.6 50.4H76.5Q71 50.4 71 44.9Z', palette.glass) +
@@ -146,8 +159,10 @@ function truckCab(c: Livery): string {
     stroke('M101.4 55.6Q106 60.4 110.6 56', c.mouth, 2.6) +
     rect(111.6, 46.4, 6.4, 9.6, 3.1, palette.lamp) +
     // bumper
-    rect(102, 69.5, 17.5, 9, 4.4, palette.slateLight) +
-    path('M102 74.5H119.5Q119.5 78.5 115.1 78.5H106.4Q102 78.5 102 74.5Z', palette.slate, { opacity: 0.45 })
+    (build.bumper
+      ? bumperMarkup(build.bumper)
+      : rect(102, 69.5, 17.5, 9, 4.4, palette.slateLight) +
+        path('M102 74.5H119.5Q119.5 78.5 115.1 78.5H106.4Q102 78.5 102 74.5Z', palette.slate, { opacity: 0.45 }))
   );
 }
 
@@ -296,16 +311,45 @@ const shine = (): string =>
     sparkle(68, 16, 5.4, '#ffffff') + sparkle(108.5, 33.5, 4.2, '#ffffff') + sparkle(18, 44, 4.4, '#ffffff') + circle(60.5, 9.6, 1.5, '#ffffff') + circle(113.6, 27, 1.2, '#ffffff'),
   );
 
+/**
+ * The livery once the truck has been painted: the same light, main and deep
+ * patches in the new colour, with the pattern on the main one.
+ */
+function painted(kind: TruckKind, own: Livery, build: Partial<TruckBuild>): { c: Livery; defs: string } {
+  if (!build.body) return { c: own, defs: '' };
+  const f = build.body.fabric;
+  const { defs, layers } = fabricPaint({ ...f, texture: 'cotton' });
+  const main = DYE[f.color];
+  const deep = dyeDeep(f.color);
+  const c: Livery = { ...own, cap: main, body: layers[0], light: dyeLight(f.color), deep, mouth: mix(deep, '#4a4466', 0.45), blush: mix(main, '#ff8f8f', 0.45) };
+  // The dump bed is most of that truck: it takes a softer tone of the same paint.
+  if (kind === 'dump') Object.assign(c, { part: mix(main, '#ffffff', 0.26), partLight: mix(main, '#ffffff', 0.62), partDeep: mix(main, deep, 0.7) });
+  return { c, defs };
+}
+
 /** A truck: 'dump' | 'fire' | 'tow'. */
 export function truckSvg(kind: TruckKind, opts: TruckOpts = {}): string {
   const k: TruckKind = kind in TRUCKS ? kind : 'dump';
-  const c = TRUCKS[k];
+  const build = opts.build ?? {};
+  const { c, defs } = painted(k, TRUCKS[k], build);
   const [bx, by, br] = TRUCK_BADGE[k];
+  const oneWheel = (x: number): string => (build.wheels ? partWheel(build.wheels, x, 78, 14) : wheel(x, 78, 14, c.cap));
   const body =
+    defs +
     group('rh-shadow', shadow(61, 92.4, 53, 4.6)) +
-    group('rh-body', TRUCK_REAR[k](c, opts) + truckCab(c) + TRUCK_ROOF[k]() + mud(k, opts.mud ?? 0) + truckLights()) +
-    wheel(30, 78, 14, c.body) +
-    wheel(90, 78, 14, c.body) +
+    group(
+      'rh-body',
+      (build.flag ? flagMarkup(build.flag) : '') +
+        TRUCK_REAR[k](c, opts) +
+        (build.stripe ? stripeOn(k, build.stripe, 'rear') : '') +
+        truckCab(c, k, build) +
+        (build.light ? lightMarkup(build.light) : TRUCK_ROOF[k]()) +
+        (build.horn ? hornMarkup(build.horn) : '') +
+        mud(k, opts.mud ?? 0) +
+        truckLights(),
+    ) +
+    oneWheel(30) +
+    oneWheel(90) +
     badge(opts.photo, bx, by, br) +
     (opts.shiny ? shine() : '');
   return svg(CHAR_VIEWBOX, body, { className: `rh-char rh-truck rh-truck-${k}` });
@@ -382,6 +426,15 @@ const MANES: Record<ManeColor, [string, string, string]> = {
   gold: ['#ffe596', '#ffc94f', '#f2a531'],
   violet: ['#dcc8f8', '#b68ae8', '#8a5cc9'],
   rainbow: ['#ffe08a', '#f79ac0', '#7fd8d6'],
+  red: ['#f9bab4', '#f1837e', '#d8605f'],
+  orange: ['#ffd3a8', '#ffb070', '#ec8d48'],
+  yellow: ['#fff0b0', '#ffdf74', '#efb63c'],
+  green: ['#c4ebc8', '#8fd3a0', '#62b57b'],
+  blue: ['#b3d9f7', '#6fb4ee', '#468fd3'],
+  purple: ['#ddcdf9', '#b99aee', '#9172d2'],
+  white: ['#ffffff', '#f3ecf6', '#d6cbe4'],
+  brown: ['#e6cab2', '#c79a78', '#a37756'],
+  silver: ['#ececf6', '#cfcfe2', '#a9a8c6'],
 };
 /** The extra strand that makes a rainbow mane read as many colours. */
 const RAINBOW_STRAND = '#c2a3ee';
@@ -488,11 +541,17 @@ export function looseCrownSvg(kind: CrownKind | 'default', look: UnicornLook): s
   return svg(CROWN_BOX[kind] ?? CROWN_BOX.default, crownMarkup(kind, look), { className: `rh-crown-loose rh-crown-${kind}` });
 }
 
+/** Whatever is on the unicorn's head, on its own in a 4:3 box: the hat, or its little crown. */
+export function looseHeadwearSvg(look: UnicornLook, crown: CrownKind | null, hat: Outfit['hat']): string {
+  return hat ? svg(hatBox(hat), hatMarkup(hat), { className: 'rh-crown-loose' }) : looseCrownSvg(crown ?? 'default', look);
+}
+
 /** A unicorn: 'blossom' | 'starlight' | 'sunny'. */
 export function unicornSvg(look: UnicornLook, opts: UnicornOpts = {}): string {
   const k: UnicornLook = look in UNICORNS ? look : 'blossom';
   const c = UNICORNS[k];
   const decor = opts.decor ?? null;
+  const o = opts.outfit ?? {};
   const maneKey: ManeColor = decor?.mane && decor.mane in MANES ? decor.mane : c.mane;
   const rainbow = maneKey === 'rainbow';
   const [maneLight, mane, maneDeep] = MANES[maneKey];
@@ -554,7 +613,9 @@ export function unicornSvg(look: UnicornLook, opts: UnicornOpts = {}): string {
   const crownKind: CrownKind | 'default' = decor?.crown ?? 'default';
   const crownG = opts.noCrown
     ? ''
-    : group(null, group('rh-crown', crownMarkup(crownKind, k)), {
+    : o.hat
+      ? group(null, group('rh-crown', hatMarkup(o.hat)), { transform: 'translate(-0.6 0.6) rotate(-6 88.5 15)' })
+      : group(null, group('rh-crown', crownMarkup(crownKind, k)), {
         transform: crownKind === 'default' ? 'translate(-0.6 1) rotate(-6 88.5 15)' : 'translate(-0.6 0.6) rotate(-6 88.5 15) translate(8.85 1.5) scale(0.9)',
       });
 
@@ -571,9 +632,16 @@ export function unicornSvg(look: UnicornLook, opts: UnicornOpts = {}): string {
       'rh-body',
       tail +
         farLegs +
+        (o.boots ? wear.boots(o.boots, 'far') : '') +
         torso +
         nearLegs +
+        (o.boots ? wear.boots(o.boots, 'near') : '') +
+        (o.cape ? group('rh-wear', wear.cape(o.cape)) : '') +
+        (o.saddle ? group('rh-wear', wear.saddle(o.saddle)) : '') +
+        // A chosen sticker is never hidden by the cloth: it is worn on top.
+        (decor?.sticker && (o.cape || o.saddle) ? sticker : '') +
         neck +
+        (o.neck ? group('rh-wear', wear.neck(o.neck)) : '') +
         badge(opts.photo, 75.4, 63.4, 6.8) +
         `<g transform="translate(-9.29 3.5) scale(1.07)">${group('rh-head', head + maneG + ear + crownG + horn + face)}</g>`,
     );

@@ -9,7 +9,7 @@ import type { Scope } from '../core/time';
 import { other, type GameState, type PlayerId, type Who } from '../core/types';
 import { isAuto, starOwners } from '../engine';
 import type { ArrivalBeat, ArrivalScene, ArrivalStep } from '../scenes/arrival';
-import { keepsakeHook } from './hooks';
+import { treehouseHook } from './hooks';
 import type { Game, PhaseDef } from './types';
 import { caption, during, goPoint, hint, homeCaption, panOf } from './util';
 
@@ -165,6 +165,7 @@ export const arriveStars: PhaseDef = {
   },
 };
 
+/** The day's last job: one more piece on the treehouse. (The phase keeps the name it is saved under.) */
 export const keepsake: PhaseDef = {
   scene: 'arrival',
   rescue: () => ({ type: 'KEEPSAKE_DONE' }),
@@ -176,7 +177,7 @@ export const keepsake: PhaseDef = {
     // The stars are over the roof now: the rail has nothing left to show, and no empty outlines either.
     g.hud.rail.setVisible(false);
     await openArrival(g, s, 'rest');
-    await keepsakeHook(g, s);
+    await treehouseHook(g, s);
     if (s.alive) g.dispatch({ type: 'KEEPSAKE_DONE' });
   },
 };
@@ -196,8 +197,6 @@ export const rest: PhaseDef = {
     hud.rail.setVisible(false);
     const scene = await openArrival(g, s, 'rest');
     scene.rest();
-    // A keepsake that was just picked lands by the house first.
-    await during(s, scene.keepsakeLanded());
     homeCaption(g, 'all_done');
     await s.idle(REST_MS);
     // The title decides what comes next: buckle up again, or the resting road.

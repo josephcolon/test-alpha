@@ -25,10 +25,12 @@ export interface Rides {
   p2: TruckKind;
 }
 
-export type ManeColor = 'pink' | 'aqua' | 'gold' | 'violet' | 'rainbow';
+export type ManeColor =
+  | 'pink' | 'aqua' | 'gold' | 'violet' | 'rainbow'
+  | 'red' | 'orange' | 'yellow' | 'green' | 'blue' | 'purple' | 'white' | 'brown' | 'silver';
 export type CrownKind = 'gold' | 'flowers' | 'stars';
 export type StickerKind = 'heart' | 'star' | 'moon' | 'flower';
-/** Cosmetics chosen in the Decorate activity. They last for the rest of the trip. */
+/** The unicorn's own cosmetics (mane, little crown, sticker). Chosen in the outfit studio; kept like everything else made. */
 export interface UnicornDecor {
   mane: ManeColor | null;
   crown: CrownKind | null;
@@ -86,6 +88,113 @@ export interface Keepsake {
   by: PlayerId;
 }
 
+/* ---------- Creations: what the players make, kept from trip to trip ----------
+ * The vocabulary (every colour, pattern, texture, trim and style), the safe
+ * loader and the merge rules live in src/core/creations.ts.
+ */
+
+export type DyeColor =
+  | 'red' | 'orange' | 'yellow' | 'green' | 'aqua' | 'blue' | 'purple' | 'pink'
+  | 'white' | 'brown' | 'gold' | 'silver';
+export type PatternKind = 'plain' | 'stripes' | 'dots' | 'stars' | 'hearts' | 'checks' | 'waves' | 'scales' | 'flowers' | 'zigzag';
+export type TextureKind = 'cotton' | 'velvet' | 'satin' | 'sparkle' | 'knit' | 'fluffy';
+export type TrimKind = 'none' | 'ribbon' | 'lace' | 'pompoms' | 'stars' | 'gems';
+
+export type StampShape = 'star' | 'heart' | 'flower' | 'moon' | 'dot' | 'leaf' | 'drop' | 'gem';
+export interface Stamp {
+  shape: StampShape;
+  color: DyeColor;
+}
+/** A pattern a player printed: the part that repeats (AB, AAB ...), and how the rows sit. */
+export interface Print {
+  unit: Stamp[];
+  rows: 'straight' | 'steps';
+}
+
+/** A cloth, a paint or a wallpaper: one colour, a pattern in a second colour, and a surface. */
+export interface Fabric {
+  /** The player's own print; it is drawn instead of `pattern`. */
+  print?: Print;
+  color: DyeColor;
+  /** The colour of the pattern on it. */
+  accent: DyeColor;
+  pattern: PatternKind;
+  texture: TextureKind;
+}
+export interface Trim {
+  kind: TrimKind;
+  color: DyeColor;
+}
+
+/** Anything a child has made and put somewhere: its shape, its cloth or paint, and its edge. */
+export interface Piece<S extends string = string> {
+  style: S;
+  fabric: Fabric;
+  trim: Trim;
+  /** A row of gems set on it, left to right (crowns, necklaces, capes, saddles). */
+  gems?: DyeColor[];
+  /** Where each of them sits (character units), when the player chose the places. */
+  gemAt?: Array<[number, number]>;
+  /** Letters on the gems, for the show at the end of a stop only: never saved. */
+  gemText?: string[];
+}
+
+export type OutfitSlot = 'cape' | 'saddle' | 'boots' | 'neck' | 'hat';
+/** What the unicorn wears. null means nothing there (its own little crown shows when there is no hat). */
+export type Outfit = Record<OutfitSlot, Piece | null>;
+
+export type TruckSlot = 'body' | 'stripe' | 'wheels' | 'bumper' | 'light' | 'horn' | 'flag';
+/** What has been fitted to or painted on the truck. null means the truck's own part. */
+export type TruckBuild = Record<TruckSlot, Piece | null>;
+
+/** One piece of the shared build at home. `id` names its place ('treehouse.roof'): one piece per place. */
+export interface HomePiece extends Piece {
+  id: string;
+  by: Who;
+}
+
+/** The storybook friends who come to the outfit studio. */
+export type FriendId = 'royal' | 'garden' | 'moon' | 'sea';
+/** What a friend wears: three pieces of one gown, and something for the hair. */
+export interface FriendLook {
+  bodice: Piece;
+  sleeves: Piece;
+  skirt: Piece;
+  head: Trim;
+}
+
+export interface Creations {
+  wardrobe: {
+    /** Cloth the players printed themselves, newest last. */
+    prints: Fabric[];
+    /** What each storybook friend was last dressed in. */
+    friends: Partial<Record<FriendId, FriendLook>>;
+    outfit: Outfit;
+    /** Saved looks, newest last. */
+    looks: Outfit[];
+    /** Mane colour, little crown and sticker chosen last (trip decor wins while a trip has its own). */
+    decor: UnicornDecor;
+  };
+  truck: TruckBuild;
+  home: { pieces: HomePiece[] };
+}
+
+/** What an activity hands back to be kept. Only what is present changes. */
+export interface CreationPatch {
+  /** Garments put on (or null: taken off). */
+  outfit?: Partial<Outfit>;
+  /** Newly printed cloth (it joins the swatches in the outfit studio). */
+  prints?: Fabric[];
+  /** What a storybook friend now wears. */
+  friends?: Partial<Record<FriendId, FriendLook>>;
+  /** Also remember the whole outfit as a saved look. */
+  saveLook?: boolean;
+  /** Truck parts fitted or painted (or null: back to the truck's own). */
+  truck?: Partial<TruckBuild>;
+  /** Pieces placed at home; a piece with the same id is replaced. */
+  home?: HomePiece[];
+}
+
 /** Everything that persists across trips (never contains personal data beyond rides and picks). */
 export interface Progress {
   rides: { p1: UnicornLook | null; p2: TruckKind | null };
@@ -99,6 +208,9 @@ export interface Progress {
   sitting: { count: number; lastEndedAt: number; restUntil: number };
   keepsakes: Keepsake[];
   nextKeepsakePicker: PlayerId;
+  creations: Creations;
+  /** Which jobs each activity has drawn lately, keyed by activity id, most recent last. */
+  jobs: Record<string, string[]>;
 }
 
 /* ---------- Trip plan ---------- */

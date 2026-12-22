@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeRng } from '../../src/core/rng';
-import type { PlayerId, TripPlan } from '../../src/core/types';
+import type { PlayerId, RideStyle, TripPlan } from '../../src/core/types';
 import {
   MAX_ROLLS,
   MAX_SPACES,
@@ -12,12 +12,14 @@ import {
   placeStars,
   planRolls,
   planTrip,
+  recordActivity,
   rollAt,
   rollerAt,
   simulate,
   starOwners,
 } from '../../src/engine';
-import { PLAYER_IDS, POOLS, RIDERS, STYLES, deepFreeze, handPlan, makePlan, planInput, roll, viaJson } from './helpers';
+import { activityPools } from '../e2e/matrix';
+import { PLAYER_IDS, POOLS, RIDERS, STYLES, deepFreeze, handPlan, makePlan, planInput, progress, roll, settings, viaJson } from './helpers';
 
 const SEEDS = 2000;
 
@@ -84,7 +86,14 @@ function checkPlan(plan: TripPlan): void {
     check(POOLS[owner][s.kind as 'learning' | 'delight'].includes(s.activityId), 'activity from the wrong pool', plan);
   }
   const kinds = four.map((s) => s.kind);
-  if (plan.style === 'cozy') check(kinds.every((k) => k === 'delight'), 'cozy is delights only', plan);
+  // Cozy is delights, and the learning stops that are making first.
+  if (plan.style === 'cozy') check(four.every((s) => s.kind === 'delight' || POOLS.cozy[s.owner as PlayerId].includes(s.activityId)), 'cozy opened a questions stop', plan);
+  // Everybody finds one of the stops they look forward to.
+  for (const p of PLAYER_IDS) {
+    const mine = four.filter((s) => s.owner === p).map((s) => s.activityId);
+    const liked = [...POOLS.favourites[p], ...(plan.style === 'school' ? POOLS.nearFavourites[p] : [])];
+    check(mine.length === 0 || mine.some((id) => liked.includes(id)), `no favourite for ${p}`, plan);
+  }
   if (plan.style === 'school') check(kinds.every((k) => k === 'learning'), 'school is learning only', plan);
   if (plan.style === 'mixed') {
     if (plan.solo) {
@@ -94,10 +103,8 @@ function checkPlan(plan: TripPlan): void {
       check(kinds[1] !== kinds[3], 'p1 does not get one of each', plan);
     }
   }
-  // No activity twice in one trip while the pool has enough to go round.
-  const ids = four.map((s) => s.activityId);
-  const delightOnly = plan.style === 'cozy' && plan.solo !== null; // four delights from a pool of two
-  check(new Set(ids).size === (delightOnly ? 2 : 4), 'an activity repeats', plan);
+  // No activity twice in one trip.
+  check(new Set(four.map((s) => s.activityId)).size === 4, 'an activity repeats', plan);
 }
 
 describe('planTrip: every seed, style, rider and first roller', () => {
@@ -241,33 +248,48 @@ describe('ride style mix', () => {
   });
 });
 
+/** The ids at the given stars, sorted: a player's stops are chosen together, their order is the rng's. */
+const idsAt = (plan: TripPlan, ...at: number[]): string[] => at.map((i) => plan.stars[i].activityId).sort();
+
 describe('least recently used activities', () => {
   it('an activity never played comes before one that was', () => {
+    const fresh = { p1: ['rainbow', 'print-shop', 'crown-pattern'], p2: ['car-wash', 'fix-it-panel', 'workbench', 'truck-shop'] };
     for (let seed = 0; seed < 100; seed++) {
-      const plan = makePlan({ seed, style: 'cozy', recent: { p1: ['rainbow'], p2: ['car-wash'] } });
-      expect(plan.stars.map((s) => s.activityId)).toEqual(['dump-it', 'decorate', 'car-wash', 'rainbow', 'breath']);
+      const plan = makePlan({ seed, style: 'cozy', recent: fresh });
+      expect(idsAt(plan, 0, 2)).toEqual(['dump-it', 'fix-it-wheel']);
+      expect(idsAt(plan, 1, 3)).toEqual(['outfit-studio', 'paint-mix']);
     }
   });
 
-  it('among played ones the oldest comes first', () => {
+  it('among played ones the oldest come first', () => {
     for (let seed = 0; seed < 100; seed++) {
       const plan = makePlan({
         seed,
         style: 'school',
         recent: {
-          p1: ['crown-pattern', 'sound-gems', 'royal-add-up', 'word-bridge'],
-          p2: ['fix-truck', 'load-truck', 'find-name', 'color-garage'],
+          p1: ['crown-pattern', 'sound-gems', 'royal-add-up', 'word-bridge', 'paint-mix'],
+          p2: ['fix-truck', 'load-truck', 'find-name', 'color-garage', 'fix-it-wheel', 'workbench'],
         },
       });
-      expect(plan.stars.map((s) => s.activityId)).toEqual(['fix-truck', 'crown-pattern', 'load-truck', 'sound-gems', 'breath']);
+      expect(idsAt(plan, 0, 2)).toEqual(['fix-truck', 'load-truck']);
+      expect(idsAt(plan, 1, 3)).toEqual(['crown-pattern', 'sound-gems']);
     }
   });
 
   it('only the last use counts', () => {
-    // sound-gems was played long ago and again just now; word-bridge in between.
-    const recent = { p1: ['sound-gems', 'royal-add-up', 'crown-pattern', 'word-bridge', 'sound-gems'], p2: [] };
-    const plan = makePlan({ style: 'school', recent });
-    expect([plan.stars[1].activityId, plan.stars[3].activityId]).toEqual(['royal-add-up', 'crown-pattern']);
+    // sound-gems was played long ago and again just now.
+    const recent = { p1: ['sound-gems', 'royal-add-up', 'crown-pattern', 'word-bridge', 'paint-mix', 'sound-gems'], p2: [] };
+    expect(idsAt(makePlan({ style: 'school', recent }), 1, 3)).toEqual(['crown-pattern', 'royal-add-up']);
+  });
+
+  it('a favourite is found even when others have waited longer', () => {
+    const recent = { p1: [], p2: ['fix-it-panel', 'truck-shop', 'workbench', 'fix-truck', 'fix-it-wheel'] };
+    for (let seed = 0; seed < 100; seed++) {
+      const ids = idsAt(makePlan({ seed, recent }), 0, 2);
+      expect(ids.filter((id) => POOLS.favourites.p2.includes(id))).toHaveLength(1);
+      // And it is the one that rested longest among its kind.
+      expect(ids.some((id) => id === 'fix-it-panel' || id === 'workbench')).toBe(true);
+    }
   });
 
   it('ties are settled by the rng', () => {
@@ -279,16 +301,12 @@ describe('least recently used activities', () => {
   it("the other player's history does not matter", () => {
     const a = makePlan({ seed: 3, style: 'cozy', recent: { p1: [], p2: ['car-wash'] } });
     const b = makePlan({ seed: 3, style: 'cozy', recent: { p1: ['car-wash', 'dump-it'], p2: ['car-wash'] } });
-    expect(a.stars[0].activityId).toBe('dump-it');
-    expect(b.stars[0].activityId).toBe('dump-it');
+    expect(a.stars.map((x) => x.activityId)).toEqual(b.stars.map((x) => x.activityId));
   });
 
-  it('a pool that is too small repeats, taking turns', () => {
-    for (let seed = 0; seed < 50; seed++) {
-      const ids = makePlan({ seed, style: 'cozy', solo: 'p2' }).stars.slice(0, 4).map((s) => s.activityId);
-      expect(ids[0]).not.toBe(ids[1]);
-      expect(ids.slice(2)).toEqual(ids.slice(0, 2));
-    }
+  it('a pool that is too small repeats as little as it can', () => {
+    const pools = { ...POOLS, p2: { learning: [], delight: ['car-wash', 'dump-it'] } };
+    for (let seed = 0; seed < 50; seed++) expect(idsAt(makePlan({ seed, style: 'cozy', solo: 'p2', pools }), 0, 1, 2, 3)).toEqual(['car-wash', 'car-wash', 'dump-it', 'dump-it']);
   });
 
   it('a pool of one is simply used again', () => {
@@ -300,6 +318,53 @@ describe('least recently used activities', () => {
   it('a missing recent list is treated as empty', () => {
     const recent = {} as Record<PlayerId, string[]>;
     expect(() => makePlan({ recent })).not.toThrow();
+  });
+});
+
+describe('variety from trip to trip', () => {
+  /** `trips` trips in a row in one saved game, remembering as the game does. */
+  const run = (style: RideStyle, seed: number, trips: number): string[][] => {
+    let p = progress();
+    const out: string[][] = [];
+    for (let t = 0; t < trips; t++) {
+      const plan = makePlan({ seed: seed * 1000 + t, style, firstRoller: t % 2 ? 'p1' : 'p2', recent: p.recent });
+      checkPlan(plan);
+      out.push(plan.stars.slice(0, 4).map((x) => x.activityId));
+      for (const x of plan.stars) for (const who of x.owner === 'both' ? PLAYER_IDS : [x.owner]) p = recordActivity(p, settings(), who, x.activityId, x.kind, false);
+    }
+    return out;
+  };
+  const RUNS = 200;
+
+  it.each(STYLES)('%s: a favourite for each player on every one of 2400 trips', (style) => {
+    // checkPlan holds the promise; this plays it through real histories.
+    for (let r = 0; r < RUNS; r++) run(style, r, 12);
+  });
+
+  it('mixed: no stop comes back on the next trip, and five trips open at least twelve different ones', () => {
+    for (let r = 0; r < RUNS; r++) {
+      const trips = run('mixed', r, 12);
+      for (let t = 1; t < trips.length; t++) expect(trips[t].filter((id) => trips[t - 1].includes(id)), `run ${r}, trip ${t + 1}`).toEqual([]);
+      for (let t = 0; t + 5 <= trips.length; t++) expect(new Set(trips.slice(t, t + 5).flat()).size, `run ${r}, from trip ${t + 1}`).toBeGreaterThanOrEqual(12);
+    }
+  });
+
+  it.each(['cozy', 'school'] as const)('%s: hardly anything comes back on the next trip', (style) => {
+    let back = 0;
+    let n = 0;
+    for (let r = 0; r < RUNS; r++) {
+      const trips = run(style, r, 12);
+      for (let t = 1; t < trips.length; t++) {
+        back += trips[t].filter((id) => trips[t - 1].includes(id)).length;
+        n += 1;
+      }
+    }
+    expect(back / n).toBeLessThanOrEqual(0.1);
+  });
+
+  it('every stop has its turn within ten mixed trips', () => {
+    const all = [...POOLS.p1.learning, ...POOLS.p1.delight, ...POOLS.p2.learning, ...POOLS.p2.delight].sort();
+    for (let r = 0; r < RUNS; r++) expect([...new Set(run('mixed', r, 10).flat())].sort(), `run ${r}`).toEqual(all);
   });
 });
 
@@ -450,5 +515,11 @@ describe('simulate', () => {
 
   it('no rolls, no movement', () => {
     expect(simulate(handPlan({ rolls: [] }))).toEqual({ rollsUsed: 0, stops: [], finalPos: 0 });
+  });
+});
+
+describe('the pools these tests use', () => {
+  it('are the pools of the real game', () => {
+    expect(activityPools()).toEqual(POOLS);
   });
 });

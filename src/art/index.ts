@@ -18,9 +18,14 @@ import './art.css';
 
 export * from './palette';
 export * from './characters';
+export * from './fabrics';
+export { garmentSvg } from './wear';
+export * from './friends';
+export { truckPartSvg } from './truck-parts';
 export * from './board';
 export * from './arrival';
 export * from './slots';
 export * from './icons';
 export * from './pictures';
 export * from './keepsakes';
+export * from './treehouse';

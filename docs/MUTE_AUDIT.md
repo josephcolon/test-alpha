@@ -6,10 +6,10 @@ This audit looks at every screen a child sees, with the sound off, and asks one 
 
 ## How the screens were made
 
-- `node scripts/screens.mjs` (after `npm run build`). It runs the production build through `vite preview` in WebKit at 844x390, device scale 1, at real speed (no `?fast`). It writes the PNGs and `screens.json` into `docs/screens/`. `screens.json` lists what was visible in each frame: captions, the demo hand, glowing targets and button states.
-- The script fast-forwards with `?fast=1`, then reloads the same saved trip at real speed. A trip resumes in the same turn, and an open activity restarts from the beginning.
-- **Every activity is left alone on purpose**, so the whole help rhythm shows: as it opens, the hand showing how (about 3 s), the hint (about 10 s: the answer glows and the hand taps it) and "let's do it together" (about 18 s). Two choosers were shot after one deliberate wrong tap instead.
-- Trips used: mixed seed 4 (the board, car wash, decorate, load the truck, crown pattern, breath, arrival, keepsake, rest), mixed seed 1 (fix the truck, sound gems, dump it, rainbow), school seed 2 (find your name, royal add-up, colour garage, word bridge). There is also a 390x844 portrait frame.
+- `node scripts/screens.mjs` (after `npm run build`). It runs the production build through `vite preview` in WebKit at 844x390, device scale 1, at real speed (no `?fast`). It writes the PNGs and `screens.json` into `docs/screens/`. `screens.json` lists what was visible in each frame: captions, the demo hand, glowing targets and button states. The PNGs were then reduced to 256 colours to keep the folder small (`mogrify -dither None -colors 256 PNG8:*.png`).
+- The script fast-forwards with `?fast=1`, then reloads the same saved trip at real speed, which resumes in the same turn.
+- **The first step of every stop is left alone for ten seconds** (`-1-start`, `-2-hint`), so the help shows. The rest is played, with a picture of up to three later steps and of the ending (`-9-end`). Sound gems is shot after one deliberate wrong tap instead (`-2-wrong`).
+- Trips used: mixed seed 1 (the board, workbench, paint mixing, car wash, rainbow, breath, arrival, treehouse, rest), mixed seed 5 (wheel shop, sound gems, truck workshop, print shop), mixed seed 65 (find your name, word bridge, panel shop, outfit studio), school seed 25 (load the truck, royal add-up, fix the truck, crown pattern), mixed seed 8 (dump it) and mixed seed 15 (colour garage): all nineteen stops and the breath. There is also a 390x844 portrait frame.
 - A still frame can land between two hand gestures. The hand loops on every waiting screen (title 3.2 s, GO 4 s, hop 2.6 s, arrival 3.6 s), so a frame without the hand is not a missing hand. The "hand" column says whether the hand gestures on that screen, not only whether it is in that one frame.
 
 ## Screens
@@ -34,76 +34,53 @@ This audit looks at every screen a child sees, with the sound off, and asks one 
 | [20 almost home](screens/20-almost-home.png) | Nothing to do. A caption, and the lit road shows how far is left. | pass |
 | [21 a later turn](screens/21-golden-hour-go.png) | From the third turn on, the hand comes at 7 s instead of 1.8 s. Until then the glowing GO button and the name banner say whose turn it is. | pass |
 | [22 dusk, last turn](screens/22-dusk-go.png) | Same as 21, at dusk. | pass |
-| [30 car wash: start](screens/30-car-wash-1-start.png) | The muddy truck is the whole target; the caption names it. | pass |
-| [30 car wash: show how](screens/30-car-wash-2-show-how.png) | The hand scrubs a patch of mud and bubbles appear. | pass |
-| [30 car wash: hint](screens/30-car-wash-3-hint.png) | The hand keeps scrubbing; each scrub clears a patch. | pass |
-| [30 car wash: finishes](screens/30-car-wash-4-together.png) | It finishes the wash by itself; the star still comes. | pass |
-| [31 decorate: start](screens/31-decorate-1-start.png) | Three big round choices under the unicorn. Every choice is right. | pass |
-| [31 decorate: show how](screens/31-decorate-2-show-how.png) | The hand glides over the choices. | pass |
-| [31 decorate: hint](screens/31-decorate-3-hint.png) | A hint gesture at 8 s (between gestures in this frame), then an automatic pick at 14 s (decision 75). | pass |
-| [31 decorate: picked](screens/31-decorate-4-together.png) | The picked mane glows and the unicorn wears it. | pass |
-| [32 load the truck: start](screens/32-load-truck-1-start.png) | The sign shows "2" and two dots, and there are two empty dashed spaces on the trailer. | pass |
-| [32 load the truck: show how](screens/32-load-truck-2-show-how.png) | The hand taps a crate. | pass |
-| [32 load the truck: hint](screens/32-load-truck-3-hint.png) | The next crate glows and the hand taps it. | pass |
-| [32 load the truck: together](screens/32-load-truck-4-together.png) | The hand loads the crates one counting beat apart, and a big count pops on each. | pass |
-| [33 crown pattern: start](screens/33-crown-pattern-1-start.png) | The pattern on the crown, a dashed empty gem, and two choices. The gems differ in shape as well as colour (decision 70). | pass |
-| [33 crown pattern: show how](screens/33-crown-pattern-2-show-how.png) | The hand glides over the choices without giving the answer away. | pass |
-| [33 crown pattern: hint](screens/33-crown-pattern-3-hint.png) | The answer glows and the hand taps it. | pass |
-| [33 crown pattern: together](screens/33-crown-pattern-4-together.png) | The hand puts the gem in the gap. | pass |
-| [34 breath: start](screens/34-breath-1-start.png) | Both buttons glow; the hand presses and holds one (1.5 s), alternating between the two every 3.2 s. | pass |
-| [34 breath: breathe in](screens/34-breath-2-show-how.png) | Glowing buttons; the hand's hold loops. With nobody holding, the lantern swells by itself after 6 s. | pass |
-| [34 breath: lantern](screens/34-breath-3-hint.png) | The lantern swells and its glow brightens: the visible twin of the breath sound. | pass |
-| [34 breath: second breath](screens/34-breath-4-together.png) | The buttons glow again for the second breath. It goes ahead by itself after 3.5 s. | pass |
 | [40 arrival: park](screens/40-arrive-garage-wait.png) | Only player two's button is awake: it glows and shows a little house, and the hand taps it from 2.6 s. It goes ahead by itself after 8 s. | pass |
 | [42 arrival: stable](screens/42-arrive-stable-wait.png) | The same for player one; the hand taps the button. | pass |
 | [44 stars come home](screens/44-arrive-stars.png) | Nothing to do. The rail's stars fly to the roof. | pass |
 | [45 home together](screens/45-home-together.png) | Nothing to do. The windows glow, and two open hands meet on the path: the visible "high five" (decision 50). | pass |
-| [46 keepsake](screens/46-keepsake.png) | The card stands at the picker's end, in their colour and in place of their button, with three big tiles. | pass |
-| [47 keepsake: hand](screens/47-keepsake-hand.png) | The hand taps a tile. With no tap it picks the middle one after 15 s. | pass |
-| [48 rest](screens/48-rest.png) | Nothing to do and no buttons at all. The picked keepsake stands by the house. | pass |
+| [46 treehouse: pick](screens/46-treehouse-pick.png) | Two pieces on big paper tiles beside the tree. The one whose job it is stands in a warm pool of light. The hand taps a piece. | pass |
+| [46 treehouse: fix](screens/46-treehouse-fix.png) | The tree comes close, the hammer hangs over the nail that is next. | pass |
+| [46 treehouse: paint](screens/46-treehouse-paint.png) | The pool of light moves to the other player. Paints and cloths lie round the piece; every tap shows on it at once. | pass |
+| [46 treehouse: light](screens/46-treehouse-light.png) | Both buttons glow, and each lights a half of the tree. | pass |
+| [48 rest](screens/48-rest.png) | Nothing to do and no buttons at all. The treehouse stands in the garden with its lights on, and things from the workbench on the lawn. | pass |
 | [49 resting road](screens/49-resting-road.png) | Dusk, both buttons asleep ("zz"), and nothing glows. Nothing invites a tap. | pass |
-| [50 fix the truck: start](screens/50-fix-truck-1-start.png) | A dashed shape on the truck and two shape tiles; one of them matches it. | pass |
-| [50 fix the truck: show how](screens/50-fix-truck-2-show-how.png) | The hand glides over the tiles. | pass |
-| [50 fix the truck: hint](screens/50-fix-truck-3-hint.png) | The answer glows and the hand taps it. | pass |
-| [50 fix the truck: together](screens/50-fix-truck-4-together.png) | The tile flies into the dashed space. | pass |
-| [51 sound gems: start](screens/51-sound-gems-1-start.png) | A clear picture (a duck) and three letter gems. On mute the child names the picture to themselves; the word is never written, because that would give the answer away. | pass |
-| [51 sound gems: after a wrong tap](screens/51-sound-gems-2-wrong.png) | The wrong gem wobbled and faded. No X, no sound needed, no other mark. | pass |
-| [51 sound gems: hint](screens/51-sound-gems-3-hint.png) | The answer glows and the hand taps it. | pass |
-| [51 sound gems: together](screens/51-sound-gems-4-together.png) | The hand taps the answer. | pass |
-| [52 dump it: start](screens/52-dump-it-1-start.png) | A full dump truck as the target, with the caption. | pass |
-| [52 dump it: show how](screens/52-dump-it-2-show-how.png) | The hand taps the dump bed. | pass |
-| [52 dump it: hint](screens/52-dump-it-3-hint.png) | Each tap tips the bed further and dirt falls out. | pass |
-| [52 dump it: done](screens/52-dump-it-4-together.png) | The dirt becomes a hill with a flag. | pass |
-| [53 rainbow: start](screens/53-rainbow-1-start.png) | A big empty arch over two clouds. The unpainted stripes are very faint until the hand paints the first one at about 2 s (see note 3). | pass |
-| [53 rainbow: show how](screens/53-rainbow-2-show-how.png) | The hand taps a stripe. | pass |
-| [53 rainbow: hint](screens/53-rainbow-3-hint.png) | The outer stripe is painted and the hand shows the next one. The rest fill by themselves 15 s after the first tap. | pass |
-| [60 find your name: start](screens/60-find-name-1-start.png) | Two cars with number plates; one plate shows the player's printed name. | pass |
-| [60 find your name: show how](screens/60-find-name-2-show-how.png) | The hand glides over the plates. | pass |
-| [60 find your name: hint](screens/60-find-name-3-hint.png) | The right car glows and the hand taps it. | pass |
-| [60 find your name: together](screens/60-find-name-4-together.png) | The plate lights up in the player's colour, one letter at a time. | pass |
-| [61 royal add-up: start](screens/61-royal-add-up-1-start.png) | The sum as numerals and as jewels on two cushions, a "?" and three number tiles. | pass |
-| [61 royal add-up: show how](screens/61-royal-add-up-2-show-how.png) | The hand glides over the tiles. | pass |
-| [61 royal add-up: hint](screens/61-royal-add-up-3-hint.png) | The jewels are counted with a number on each (the visible twin of the counting voice), then the answer glows and the hand taps it. | pass |
-| [61 royal add-up: together](screens/61-royal-add-up-4-together.png) | The "?" becomes the answer. | pass |
-| [62 colour garage: start](screens/62-color-garage-1-start.png) | An orange car and two doors, each with a coloured dot. | pass |
-| [62 colour garage: after a wrong tap](screens/62-color-garage-2-wrong.png) | The wrong door and its dot faded. | pass |
-| [62 colour garage: hint](screens/62-color-garage-3-hint.png) | The matching door glows and the hand taps it. | pass |
-| [62 colour garage: together](screens/62-color-garage-4-together.png) | The hand taps the door, then the car drives in. | pass |
-| [63 word bridge: start](screens/63-word-bridge-1-start.png) | A word on the sign, a gap in the bridge, and two planks. Matching the word is a visual task. | pass |
-| [63 word bridge: show how](screens/63-word-bridge-2-show-how.png) | The hand glides over the planks. | pass |
-| [63 word bridge: hint](screens/63-word-bridge-3-hint.png) | The right plank glows and the hand taps it. | pass |
-| [63 word bridge: together](screens/63-word-bridge-4-together.png) | The plank drops into the gap. | pass |
 | [90 portrait](screens/90-portrait.png) | A drawn phone turning sideways, with arrows, and a caption. | pass |
 
-Two screens are not in the folder, to keep it near 6 MB. They were seen during the audit and match their neighbours: the second announce card (the other player's ride, "starts next time") and the arrival right after each tap. A plain hop that stalls is covered by row 12.
+### The stops
+
+Each has a caption, a strip of pictures of its steps (the one that is on wears a gold ring), the hand after 2 seconds, the glow and the hand after 8, and "let's do it together" after 8 more. Left alone, every stop ends by itself.
+
+| Stop | Screens | What tells a child what to do with the sound off | Verdict |
+| --- | --- | --- | --- |
+| Workbench | [start](screens/30-workbench-1-start.png), [hint](screens/30-workbench-2-hint.png), [fit](screens/30-workbench-3-fit.png), [paint](screens/30-workbench-4-paint.png), [try](screens/30-workbench-5-try.png), [end](screens/30-workbench-9-end.png) | The saw lies on a dotted line. Dashed places on the wagon show the size of the missing wheels. The hammer hangs over the next nail. Paints lie beside the thing. At the end it is used. | pass |
+| Paint mixing | [start](screens/31-paint-mix-1-start.png), [hint](screens/31-paint-mix-2-hint.png), [mix](screens/31-paint-mix-3-mix.png), [find1](screens/31-paint-mix-4-find1.png), [dip](screens/31-paint-mix-5-dip.png), [end](screens/31-paint-mix-9-end.png) | Two pots, a plus, an arrow and an empty cloud: the question is a picture. The bowl waits for the paint. A dashed pot shows which one is missing. The scarf hangs over the pots it can be dipped in. | pass |
+| Car wash | [start](screens/32-car-wash-1-start.png), [hint](screens/32-car-wash-2-hint.png), [soap](screens/32-car-wash-3-soap.png), [rinse](screens/32-car-wash-4-rinse.png), [dry](screens/32-car-wash-5-dry.png), [end](screens/32-car-wash-9-end.png) | The mud is on the truck and the hose points at it. The bubbles in the hand wear a gold ring. Drops, then the cloth, show what is left to do. | pass |
+| Rainbow | [start](screens/33-rainbow-1-start.png), [hint](screens/33-rainbow-2-hint.png), [mix2](screens/33-rainbow-3-mix2.png), [paint](screens/33-rainbow-4-paint.png), [find](screens/33-rainbow-5-find.png), [end](screens/33-rainbow-9-end.png) | Two pots under an empty bowl. Unpainted stripes show a faint wash of their colour. Three finds under the rainbow; the unicorn tries on each. | pass |
+| Breath | [start](screens/34-breath-1-start.png), [hint](screens/34-breath-2-hint.png), [end](screens/34-breath-9-end.png) | Both buttons glow and the hand presses and holds one. The bubble swells and shrinks: the visible twin of the breath sound. | pass |
+| Wheel shop | [start](screens/50-fix-it-wheel-1-start.png), [hint](screens/50-fix-it-wheel-2-hint.png), [patch](screens/50-fix-it-wheel-3-patch.png), [pump](screens/50-fix-it-wheel-4-pump.png), [cap](screens/50-fix-it-wheel-5-cap.png), [end](screens/50-fix-it-wheel-9-end.png) | The visitor rolls in with a sad face, and the broken place comes close. Mud spots, a hole in the shape of its patch, a pump with its handle up, a cap with a spanner on it. | pass |
+| Sound gems | [start](screens/51-sound-gems-1-start.png), [wrong](screens/51-sound-gems-2-wrong.png), [gem2](screens/51-sound-gems-3-gem2.png), [gem4](screens/51-sound-gems-4-gem4.png), [finish](screens/51-sound-gems-5-finish.png), [end](screens/51-sound-gems-9-end.png) | A clear picture and three letter gems. The word is written only after the answer, because it would give it away. The wrong gem wobbled and faded. Then the place where the gem can go glows. | pass |
+| Truck workshop | [start](screens/52-truck-shop-1-start.png), [hint](screens/52-truck-shop-2-hint.png), [fixwheels](screens/52-truck-shop-3-fixwheels.png), [fixflag](screens/52-truck-shop-4-fixflag.png), [test](screens/52-truck-shop-5-test.png), [end](screens/52-truck-shop-9-end.png) | Three parts on paper tiles; a tap puts one on the truck at once. In the close-up the tool stands on the bolt, screw or nail that is next. The gold tick ends each choice. | pass |
+| Print shop | [start](screens/53-print-shop-1-start.png), [hint](screens/53-print-shop-2-hint.png), [ink](screens/53-print-shop-3-ink.png), [next](screens/53-print-shop-4-next.png), [make](screens/53-print-shop-5-make.png), [end](screens/53-print-shop-9-end.png) | Two empty places for two stamps. The colours in the hand wear a ring. The next place in the row is dashed. The clothes to choose from are cut from the cloth just made. | pass |
+| Find your name | [start](screens/60-find-name-1-start.png), [hint](screens/60-find-name-2-hint.png), [build](screens/60-find-name-3-build.png), [bolt](screens/60-find-name-4-bolt.png), [paint](screens/60-find-name-5-paint.png), [end](screens/60-find-name-9-end.png) | Two cars with number plates; one shows the printed name. Faint letters show where each tile goes, then two bolts, then paints for the bumper. | pass |
+| Word bridge | [start](screens/61-word-bridge-1-start.png), [hint](screens/61-word-bridge-2-hint.png), [plank1](screens/61-word-bridge-3-plank1.png), [plank3](screens/61-word-bridge-4-plank3.png), [top](screens/61-word-bridge-5-top.png), [end](screens/61-word-bridge-9-end.png) | Gaps in the bridge and a cloud with the word or picture. Matching is a visual task. Then paints under the plank just laid, and three things to hang over the bridge. | pass |
+| Panel shop | [start](screens/62-fix-it-panel-1-start.png), [hint](screens/62-fix-it-panel-2-hint.png), [oldbulb](screens/62-fix-it-panel-3-oldbulb.png), [wipe](screens/62-fix-it-panel-4-wipe.png), [screwin](screens/62-fix-it-panel-5-screwin.png), [end](screens/62-fix-it-panel-9-end.png) | A dark lamp under a ring with two screws and the screwdriver on the first. The empty socket has the shape of the bulb that fits. Dust spots, then the screws again. | pass |
+| Outfit studio | [start](screens/63-outfit-studio-1-start.png), [hint](screens/63-outfit-studio-2-hint.png), [shape](screens/63-outfit-studio-3-shape.png), [cloth](screens/63-outfit-studio-4-cloth.png), [trim](screens/63-outfit-studio-5-trim.png), [end](screens/63-outfit-studio-9-end.png) | Three big cards to choose from. Paint drops mark the parts that have no colour yet. The swatch in the hand wears a gold ring; the arrow with coloured dots brings more. | pass |
+| Load the truck | [start](screens/70-load-truck-1-start.png), [hint](screens/70-load-truck-2-hint.png), [tie](screens/70-load-truck-3-tie.png), [drive](screens/70-load-truck-4-drive.png), [unload](screens/70-load-truck-5-unload.png), [end](screens/70-load-truck-9-end.png) | The sign shows the number as a numeral and as dots, and there are as many dashed places on the trailer. The friend at the stall holds up the same number. | pass |
+| Royal add-up | [start](screens/71-royal-add-up-1-start.png), [hint](screens/71-royal-add-up-2-hint.png), [order2](screens/71-royal-add-up-3-order2.png), [cake](screens/71-royal-add-up-4-cake.png), [shoes](screens/71-royal-add-up-5-shoes.png), [end](screens/71-royal-add-up-9-end.png) | The sum in the colours of its two groups, dashed places for what is still to come, a basket to tap. Later a "?" and three numerals; the jewels are counted with a number on each. Then an empty cake and four treats. | pass |
+| Fix the truck | [start](screens/72-fix-truck-1-start.png), [hint](screens/72-fix-truck-2-hint.png), [wheels](screens/72-fix-truck-3-wheels.png), [nails](screens/72-fix-truck-4-nails.png), [drive](screens/72-fix-truck-5-drive.png), [end](screens/72-fix-truck-9-end.png) | The gap that is asked for glows in its shape. The wheels lie ready, the hammer hangs over the nail, and a friend waits at the end of the road. | pass |
+| Crown pattern | [start](screens/73-crown-pattern-1-start.png), [hint](screens/73-crown-pattern-2-hint.png), [finish2](screens/73-crown-pattern-3-finish2.png), [own](screens/73-crown-pattern-4-own.png), [color](screens/73-crown-pattern-5-color.png), [end](screens/73-crown-pattern-9-end.png) | Gems that differ in shape as well as colour, and a dashed empty place. Three big places and three small ones on the own crown: what goes in the big ones follows in the small ones. | pass |
+| Colour garage | [start](screens/80-color-garage-1-start.png), [hint](screens/80-color-garage-2-hint.png), [car2](screens/80-color-garage-3-car2.png), [mix](screens/80-color-garage-4-mix.png), [paint](screens/80-color-garage-5-paint.png), [end](screens/80-color-garage-9-end.png) | A car and doors, each with a sample of its colour. Three pots and a tub, then the white car and the brush. | pass |
+| Dump it | [start](screens/82-dump-it-1-start.png), [hint](screens/82-dump-it-2-hint.png), [drive](screens/82-dump-it-3-drive.png), [shape](screens/82-dump-it-4-shape.png), [top](screens/82-dump-it-5-top.png), [end](screens/82-dump-it-9-end.png) | The digger beside the pile and the truck, the spade on the heap, four things on tiles for the top. | pass |
+
+Two screens are not in the folder, to keep it small. They were seen during the audit and match their neighbours: the second announce card (the other player's ride, "starts next time") and the arrival right after each tap. A plain hop that stalls is covered by row 12.
 
 ## Result
 
-**No screen depends on sound.** On every waiting screen, something glows on the target (`rh-glow` / `is-hint`) and the demo hand taps it, on top of the caption. Every counted or spoken number has a drawn twin: the roll on the button, the count pop, the gold dots, the load-the-truck sign, the numbered jewels. Every activity reaches "let's do it together", or finishes by itself, with no input at all, and the star is always awarded. A wrong tap shows only the wobble and fade, with nothing red and no X. On screens with nothing to do, the buttons sleep (grey, "zz") and nothing glows, so a child is never invited to tap and then ignored.
+**No screen depends on sound.** On every waiting screen, something glows on the target (`rh-glow` / `is-hint`) and the demo hand taps it, on top of the caption. Every counted or spoken number has a drawn twin: the roll on the button, the count pop, the gold dots, the load-the-truck sign, the numbered jewels, the counted nails and bolts. Every activity reaches "let's do it together", or finishes by itself, with no input at all, and the star is always awarded. A wrong tap shows only the wobble and fade, with nothing red and no X. On screens with nothing to do, the buttons sleep (grey, "zz") and nothing glows, so a child is never invited to tap and then ignored.
 
-Notes. None of these break the mute rule, so I fixed none of them; they are for the lanes that own the files:
+Notes.
 
-1. **After an arrival tap, the instruction caption stays up for about 3 s.** After player two taps, "Jojo, park the truck." stays until the blanket beat replaces it; "Lina, walk your unicorn home." does the same until the crown beat. The button already sleeps, so nothing invites a second tap. If it is wanted, it is a one-line change: hide the caption in `awaitTap`'s `start()` in `src/game/arrive.ts`. That file is the director's lane.
-2. **Captions are in sentence case** ("Road Home.", "Buckle up. Tap your button."). CLAUDE.md says text is "lowercase by default". If that means all lowercase, it is a change to `voice-lines.json` or the caption CSS, and nothing about it is mute-specific.
-3. **The unpainted rainbow stripes are very faint** (cream on cream) for the first 2 s, before the hand paints the first one. A slightly stronger stripe outline would make the target clear before the hand arrives (`src/activities/draw-lina-b.ts`).
-4. The muted-speaker icon next to the lock (audio unavailable in headless WebKit) appears in some frames and not others. It is a grown-up indicator; children are not asked to read it.
+1. The muted-speaker icon next to the lock (audio unavailable in headless WebKit) appears in some frames and not others. It is a grown-up indicator; children are not asked to read it.
+2. Three `-2-hint` frames (paint mixing, word bridge, outfit studio) fell between two gestures. These are choices where everything is right: the hand glides over them at 2 s, taps one at 8 s and picks it at 14 s.
+3. The waiting player's help is seen as well as heard: something flies over, a pool of light, notes, and a flag on the bunting. These screens show nobody helping, so the bunting is not in them.
+4. This audit was done from screenshots of an automated run, not on a phone with a child.

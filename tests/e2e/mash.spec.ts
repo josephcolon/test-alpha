@@ -99,7 +99,7 @@ async function touchTargets(page: Page): Promise<{ targets: Array<[number, numbe
       const r = e.getBoundingClientRect();
       return [r.left, r.top, r.width, r.height];
     };
-    const targets = [...document.querySelectorAll('[data-tap="go"], [data-tap="half"], [data-tap="choice"], [data-tap="hold"], [data-tap="keepsake"], [data-tap="ride-choice"], [data-activity] [data-tap]')]
+    const targets = [...document.querySelectorAll('[data-tap="go"], [data-tap="half"], [data-tap="choice"], [data-tap="hold"], [data-tap="ride-choice"], [data-activity] [data-tap]')]
       .filter((e) => e.getClientRects().length > 0)
       .map(box)
       .filter(([, , w, h]) => w > 1 && h > 1);

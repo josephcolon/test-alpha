@@ -15,7 +15,7 @@ import { createDemoHand } from '../ui/hand';
 import { popIn } from '../ui/fx';
 import { backdropSvg } from './draw';
 import type { ActivityRequest, ActivityResult } from './index';
-import { createCtx, type ActivityOutcome } from './kit';
+import { createCtx, type ActivityDef, type ActivityOutcome } from './kit';
 import { findDef } from './registry';
 
 interface Running {
@@ -29,9 +29,10 @@ export function cancelRunning(): void {
   running?.cancel();
 }
 
-export function openActivity(req: ActivityRequest): Promise<ActivityResult> {
+/** `given` runs a def that is not in the pools (the dev harness's reference activity). */
+export function openActivity(req: ActivityRequest, given?: ActivityDef): Promise<ActivityResult> {
   cancelRunning();
-  const def = findDef(req.activityId);
+  const def = given ?? findDef(req.activityId);
   if (!def) {
     if (import.meta.env.DEV) console.warn(`[activities] unknown activity "${req.activityId}"`);
     return Promise.resolve({ assisted: false });
@@ -94,6 +95,9 @@ export function openActivity(req: ActivityRequest): Promise<ActivityResult> {
       await body;
       if (!scope.alive) return;
       const assisted = failed || handle.assisted();
+      const made = outcome as ActivityOutcome | undefined;
+      // What was made is saved before anything else happens: closing the app now loses nothing.
+      if (made?.creations) req.keep?.(made.creations);
 
       // One small, slow celebration: praise for effort and teamwork, never for being clever.
       scene.dataset.state = 'celebrate';
@@ -104,8 +108,13 @@ export function openActivity(req: ActivityRequest): Promise<ActivityResult> {
 
       scene.dataset.state = 'closing';
       await animate(scene, [{ opacity: 1 }, { opacity: 0 }], { duration: 400 }, scope);
-      const decor = (outcome as ActivityOutcome | undefined)?.decor;
-      finish(decor ? { assisted, decor } : { assisted });
+      const jobs = handle.jobs();
+      finish({
+        assisted,
+        ...(made?.decor ? { decor: made.decor } : {}),
+        ...(made?.creations ? { creations: made.creations } : {}),
+        ...(jobs.length ? { jobs } : {}),
+      });
     };
     scene.dataset.state = 'play';
     void play();

@@ -150,14 +150,14 @@ describe('recordActivity', () => {
     expect(p.recent).toEqual({ p1: ['sound-gems', 'word-bridge'], p2: ['load-truck'] });
   });
 
-  it('delights and the shared activity are remembered but have no skill', () => {
+  it('delights are remembered but have no skill; the shared activity leaves no trace', () => {
     let p = progress({ skills: { 'p1:sound-gems': at(2, 1, 0) } });
     const skills = p.skills;
     p = recordActivity(p, settings(), 'p1', 'rainbow', 'delight', false);
     p = recordActivity(p, settings(), 'p1', 'breath', 'both', true);
     p = recordActivity(p, settings(), 'p2', 'breath', 'both', true);
     expect(p.skills).toBe(skills);
-    expect(p.recent).toEqual({ p1: ['rainbow', 'breath'], p2: ['breath'] });
+    expect(p.recent).toEqual({ p1: ['rainbow'], p2: [] });
   });
 
   it('a fixed level switches adaptation off for that player only', () => {
@@ -171,15 +171,15 @@ describe('recordActivity', () => {
     expect(p.skills['p2:load-truck']).toEqual(at(1, 1, 0));
   });
 
-  it('the recent list keeps the last six, oldest first, repeats included', () => {
+  it('the recent list keeps the last twelve, oldest first, repeats included', () => {
     let p = progress();
-    const played = ['a', 'b', 'c', 'a', 'd', 'e', 'f', 'g'];
+    const played = ['x', 'y', 'c', 'a', 'd', 'e', 'f', 'g', 'a', 'b', 'h', 'i', 'j', 'k'];
     for (const id of played) p = recordActivity(p, settings(), 'p2', id, 'delight', false);
-    expect(p.recent.p2).toEqual(['c', 'a', 'd', 'e', 'f', 'g']);
+    expect(p.recent.p2).toEqual(played.slice(2));
     expect(p.recent.p1).toEqual([]);
     for (let i = 0; i < 50; i++) p = recordActivity(p, settings(), 'p2', `x${i}`, 'learning', false);
-    expect(p.recent.p2).toHaveLength(6);
-    expect(p.recent.p2[5]).toBe('x49');
+    expect(p.recent.p2).toHaveLength(12);
+    expect(p.recent.p2[11]).toBe('x49');
   });
 
   it('returns a new Progress and never mutates the old one', () => {

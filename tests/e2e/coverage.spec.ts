@@ -6,9 +6,9 @@
 import { expect, test } from '@playwright/test';
 import { activityDefs, predictPlan, tripCases } from './matrix';
 
-test('the trip matrix opens all thirteen activities @quick', () => {
+test('the trip matrix opens every activity @quick', () => {
   const defs = activityDefs();
-  expect(defs.map((d) => d.id).sort(), 'the activity defs on disk').toHaveLength(13);
+  expect(defs.length, 'the activity defs on disk').toBeGreaterThanOrEqual(19);
 
   const seen = new Map<string, string[]>();
   for (const c of tripCases()) {
@@ -21,7 +21,7 @@ test('the trip matrix opens all thirteen activities @quick', () => {
   const wrongTrips = tripCases().filter((c) => c.mode === 'wrong');
   const playedWrong = new Set(wrongTrips.flatMap((c) => predictPlan(c).stars.map((s) => s.activityId)));
   const choosers = defs.filter((d) => d.chooser).map((d) => d.id);
-  expect(choosers.length, 'activities with wrong answers').toBeGreaterThanOrEqual(7);
+  expect(choosers.length, 'activities with wrong answers').toBeGreaterThanOrEqual(10);
   expect(choosers.filter((id) => !playedWrong.has(id)), 'chooser stops never played wrong-first').toEqual([]);
 });
 

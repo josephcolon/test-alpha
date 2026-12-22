@@ -7,7 +7,8 @@ import { audio } from '../audio';
 import { lineFor } from '../content/lines';
 import type { GameState, PlayerId, StarStop, TripDecor, Who } from '../core/types';
 import { effectiveLevel, recordActivity } from '../engine';
-import { state as saved, updateProgress } from '../state';
+import { keepDecor, rememberJobs } from '../core/creations';
+import { clearStop, keepCreations, loadStop, saveStop, state as saved, updateProgress } from '../state';
 import type { PhaseDef } from './types';
 import { caption, convoyUnderCaption, duskMs, during } from './util';
 
@@ -81,21 +82,44 @@ export const activity: PhaseDef = {
     hud.go.p1.setState('asleep');
     hud.go.p2.setState('asleep');
     hud.banner.show(star.owner, 'star');
-    // A resumed activity starts again from its beginning, with its star waiting above the convoy.
+    // The star of a resumed activity waits above the convoy.
     if (cold) void board.liftStar(index);
     s.add(() => cancelActivity());
 
     const players: PlayerId[] = star.owner === 'both' ? (trip.solo ? [trip.solo] : ['p1', 'p2']) : [star.owner];
     const level = star.owner === 'both' ? 1 : effectiveLevel(saved.progress, saved.settings, star.owner, star.activityId);
+    // A stop that was closed in the middle goes on after its last finished step (project.ts, `draft`).
+    const stopKey = `${trip.seed}:${index}:${star.activityId}:${star.seed}:${level}`;
+    // Only a stop that is being resumed may find an earlier draft.
+    if (!cold) clearStop();
     const result = await during(
       s,
-      runActivity({ activityId: star.activityId, owner: star.owner, solo: trip.solo, level, seed: star.seed, decor: st.decor }),
+      runActivity({
+        activityId: star.activityId,
+        owner: star.owner,
+        solo: trip.solo,
+        level,
+        seed: star.seed,
+        decor: st.decor,
+        recentJobs: saved.progress.jobs[star.activityId],
+        keep: keepCreations,
+        resume: cold ? loadStop(stopKey) : null,
+        saveDraft: (draft) => saveStop(stopKey, draft),
+      }),
     );
+
+    clearStop();
 
     // Quiet adaptation: the next time this activity comes round it may be a little easier or harder.
     for (const p of players) {
       updateProgress((progress) => recordActivity(progress, saved.settings, p, star.activityId, star.kind, result.assisted));
     }
+    // The jobs it drew are remembered (so the next trip brings others), and the mane, crown and sticker last too.
+    updateProgress((progress) => ({
+      ...progress,
+      jobs: rememberJobs(progress.jobs, star.activityId, result.jobs ?? []),
+      creations: result.decor?.unicorn ? keepDecor(progress.creations, result.decor.unicorn) : progress.creations,
+    }));
     const decor = placeDecor(st, result.decor);
     g.dispatch(decor ? { type: 'ACTIVITY_DONE', assisted: result.assisted, decor } : { type: 'ACTIVITY_DONE', assisted: result.assisted });
   },

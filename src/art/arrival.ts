@@ -4,7 +4,7 @@
  * See index.ts for the conventions and toy.ts for the look.
  *
  * Layer order the anchors assume, bottom to top:
- *   arrivalSvg, arrivalLightsSvg (faded in), keepsakes, the truck, the blanket,
+ *   arrivalSvg, arrivalLightsSvg (faded in), the treehouse, keepsakes, the truck, the blanket,
  *   the garage door, the unicorn, the crown, the roof stars.
  * Every sprite here is anchored bottom-centre.
  */
@@ -62,6 +62,8 @@ export const ARRIVAL = {
   unicorn: { from: { x: 68, y: 248 }, stable: { x: 196, y: 248 }, scale: 1.1 },
   /** Centre of the crown when it hangs on its peg, on the plaque beside the stable. */
   crownHook: { x: 288, y: 180 },
+  /** The tree the players build in: its trunk, in the garden on player one's side. */
+  tree: { x: 71, y: 252, scale: 0.76 },
   roofStars: [
     { x: 290, y: 96 },
     { x: 335, y: 82 },
@@ -224,7 +226,6 @@ function backdrop(): string {
     evening(
       at(L, G - 3, fence(4, 108, 0, 12.4), 1.7) +
         at(588, G - 3, fence(0, 106, 0, 12.4), 1.7) +
-        at(40, G - 2, TREES.cloud('blossom'), 1.75) +
         at(662, G - 2, TREES.round('leaf'), 1.9),
       'trees',
     )

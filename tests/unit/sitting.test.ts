@@ -1,14 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { Keepsake, KeepsakeKind, PlayerId, Progress } from '../../src/core/types';
 import {
-  KEEPSAKE_KINDS,
-  MAX_KEEPSAKES,
   REST_MS,
   SITTING_GAP_MS,
-  addKeepsake,
   applyTripLimit,
   canStartTrip,
-  keepsakeChoices,
   recordTripFinished,
   recordTripStarted,
   wakeRoad,
@@ -17,13 +13,11 @@ import { deepFreeze, makePlan, progress, settings } from './helpers';
 
 const T0 = 1_800_000_000_000;
 const MIN = 60_000;
-const SLOTS: Record<KeepsakeKind, number> = { flowerBox: 3, flag: 3, tireSwing: 2, cone: 3, lantern: 3 };
 
 describe('trips per sitting', () => {
   it('constants', () => {
     expect(REST_MS).toBe(10 * MIN);
     expect(SITTING_GAP_MS).toBe(30 * MIN);
-    expect(MAX_KEEPSAKES).toBe(12);
   });
 
   it('lowering the limit after a trip rests the road now; a new sitting is left alone', () => {
@@ -204,109 +198,5 @@ describe('who starts next', () => {
     const before = deepFreeze(progress());
     expect(recordTripStarted(before, makePlan()).nextStarter).toBe('p1');
     expect(before.nextStarter).toBe('p2');
-  });
-});
-
-describe('keepsakes', () => {
-  const keep = (kind: KeepsakeKind, slot: number, by: PlayerId = 'p1'): Keepsake => ({ kind, slot, by });
-  const fill = (kind: KeepsakeKind, n: number): Keepsake[] => Array.from({ length: n }, (_, slot) => keep(kind, slot));
-
-  it('there are five kinds', () => {
-    expect([...KEEPSAKE_KINDS].sort()).toEqual(['cone', 'flag', 'flowerBox', 'lantern', 'tireSwing']);
-  });
-
-  it('offers three different kinds, the same three for the same seed', () => {
-    const seen = new Set<string>();
-    for (let seed = 0; seed < 200; seed++) {
-      const picks = keepsakeChoices(progress(), seed, SLOTS);
-      expect(picks).toHaveLength(3);
-      expect(new Set(picks).size).toBe(3);
-      for (const k of picks) expect(KEEPSAKE_KINDS).toContain(k);
-      expect(keepsakeChoices(progress(), seed, SLOTS)).toEqual(picks);
-      seen.add([...picks].sort().join());
-    }
-    expect(seen.size).toBe(10); // every trio of the five kinds turns up
-  });
-
-  it('never offers a kind whose slots are all taken', () => {
-    const p = progress({ keepsakes: [...fill('tireSwing', 2), ...fill('flag', 3)] });
-    for (let seed = 0; seed < 100; seed++) {
-      expect([...keepsakeChoices(p, seed, SLOTS)].sort()).toEqual(['cone', 'flowerBox', 'lantern']);
-    }
-  });
-
-  it('offers fewer than three when fewer kinds are free', () => {
-    const p = progress({ keepsakes: [...fill('tireSwing', 2), ...fill('flag', 3), ...fill('cone', 3)] });
-    for (let seed = 0; seed < 20; seed++) expect([...keepsakeChoices(p, seed, SLOTS)].sort()).toEqual(['flowerBox', 'lantern']);
-    const one = progress({ keepsakes: [...p.keepsakes, ...fill('lantern', 3)] });
-    expect(keepsakeChoices(one, 1, SLOTS)).toEqual(['flowerBox']);
-  });
-
-  it('offers nothing once twelve keepsakes exist, even with slots free', () => {
-    const roomy: Record<KeepsakeKind, number> = { flowerBox: 9, flag: 9, tireSwing: 9, cone: 9, lantern: 9 };
-    const p = progress({ keepsakes: [...fill('flag', 6), ...fill('cone', 6)] });
-    expect(p.keepsakes).toHaveLength(MAX_KEEPSAKES);
-    expect(keepsakeChoices(p, 3, roomy)).toEqual([]);
-    expect(addKeepsake(p, 'lantern', 'p1', roomy, false)).toBe(p);
-  });
-
-  it('offers nothing when no slot is free or none exist', () => {
-    const none: Record<KeepsakeKind, number> = { flowerBox: 0, flag: 0, tireSwing: 0, cone: 0, lantern: 0 };
-    expect(keepsakeChoices(progress(), 1, none)).toEqual([]);
-    expect(keepsakeChoices(progress(), 1, {} as Record<KeepsakeKind, number>)).toEqual([]);
-  });
-
-  it('a keepsake takes the lowest free slot of its kind', () => {
-    let p = progress();
-    p = addKeepsake(p, 'flag', 'p1', SLOTS, false);
-    p = addKeepsake(p, 'flag', 'p2', SLOTS, false);
-    p = addKeepsake(p, 'cone', 'p1', SLOTS, false);
-    expect(p.keepsakes).toEqual([keep('flag', 0, 'p1'), keep('flag', 1, 'p2'), keep('cone', 0, 'p1')]);
-    // A gap is filled first.
-    const gap = progress({ keepsakes: [keep('flag', 0), keep('flag', 2)] });
-    expect(addKeepsake(gap, 'flag', 'p2', SLOTS, false).keepsakes[2]).toEqual(keep('flag', 1, 'p2'));
-  });
-
-  it('a full kind changes nothing', () => {
-    const p = progress({ keepsakes: fill('tireSwing', 2) });
-    expect(addKeepsake(p, 'tireSwing', 'p1', SLOTS, false)).toBe(p);
-  });
-
-  it('the picker alternates after each pick', () => {
-    let p = progress({ nextKeepsakePicker: 'p1' });
-    p = addKeepsake(p, 'flag', 'p1', SLOTS, false);
-    expect(p.nextKeepsakePicker).toBe('p2');
-    p = addKeepsake(p, 'cone', 'p2', SLOTS, false);
-    expect(p.nextKeepsakePicker).toBe('p1');
-  });
-
-  it("a solo ride adds the keepsake without using up anybody's turn", () => {
-    const p = addKeepsake(progress({ nextKeepsakePicker: 'p1' }), 'lantern', 'p2', SLOTS, true);
-    expect(p.keepsakes).toEqual([keep('lantern', 0, 'p2')]);
-    expect(p.nextKeepsakePicker).toBe('p1');
-  });
-
-  it('the house fills up to twelve and then stops', () => {
-    let p: Progress = progress();
-    for (let trip = 0; trip < 30; trip++) {
-      const picks = keepsakeChoices(p, trip, SLOTS);
-      if (picks.length === 0) break;
-      p = addKeepsake(p, picks[0], p.nextKeepsakePicker, SLOTS, false);
-    }
-    expect(p.keepsakes).toHaveLength(MAX_KEEPSAKES);
-    expect(keepsakeChoices(p, 99, SLOTS)).toEqual([]);
-    // No slot is used twice, and none is out of range.
-    expect(new Set(p.keepsakes.map((k) => `${k.kind}:${k.slot}`)).size).toBe(MAX_KEEPSAKES);
-    for (const k of p.keepsakes) expect(k.slot).toBeLessThan(SLOTS[k.kind]);
-    // Both players picked six each.
-    expect(p.keepsakes.filter((k) => k.by === 'p1')).toHaveLength(6);
-  });
-
-  it('does not mutate', () => {
-    const before = deepFreeze(progress({ keepsakes: [keep('flag', 0)] }));
-    const after = addKeepsake(before, 'flag', 'p2', deepFreeze({ ...SLOTS }), false);
-    expect(before.keepsakes).toHaveLength(1);
-    expect(after.keepsakes).toHaveLength(2);
-    expect(() => keepsakeChoices(before, 1, SLOTS)).not.toThrow();
   });
 });

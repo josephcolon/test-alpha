@@ -1,0 +1,176 @@
+/*
+ * The dress studio (outfit-studio, paint-mix, print-shop). Sizes in rem
+ * (1rem = 10 design units). Only transform and opacity move.
+ */
+.studio-room {
+  z-index: 0;
+}
+.studio-figure {
+  transform-origin: 50% 90%;
+}
+/* A tap anywhere on the figure dresses the nearest part. */
+.studio-reach {
+  position: absolute;
+  z-index: 1;
+  touch-action: none;
+}
+.studio-more {
+  --r: 50%;
+}
+.studio-more .act-swatch-art {
+  inset: 1.1rem;
+}
+/* Every swatch lies on a round of paper, so it stands out from the room. */
+.studio-swatch {
+  background: #efe5fb;
+  box-shadow: 0 0.4rem 0 rgba(74, 68, 102, 0.13);
+}
+/* The part's own mark: a soft drop where there is no paint yet, a gold ring when it is hinted at. */
+.studio-spot {
+  position: absolute;
+  width: 6.4rem;
+  height: 6.4rem;
+  margin: -3.2rem 0 0 -3.2rem;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.studio-spot > svg {
+  position: absolute;
+  inset: 1.7rem;
+  width: 3rem;
+  height: 3rem;
+  opacity: 0.55;
+  transition: opacity 400ms var(--ease);
+}
+.act-region[data-filled='true'] .studio-spot > svg {
+  opacity: 0;
+}
+.studio-spot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 0.6rem solid var(--gold);
+  opacity: 0;
+}
+.act-region.is-hint .studio-spot::after {
+  animation: rh-glow 2400ms var(--ease) infinite;
+  opacity: 1;
+}
+.act-work.studio-part.is-hint::after {
+  display: none;
+}
+/* A colour or cloth carried by a finger. */
+.studio-carry {
+  z-index: 6;
+  pointer-events: none;
+}
+/* Big picture cards: who, which shape, which order. Lilac, so cream cloth shows. */
+.studio-card {
+  --r: 3rem;
+}
+.act-choice.rh-tile.studio-card {
+  background: #e9defa;
+}
+.act-choice.studio-card > svg {
+  width: 88%;
+  height: 90%;
+}
+.studio-bowl {
+  position: absolute;
+  z-index: 1;
+}
+.studio-bowl > * {
+  position: absolute;
+}
+.studio-surface {
+  overflow: hidden;
+  border-radius: 50%;
+}
+.studio-disc {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+.studio-disc > svg,
+.studio-bowl svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.studio-tool {
+  z-index: 2;
+}
+.act-choice.studio-pot > svg {
+  width: 84%;
+  height: 84%;
+}
+.act-choice.studio-pot {
+  --r: 2.6rem;
+}
+.studio-taken {
+  transition: opacity 400ms var(--ease);
+}
+.studio-taken[data-used='true'] {
+  opacity: 1;
+}
+.studio-body,
+.studio-star-inner {
+  width: 100%;
+  height: 100%;
+}
+.studio-body > svg,
+.studio-star-inner > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.studio-pot-stand {
+  z-index: 1;
+}
+.studio-spoon,
+.studio-flat {
+  pointer-events: none;
+}
+.studio-vat {
+  --r: 2.6rem;
+}
+.studio-vat > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.studio-wet {
+  z-index: 1;
+}
+.studio-try {
+  position: absolute;
+  width: 4.4rem;
+  height: 4.4rem;
+}
+.studio-try > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.studio-ghost {
+  opacity: 0.28;
+}
+.studio-length {
+  overflow: hidden;
+}
+.studio-length > div {
+  position: absolute;
+  top: 0;
+}
+.studio-length svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}

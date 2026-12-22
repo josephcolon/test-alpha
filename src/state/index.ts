@@ -2,9 +2,11 @@
  * Live settings, progress and curriculum, persisted on the device.
  * UI code reads `state.*` and calls the update functions; nothing else writes storage keys.
  */
+import { applyCreations, emptyCreations, safeCreations, safeJobs } from '../core/creations';
 import { flags } from '../core/flags';
 import { clearAll, load, remove, save } from '../core/store';
 import type {
+  CreationPatch,
   Curriculum,
   CurriculumPatch,
   PlayerId,
@@ -39,6 +41,8 @@ export const DEFAULT_PROGRESS: Progress = {
   sitting: { count: 0, lastEndedAt: 0, restUntil: 0 },
   keepsakes: [],
   nextKeepsakePicker: 'p1',
+  creations: emptyCreations(),
+  jobs: {},
 };
 
 export const DEFAULT_RIDES: Rides = { p1: 'blossom', p2: 'dump' };
@@ -48,6 +52,7 @@ const KEYS = {
   progress: 'progress',
   patch: 'curriculumPatch',
   session: 'session',
+  stop: 'stop',
   photo: (p: PlayerId) => `photo.${p}`,
   pending: 'pendingReset',
 } as const;
@@ -62,7 +67,10 @@ export type PendingReset = 'all' | 'trip';
 (function applyPendingReset(): void {
   const pending = load<PendingReset | null>(KEYS.pending, null);
   if (pending === 'all') clearAll();
-  else if (pending === 'trip') remove(KEYS.session);
+  else if (pending === 'trip') {
+    remove(KEYS.session);
+    remove(KEYS.stop);
+  }
   remove(KEYS.pending);
 })();
 
@@ -106,6 +114,12 @@ function merge<T extends object>(base: T, saved: Partial<T> | null | undefined, 
   return out as T;
 }
 
+/** Progress from a save of any age: missing creations start empty, and a damaged piece is simply not there. */
+function loadProgress(saved: Partial<Progress> | null): Progress {
+  const { creations, jobs, ...rest } = saved && typeof saved === 'object' ? saved : ({} as Partial<Progress>);
+  return { ...merge(DEFAULT_PROGRESS, rest), creations: safeCreations(creations), jobs: safeJobs(jobs) };
+}
+
 type Listener = () => void;
 const listeners = new Set<Listener>();
 const notify = (): void => {
@@ -114,7 +128,7 @@ const notify = (): void => {
 
 export const state = {
   settings: merge(DEFAULT_SETTINGS, load<Partial<Settings> | null>(KEYS.settings, null)),
-  progress: merge(DEFAULT_PROGRESS, load<Partial<Progress> | null>(KEYS.progress, null)),
+  progress: loadProgress(load<Partial<Progress> | null>(KEYS.progress, null)),
   patch: merge(EMPTY_PATCH, load<Partial<CurriculumPatch> | null>(KEYS.patch, null)),
   photos: {
     p1: load<string | null>(KEYS.photo('p1'), null),
@@ -140,6 +154,11 @@ export function updateProgress(fn: (p: Progress) => Progress): void {
   state.progress = fn(state.progress);
   save(KEYS.progress, state.progress);
   notify();
+}
+
+/** Keep something a player made: saved on the device in the same moment (a reload cannot lose it). */
+export function keepCreations(patch: CreationPatch): void {
+  updateProgress((p) => ({ ...p, creations: applyCreations(p.creations, patch) }));
 }
 
 export function updatePatch(patch: Partial<CurriculumPatch>): void {
@@ -175,11 +194,24 @@ export function clearSession(): void {
   remove(KEYS.session);
 }
 
+/** The star stop that is open right now, for going on after the app was closed. `key` names the stop: another one never gets it. */
+export function loadStop(key: string): { step: number; data: unknown } | null {
+  if (flags.fresh) return null;
+  const v = load<{ key?: unknown; step?: unknown; data?: unknown } | null>(KEYS.stop, null);
+  return v && typeof v === 'object' && v.key === key && typeof v.step === 'number' ? { step: v.step, data: v.data } : null;
+}
+export function saveStop(key: string, draft: { step: number; data: unknown }): void {
+  save(KEYS.stop, { key, ...draft });
+}
+export function clearStop(): void {
+  remove(KEYS.stop);
+}
+
 /** Wipe everything: settings, progress, curriculum edits, photos and the saved trip. */
 export function resetEverything(): void {
   clearAll();
   state.settings = merge(DEFAULT_SETTINGS, null);
-  state.progress = merge(DEFAULT_PROGRESS, null);
+  state.progress = loadProgress(null);
   state.patch = merge(EMPTY_PATCH, null);
   state.photos = { p1: null, p2: null };
   curriculumCache = null;
