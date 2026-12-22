@@ -188,7 +188,7 @@ export async function release(page: Page, pointerId: number): Promise<void> {
   await page.evaluate((id) => {
     const init = { bubbles: true, composed: true, pointerId: id, pointerType: 'touch', isPrimary: false, buttons: 0 };
     const targets = new Set<EventTarget>([document, window]);
-    for (const el of document.querySelectorAll('[data-tap="hold"], [data-tap="go"]')) targets.add(el);
+    for (const el of document.querySelectorAll('[data-tap="hold"], [data-tap="go"], [data-tap="lock"]')) targets.add(el);
     // Bubbling from one element reaches document listeners; the rest catch element listeners.
     for (const t of targets) t.dispatchEvent(new PointerEvent('pointerup', init));
   }, pointerId);
