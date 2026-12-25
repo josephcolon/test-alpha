@@ -44,6 +44,7 @@ export const panOf = (player: PlayerId): number => (sideOf(player) === 'left' ? 
 export const rollOpts = (): { plainDots: boolean } => ({ plainDots: state.settings.plainDotsRoll });
 
 export const boardPlan = (plan: TripPlan): BoardPlan => ({
+  place: plan.place,
   spaces: plan.spaces,
   start: plan.start,
   stars: plan.stars.map((s) => ({ space: s.space, owner: s.owner })),

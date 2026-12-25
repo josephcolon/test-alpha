@@ -1,6 +1,6 @@
 /**
  * The carpentry bench (player two track, learning: shapes, sizes, counting).
- * One of six things is built from start to finish: saw and sand the plank,
+ * One of eight things is built from start to finish: saw and sand the plank,
  * fit the pieces that match, count the nails in, screw on the hinge, paint it
  * and try it out (the boat floats, a bird moves in, the wagon rolls). What is
  * built is kept, and stands on the shelf here on later visits.
@@ -15,7 +15,7 @@ import { safeFabric } from '../../core/creations';
 import type { Fabric, HomePiece } from '../../core/types';
 import { sideOf, state } from '../../state';
 import type { Rect } from '../../world/layout';
-import { BENCH_THINGS, fits, GEOMETRY, pieceKey, planBench, RAMP, rampAngle, STOOL, THING, type BenchPiece, type BenchStep, type BenchThing } from '../bench-plan';
+import { BENCH_FRIENDS, BENCH_SHELF, fits, GEOMETRY, pieceKey, planBench, RAMP, rampAngle, STOOL, THING, type BenchPiece, type BenchStep, type BenchThing } from '../bench-plan';
 import {
   benchSvg, benchThingSvg, birdFaceSvg, birdSvg, cutGapSvg, cutLineSvg, cutX, friendSvg, hingeSvg, lawnSvg, noteSvg, pieceBox, pieceSvg, PLANK, planCardSvg, plankSvg, plateSvg, poleSvg, pondSvg, roadSvg, sawIcon, sawSvg, shelfSvg, thingSvg,
 } from '../draw-bench';
@@ -138,8 +138,8 @@ const def: ActivityDef = {
 
   async run(ctx) {
     const { root, scope } = ctx;
-    const thing = ctx.draw(BENCH_THINGS);
-    const plan = planBench(ctx.curriculum, ctx.level, ctx.rng, thing);
+    const thing = ctx.draw(ctx.supplies(BENCH_SHELF));
+    const plan = planBench(ctx.curriculum, ctx.level, ctx.rng, thing, ctx.making);
     const g = GEOMETRY[thing];
     root.dataset.thing = thing;
     /** The scene is laid out for an owner on the right; with swapped sides it is mirrored. */
@@ -155,6 +155,7 @@ const def: ActivityDef = {
       earlier.forEach((p, i) => box(shelf, { x: 347 - (earlier.length * 84) / 2 + i * 84 + 5, y: 172 - 47, w: 74, h: 49 }, 'bench-box', benchThingSvg(p.style, p.fabric, p.trim.color)));
     }
     const plansCard = box(back, m(PLAN_CARD), '', planCardSvg(thing, plan.sockets));
+    ctx.somethingNew(BENCH_SHELF, thing, plansCard);
     const bench = box(back, BENCH, '', benchSvg());
 
     // The thing itself. Its layer covers the field, so nails and screws made at full size can move in with it.
@@ -439,6 +440,7 @@ const def: ActivityDef = {
             () => sail(330),
           ]);
         }
+        case 'racer':
         case 'wagon': {
           const v: View = { x: 150, y: 188, k: 0.66 };
           box(behind, { x: 132, y: 306, w: 430, h: 60 }, '', roadSvg());
@@ -455,7 +457,7 @@ const def: ActivityDef = {
             async () => {
               audio.sfx('pop');
               rider.node.style.opacity = '1';
-              await rider.go({ x: 170, y: 62 }, 600);
+              await rider.go(thing === 'racer' ? { x: 132, y: 112 } : { x: 170, y: 62 }, 600, 20);
             },
             () => roll(290),
             () => roll(200),
@@ -504,6 +506,36 @@ const def: ActivityDef = {
               await scope.wait(360);
               sing(holes[0], 1);
               await scope.wait(800);
+            },
+          ]);
+        }
+        case 'castle': {
+          const v: View = { x: 212, y: 128, k: 0.8 };
+          box(behind, { x: 132, y: 292, w: 430, h: 70 }, '', lawnSvg());
+          void view(v, 700);
+          // They look out from behind the wall, then walk round to the gate and wave.
+          const lookout = (markup: string, x: number): { up(): Promise<unknown> } => {
+            const node = box(root, { x: v.x + v.k * x - 22, y: v.y + v.k * 38, w: 44, h: 40 }, 'bench-lookout', markup);
+            node.style.opacity = '0';
+            return { up: () => animate(node, [{ opacity: 0, transform: `translateY(${U(motion.reduced ? 0 : 16)})` }, { opacity: 1, transform: 'translateY(0)' }], { duration: 520 }, scope) };
+          };
+          const one = lookout(friend, 140);
+          const two = lookout(friendSvg(BENCH_FRIENDS.filter((f) => f !== plan.friend)[0]), 204);
+          const kid = figure(front, friendSvg(BENCH_FRIENDS.filter((f) => f !== plan.friend)[1]), 62, 83, 0.95, { x: 164, y: 356 });
+          return makeTry(ctx, { x: 347, y: 250 }, [
+            async () => {
+              audio.sfx('step', { step: 2 });
+              await one.up();
+            },
+            async () => {
+              audio.sfx('step', { step: 4 });
+              await two.up();
+            },
+            async () => {
+              await kid.go({ x: v.x + v.k * 170, y: v.y + v.k * 214 + 12 }, 1000, 16);
+              toot();
+              ctx.sparkles({ x: v.x + v.k * 170, y: v.y + 20 }, 8);
+              await scope.wait(400);
             },
           ]);
         }

@@ -8,6 +8,7 @@
 import { other } from '../core/types';
 import type { KeepsakeKind, PlayerId, Progress, Settings, TripPlan } from '../core/types';
 import { makeRng } from '../core/rng';
+import { visit } from '../world/places';
 
 /** How long the road rests after the last trip of a sitting. */
 export const REST_MS = 10 * 60 * 1000;
@@ -27,11 +28,12 @@ export function canStartTrip(progress: Progress, now: number): boolean {
 /**
  * Call when a trip begins. The starter alternates from here rather than from
  * the arrival, so a trip that is abandoned half way still hands the first roll
- * to the other player next time. A solo ride leaves the order alone.
+ * to the other player next time. A solo ride leaves the order alone. The
+ * place counts as visited from here too, so the map offers another next.
  */
 export function recordTripStarted(progress: Progress, plan: TripPlan): Progress {
-  if (plan.solo !== null) return progress;
-  return { ...progress, nextStarter: other(plan.firstRoller) };
+  const places = visit(progress.places, plan.place);
+  return { ...progress, places, ...(plan.solo === null ? { nextStarter: other(plan.firstRoller) } : {}) };
 }
 
 /** Call when a trip arrives home. Starts the rest once the sitting's last trip is done. */

@@ -6,8 +6,8 @@
  *
  * Pure and serialisable: no clock, no randomness, and the input is never mutated.
  */
-import { other } from '../core/types';
-import type { GameEvent, GameState, Phase, PlayerId, Roll, StarStop, TripDecor, TripPlan, Who } from '../core/types';
+import { other, PLACE_IDS } from '../core/types';
+import type { GameEvent, GameState, Phase, PlaceId, PlayerId, Roll, StarStop, TripDecor, TripPlan, Who } from '../core/types';
 import { rollAt, rollerAt, starOwners } from './plan';
 
 // Typed as a full record so a new phase cannot be forgotten here.
@@ -54,6 +54,7 @@ export function initialState(): GameState {
     phase: 'title',
     trip: null,
     who: null,
+    place: null,
     buckled: { p1: null, p2: null },
     ready: null,
     turn: 'p2',
@@ -77,11 +78,23 @@ function choose(state: GameState, who: Who): GameState {
   return { ...state, who };
 }
 
+/** Title phase: a place on the map, once it is known who is playing. */
+function travel(state: GameState, place: PlaceId): GameState {
+  if (state.who === null || state.place !== null || !PLACE_IDS.includes(place)) return state;
+  return { ...state, place };
+}
+
+/** Title phase: one step back. The map again (the same players), or the three pictures. */
+function stepBack(state: GameState): GameState {
+  if (state.who === null) return state;
+  return state.place === null ? initialState() : { ...initialState(), who: state.who };
+}
+
 /** Title phase: a buckle tap. The trip may begin once everyone who is playing has clicked their belt. */
 function buckle(state: GameState, player: PlayerId, at: number): GameState {
   if (!isPlayer(player) || !Number.isFinite(at)) return state;
   const { who } = state;
-  if ((who !== 'both' && who !== player) || state.buckled[player] !== null) return state;
+  if (state.place === null || (who !== 'both' && who !== player) || state.buckled[player] !== null) return state;
   const buckled = { ...state.buckled, [player]: at };
   if (who === player) return { ...state, buckled, ready: { solo: player } };
   return { ...state, buckled, ready: buckled[other(player)] === null ? null : { solo: null } };
@@ -117,13 +130,16 @@ export function reduce(state: GameState, ev: GameEvent): GameState {
 
     case 'UNCHOOSE':
       // Allowed until the trip has begun, even in the beat after the last belt.
-      return phase === 'title' && state.who !== null ? initialState() : state;
+      return phase === 'title' ? stepBack(state) : state;
+
+    case 'PLACE':
+      return phase === 'title' ? travel(state, ev.place) : state;
 
     case 'BUCKLE':
       return phase === 'title' ? buckle(state, ev.player, ev.at) : state;
 
     case 'START':
-      // From the rest it is "play again": everyone is still in their seat.
+      // From the rest it is "go on" or "play here again": everyone is still in their seat.
       if (!ev.plan || !(phase === 'rest' || (phase === 'title' && state.ready))) return state;
       return begin(ev.plan);
 

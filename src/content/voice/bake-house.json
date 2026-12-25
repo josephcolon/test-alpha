@@ -1,0 +1,8 @@
+[
+  { "id": "act_bake_house", "text": "Let's bake for our friends.", "when": "The bake house, done together: a cake at one end, buns at the other." },
+  { "id": "act_bake_house_cake", "text": "Build a cake.", "when": "The bake house, one child alone: tiers, toppings, icing, the tablecloth." },
+  { "id": "act_bake_house_buns", "text": "Bake the buns.", "when": "The bake house, one child alone: bowl, mixer, oven, bellows, cart." },
+  { "id": "act_bake_house_party", "text": "Everybody sits down.", "when": "Friends come to the table." },
+  { "id": "act_bake_house_serve", "text": "Cake and buns for everyone.", "when": "One end serves cake, the other buns." },
+  { "id": "act_bake_house_yum", "text": "That was tasty.", "when": "The friends have eaten." }
+]

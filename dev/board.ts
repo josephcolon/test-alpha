@@ -3,8 +3,9 @@
  * Open /road-home/dev/board.html while `npx vite` is running.
  *
  * Parameters (all optional):
- *   spaces=22..26   pos=0..spaces   leader=p1|p2   f=0..1 (default pos / spaces)
+ *   spaces=22..27   pos=0..spaces   leader=p1|p2   f=0..1 (default pos / spaces)
  *   start=school|park   stars=4:p2,9:p1,13:p2,18:p1,22:both   earned=n
+ *   place=valley|farm|seaside|snow|city
  *   mirrored=1   resting=1   asleep=p1|p2   reduced=1   hidden=1
  *   rainbow=<space>   flag=<space>   shiny=1   mane=violet   crown=stars   sticker=heart
  *   unicorn=blossom|starlight|sunny   truck=dump|fire|tow   keepsakes=1
@@ -20,11 +21,12 @@ import { makeRng } from '../src/core/rng';
 import { onTap } from '../src/core/input';
 import { stage } from '../src/core/stage';
 import { clock, Scope } from '../src/core/time';
-import { other, type KeepsakeKind, type PlayerId, type TripDecor, type Who } from '../src/core/types';
+import { other, PLACE_IDS, type KeepsakeKind, type PlayerId, type TripDecor, type Who } from '../src/core/types';
 import { createBoardView, type BoardPlan } from '../src/scenes/board';
 import { state } from '../src/state';
 import { SLOTS_PER_KIND } from '../src/art';
 import { ZONES, type Rect } from '../src/world/layout';
+import { SAMPLE_MADE } from './sample-made';
 import { sampleTree } from './sample-tree';
 
 const q = new URLSearchParams(location.search);
@@ -37,7 +39,7 @@ const pick = <T extends string>(key: string, allowed: readonly T[]): T | null =>
 
 function defaultStars(spaces: number): BoardPlan['stars'] {
   const owners: Who[] = ['p2', 'p1', 'p2', 'p1', 'both'];
-  return owners.map((owner, i) => ({ space: Math.round(((i + 1) * (spaces - 2)) / 5), owner }));
+  return owners.map((owner, i) => ({ space: Math.round(((i + 1) * (spaces - 2)) / 6), owner }));
 }
 
 function parseStars(text: string): BoardPlan['stars'] {
@@ -78,11 +80,12 @@ async function start(): Promise<void> {
   }
 
   if (q.has('tree')) {
-    const pieces = sampleTree(makeRng(3), Number(q.get('tree')));
+    const pieces = [...sampleTree(makeRng(3), Number(q.get('tree'))), ...(q.get('made') === '1' ? SAMPLE_MADE : [])];
     state.progress = { ...state.progress, creations: { ...state.progress.creations, home: { pieces } } };
   }
   const spaces = Math.round(num('spaces', 24));
   const plan: BoardPlan = {
+    place: pick('place', PLACE_IDS) ?? 'valley',
     spaces,
     start: pick('start', ['school', 'park'] as const) ?? 'school',
     stars: q.has('stars') ? parseStars(q.get('stars') ?? '') : defaultStars(spaces),

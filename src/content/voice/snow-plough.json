@@ -1,0 +1,8 @@
+[
+  { "id": "act_snow_plough", "text": "Which plough fits?", "when": "The snow plough: find the plough whose shape fits the truck." },
+  { "id": "act_snow_plough_bolts", "text": "Tighten the bolts.", "when": "The snow plough: bolt it onto the truck." },
+  { "id": "act_snow_plough_road", "text": "Push the snow away.", "when": "The snow plough: drive along and clear the road." },
+  { "id": "act_snow_plough_grit", "text": "Sprinkle grit on the ice.", "when": "The snow plough: shake grit over the shiny patches." },
+  { "id": "act_snow_plough_find", "text": "What is under the snow?", "when": "The snow plough: clear the snow off something that was lost." },
+  { "id": "act_snow_plough_give", "text": "Whose is it?", "when": "The snow plough: give it back to the friend who lost it." }
+]

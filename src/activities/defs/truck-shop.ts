@@ -2,7 +2,8 @@
  * The truck workshop (player two track, delight). The player's own truck is up
  * on the ramp: choose a part and see it on the truck at once, fasten it with
  * the right tool, twice over; paint the truck; then beep the horn, try the
- * lights and the wheels, and drive off. Everything stays on the truck, on
+ * lights and the wheels, and drive off. Once the shop has grown there is a road
+ * to choose for the test drive. Everything stays on the truck, on
  * every screen and every trip.
  */
 import '../bench.css';
@@ -14,6 +15,7 @@ import { emptyTruck, fabric, piece, safeTruck } from '../../core/creations';
 import { el, sprite, U } from '../../core/dom';
 import { onTap } from '../../core/input';
 import { ms } from '../../core/time';
+import { COLOURS, PATTERNS_SHELF } from '../../core/supplies';
 import type { Fabric, Piece, TruckBuild } from '../../core/types';
 import { rides, sideOf, state } from '../../state';
 import { characterSvg } from '../../ui/character';
@@ -23,7 +25,7 @@ import { makeFastener, makeNail, makeRegion, makeRub, makeSwatch, paintRegions, 
 import { TOOL_PICTURES } from '../hands-art';
 import { box, progressed, stepAside, type ActivityDef, type Point } from '../kit';
 import { openMaking, project, type Step } from '../project';
-import { bodyColour, FIXING, HIGH_SLOTS, keepStripeVisible, LOW_SLOTS, offerPaints, offerParts, planShop, type HighSlot, type LowSlot } from '../truck-shop-plan';
+import { bodyColour, FIXING, HIGH_SLOTS, keepStripeVisible, LOW_SLOTS, offerPaints, offerParts, planShop, ROAD_RIDE, ROAD_SHELF, truckCloth, type HighSlot, type LowSlot, type TestRoad } from '../truck-shop-plan';
 
 /* ---------- Layout (design units, the owner on the right) ---------- */
 
@@ -68,11 +70,24 @@ const garageSvg = (): string => {
 const footSvg = (w: number): string => svg(`0 0 ${w} 26`, rect(1, 6, w - 2, 20, 9, dyeDeep('silver')) + rect(1, 0, w - 2, 21, 9, DYE.silver) + rect(12, 3.6, w - 24, 4, 2, '#ffffff', { opacity: 0.6 }));
 const liftSvg = (): string => svg('0 0 250 40', rect(94, 14, 62, 24, 6, '#8fa6c4') + rect(4, 6, 242, 16, 8, '#eda92f') + rect(4, 2, 242, 15, 7.5, '#ffd65e') + [30, 80, 130, 180].map((x) => path(`M${x} 2H${x + 18}L${x + 8} 17H${x - 10}Z`, '#fff1c9')).join(''));
 const roadSvg = (): string => svg('0 0 430 60', rect(0, 8, 430, 48, 22, '#9990c8') + rect(0, 3, 430, 48, 22, '#cdc7ee') + [44, 130, 216, 302].map((x) => rect(x, 26, 48, 6, 3, '#ffffff', { opacity: 0.75 })).join(''));
-const bumpSvg = (): string => svg('0 0 70 18', path('M2 18Q8 3 35 3T68 18Z', '#f0995a') + path('M2 15Q8 0 35 0T68 15Z', '#ffb070') + rect(24, 3, 8, 12, 3, '#fff7e8') + rect(42, 4, 8, 11, 3, '#fff7e8'));
+/** What lies on the test road, viewBox 0 0 170 60, the road's surface at y = 46. */
+const obstacleSvg = (r: TestRoad): string => {
+  const bump = (x: number): string => `<g transform="translate(${x} 30)">${path('M2 18Q8 3 35 3T68 18Z', '#f0995a') + path('M2 15Q8 0 35 0T68 15Z', '#ffb070') + rect(24, 3, 8, 12, 3, '#fff7e8') + rect(42, 4, 8, 11, 3, '#fff7e8')}</g>`;
+  const what = {
+    bump: () => bump(50),
+    bumps: () => bump(8) + bump(92),
+    puddle: () => ellipse(85, 48, 62, 9, '#8cc7e2') + ellipse(85, 46.4, 58, 7.4, '#bfe4f3') + ellipse(66, 44.6, 16, 2.4, '#ffffff', { opacity: 0.8 }) + ellipse(112, 48.6, 10, 1.8, '#ffffff', { opacity: 0.7 }),
+    bridge: () => path('M4 50Q85 6 166 50V58H4Z', '#c99368') + path('M4 47Q85 2 166 47L160 52Q85 14 10 52Z', '#f3c592') + ellipse(85, 58, 32, 15, '#a6d9ee') + [34, 60, 85, 110, 136].map((x, i) => rect(x - 2, [15, 7, 4, 7, 15][i], 4, 20, 2, '#e2b184')).join('') + stroke('M20 26Q85 -12 150 26', '#f3c592', 5),
+    hill: () => path('M2 50Q40 48 56 28Q85 2 114 28Q130 48 168 50V56H2Z', '#8fcf9d') + path('M12 49Q44 46 60 27Q85 8 108 26Q92 20 78 30Q56 48 12 49Z', '#b9e4bf') + [[62, 38], [104, 40], [86, 26]].map(([x, y], i) => circle(x, y, 3.4, (['#ffffff', '#ffd65e', '#f9c0d6'] as const)[i])).join(''),
+  } satisfies Record<TestRoad, () => string>;
+  return svg('0 0 170 60', what[r]());
+};
 const noteSvg = (c: 'purple' | 'blue'): string => svg('0 0 30 34', ellipse(9, 27, 7, 5.4, DYE[c], { transform: 'rotate(-16 9 27)' }) + stroke('M15 26V6Q24 7 25 15', DYE[c], 3.6));
 const nailSvg = (): string => svg('0 0 40 40', `<g transform="rotate(35 20 20)">${path('M17.6 8H22.4V32L20 37L17.6 32Z', DYE.gold)}${rect(11, 4, 18, 6, 3, dyeDeep('gold'))}</g>`);
 const lampSvg = (): string => svg('0 0 60 60', soft('M24 14L52 8V52L24 46Z', '#fff3c4', 6) + rect(6, 16, 24, 28, 9, dyeDeep('gold')) + rect(6, 13, 24, 28, 9, DYE.gold) + rect(11, 17, 7, 14, 3.5, '#ffffff', { opacity: 0.6 }));
 
+/** A road on its tile. */
+const roadTile = (r: TestRoad): string => svg('0 0 60 60', rect(0, 0, 60, 60, 12, '#dff1fb') + rect(0, 38, 60, 22, 0, '#cdc7ee') + rect(4, 50, 14, 3, 1.5, '#ffffff') + rect(24, 50, 14, 3, 1.5, '#ffffff') + rect(44, 50, 14, 3, 1.5, '#ffffff') + obstacleSvg(r).replace('<svg', '<svg x="2" y="19" width="56" height="24"'));
 /** A part on its tile. A stripe is shown on a bit of the truck's side, close enough to see its pattern. */
 const tileArt = (slot: LowSlot | HighSlot, p: Piece, body: string): string => {
   const art = truckPartSvg(slot, p);
@@ -92,6 +107,8 @@ const def: ActivityDef = {
     const { root, scope, rng } = ctx;
     const kind = rides().p2;
     const plan = planShop(ctx.level, ctx.draw(LOW_SLOTS), ctx.draw(HIGH_SLOTS));
+    const cloth = truckCloth(ctx.supplies(COLOURS), ctx.supplies(PATTERNS_SHELF));
+    let road: TestRoad = ctx.draw(ctx.supplies(ROAD_SHELF));
     let build: TruckBuild = { ...emptyTruck(), ...state.progress.creations.truck };
     const flip = ctx.actor !== null && sideOf(ctx.actor) === 'left';
     const m = (r: Rect): Rect => (flip ? { ...r, x: 694 - r.x - r.w } : r);
@@ -194,7 +211,7 @@ const def: ActivityDef = {
     };
 
     const choosePart = (slot: LowSlot | HighSlot): Step => {
-      const parts = offerParts(slot, kind, build, rng);
+      const parts = offerParts(slot, kind, build, rng, cloth);
       return {
         id: `pick-${slot}`,
         caption: 'truck_shop_pick',
@@ -280,7 +297,7 @@ const def: ActivityDef = {
       if (ctx.actorChar && ctx.actor === 'p2') ctx.actorChar.innerHTML = characterSvg('p2', { build, decor: ctx.req.decor });
     };
 
-    const paints = offerPaints(kind, build, rng);
+    const paints = offerPaints(kind, build, rng, cloth);
     const paint: Step = {
       id: 'paint',
       caption: 'your_way',
@@ -359,27 +376,44 @@ const def: ActivityDef = {
         truck.classList.remove('is-rolling');
 
         // Down from the lift and off for a drive, over a little bump.
-        const road = box(root, { x: 132, y: 306, w: 430, h: 60 }, '', roadSvg());
-        const bump = box(root, { x: 330, y: 310, w: 70, h: 18 }, '', bumpSvg());
-        truck.before(road, bump);
+        const tarmac = box(root, { x: 132, y: 306, w: 430, h: 60 }, '', roadSvg());
+        const bump = box(root, { x: 280, y: 280, w: 170, h: 60 }, '', obstacleSvg(road));
+        truck.before(tarmac, bump);
         const k = 1.5;
         const y = 330 - k * 92;
-        for (const e of [road, bump]) void animate(e, [{ opacity: 0 }, { opacity: 1 }], { duration: 400 }, scope);
+        for (const e of [tarmac, bump]) void animate(e, [{ opacity: 0 }, { opacity: 1 }], { duration: 400 }, scope);
         for (const e of [lift, garage]) void animate(e, [{ opacity: 1 }, { opacity: 0 }], { duration: 500 }, scope);
         await view({ x: 140, y, k }, 700);
         truck.classList.add('is-lit', 'is-rolling');
         audio.sfx('go');
-        const steps: View[] = [{ x: 206, y, k }, { x: 250, y: y - 12, k }, { x: 300, y, k }, { x: 366, y, k }];
+        const steps: View[] = [...ROAD_RIDE[road].map((up, i): View => ({ x: 206 + i * 27, y: y - up, k })), { x: 366, y, k }];
         const from = place(at);
-        at = steps[3];
-        await animate(truck, motion.reduced ? [{ transform: from }, { transform: place(at) }] : [{ transform: from }, { transform: place(steps[0]), offset: 0.3 }, { transform: place(steps[1]), offset: 0.52 }, { transform: place(steps[2]), offset: 0.74 }, { transform: place(at) }], { duration: 2400, easing: 'ease-in-out' }, scope);
+        at = steps[steps.length - 1];
+        if (road === 'puddle') scope.after(900, () => {
+          audio.sfx('splash');
+          for (const x of [300, 352, 404]) ctx.sparkles({ x, y: 316 }, 3);
+        }, 'anim');
+        await animate(truck, motion.reduced ? [{ transform: from }, { transform: place(at) }] : [{ transform: from }, ...steps.map((v) => ({ transform: place(v) }))], { duration: 2400, easing: 'ease-in-out' }, scope);
         truck.classList.remove('is-rolling');
         horn();
         await scope.wait(700);
       },
     };
 
-    await project(ctx, [choosePart(plan.low), fasten(plan.low), choosePart(plan.high), fasten(plan.high), paint, test], {
+    const roads = rng.sample(ctx.supplies(ROAD_SHELF), 3);
+    const chooseRoad: Step = {
+      id: 'road',
+      caption: 'act_truck_shop_road',
+      icon: roadTile(roads[0]),
+      async run() {
+        await view(show);
+        await options<TestRoad>(roads.map((r) => ({ markup: roadTile(r), value: r })), (r) => {
+          audio.sfx('pick');
+          road = r;
+        }, true, false);
+      },
+    };
+    await project(ctx, [choosePart(plan.low), fasten(plan.low), choosePart(plan.high), fasten(plan.high), paint, ...(ctx.level >= 4 ? [chooseRoad] : []), test], {
       draft: {
         save: () => build,
         load(data) {

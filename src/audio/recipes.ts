@@ -62,7 +62,14 @@
  * (The unit tests recompute these and hold every bound at or under 0.18.)
  */
 
-export type SfxName =
+import {
+  A4, A5, A6, B4, B5, bell, BUBBLE_PITCHES, C5, C6, C7, D4, D5, D6, D7, E4, E5, E6, F5, G4, G5, G6, MAJOR_SCALE, noise, PENTATONIC, pick, slide, swell, tone, warm,
+  type Part, type Recipe,
+} from './parts';
+
+export { MAJOR_SCALE, PENTATONIC, type Part, type Shape } from './parts';
+
+export type CoreSfx =
   | 'tap'
   | 'wobble'
   | 'buckle'
@@ -101,8 +108,11 @@ export type SfxName =
   | 'brush'
   | 'rustle'
   | 'fit';
+/** A lane's own effect: `<lane>.<name>`, from src/audio/lanes/<lane>.ts. An unknown one is silence. */
+export type LaneSfx = `${string}.${string}`;
+export type SfxName = CoreSfx | LaneSfx;
 
-export const SFX_NAMES: readonly SfxName[] = [
+export const SFX_NAMES: readonly CoreSfx[] = [
   'tap',
   'wobble',
   'buckle',
@@ -142,119 +152,18 @@ export const SFX_NAMES: readonly SfxName[] = [
   'fit',
 ];
 
+const lanes = import.meta.glob<{ sfx: Readonly<Record<string, Recipe>> }>('./lanes/*.ts', { eager: true });
+const LANE_SFX: ReadonlyMap<string, Recipe> = new Map(
+  Object.keys(lanes).sort().flatMap((file) => {
+    const lane = (file.split('/').pop() ?? '').replace(/\.ts$/, '');
+    return Object.entries(lanes[file].sfx).map(([name, r]): [string, Recipe] => [`${lane}.${name}`, r]);
+  }),
+);
+/** Every effect there is, the lanes' own included. */
+export const sfxNames = (): SfxName[] => [...SFX_NAMES, ...(LANE_SFX.keys() as Iterable<LaneSfx>)];
+
 /** The two long, very soft pads. They are the only effects over 1.5 s. */
 export const PAD_NAMES: readonly SfxName[] = ['breathIn', 'breathOut'];
-
-/**
- * Envelope shapes.
- *  - pluck: rise to `g` over `a`, then fall away exponentially; silent by `a + d`.
- *  - swell: rise to `g` over `a` in a straight line, then fall to 0 over `d`.
- */
-export type Shape = 'pluck' | 'swell';
-
-export interface Part {
-  kind: 'tone' | 'noise';
-  /** Frequency in Hz (tone), or band-pass centre (noise). */
-  f: number;
-  /** Glide target in Hz, reached `glide` seconds after the start. */
-  to?: number;
-  glide?: number;
-  /** Start, in seconds after the effect begins. */
-  at: number;
-  /** Attack in seconds. */
-  a: number;
-  /** Decay (pluck) or release (swell) in seconds. */
-  d: number;
-  /** Peak gain. */
-  g: number;
-  shape: Shape;
-  /** Band-pass Q (noise only). */
-  q?: number;
-}
-
-/* Note frequencies (equal temperament, A4 = 440). */
-const D4 = 293.66;
-const E4 = 329.63;
-const G4 = 392.0;
-const A4 = 440.0;
-const B4 = 493.88;
-const C5 = 523.25;
-const D5 = 587.33;
-const E5 = 659.25;
-const F5 = 698.46;
-const G5 = 783.99;
-const A5 = 880.0;
-const B5 = 987.77;
-const C6 = 1046.5;
-const D6 = 1174.66;
-const E6 = 1318.51;
-const G6 = 1567.98;
-const A6 = 1760.0;
-const C7 = 2093.0;
-const D7 = 2349.32;
-
-/** Hops and counting climb C major. */
-export const MAJOR_SCALE: readonly number[] = [C5, D5, E5, F5, G5, A5, B5, C6];
-/** Rainbow stripes climb C pentatonic. */
-export const PENTATONIC: readonly number[] = [C5, D5, E5, G5, A5, C6, D6];
-/** Bubble start pitches, walked in order so repeats never sound mechanical. */
-const BUBBLE_PITCHES: readonly number[] = [520, 620, 560, 700, 480, 660];
-
-const pick = (list: readonly number[], step: number | undefined): number => {
-  const n = Number.isFinite(step) ? Math.round(step as number) : 1;
-  return list[Math.min(list.length - 1, Math.max(0, n - 1))];
-};
-
-const tone = (f: number, at: number, g: number, d: number, a = 0.008): Part => ({
-  kind: 'tone',
-  f,
-  at,
-  a,
-  d,
-  g,
-  shape: 'pluck',
-});
-
-const slide = (f: number, to: number, glide: number, at: number, g: number, d: number, a = 0.008): Part => ({
-  ...tone(f, at, g, d, a),
-  to,
-  glide,
-});
-
-const noise = (f: number, q: number, at: number, g: number, d: number, a = 0.004): Part => ({
-  kind: 'noise',
-  f,
-  q,
-  at,
-  a,
-  d,
-  g,
-  shape: 'pluck',
-});
-
-/** A small bell: the note plus a quieter, shorter octave above it. */
-const bell = (f: number, at: number, g: number, d: number): Part[] => [
-  tone(f, at, g, d),
-  tone(f * 2, at, g * 0.2, d * 0.5),
-];
-
-/** A warm note: the note plus a quiet octave below it. */
-const warm = (f: number, at: number, g: number, d: number): Part[] => [
-  tone(f, at, g, d, 0.012),
-  tone(f / 2, at, g * 0.35, d, 0.012),
-];
-
-const swell = (f: number, to: number, g: number, a: number, d: number): Part => ({
-  kind: 'tone',
-  f,
-  to,
-  glide: a + d,
-  at: 0,
-  a,
-  d,
-  g,
-  shape: 'swell',
-});
 
 /**
  * The parts of one effect.
@@ -262,7 +171,7 @@ const swell = (f: number, to: number, g: number, a: number, d: number): Part => 
  * @param variation a small counter; 'bubble' uses it to vary its pitch.
  */
 export function recipe(name: SfxName, step?: number, variation = 0): Part[] {
-  switch (name) {
+  switch (name as CoreSfx) {
     case 'tap':
       return [tone(E6, 0, 0.07, 0.045, 0.004)];
     case 'wobble':
@@ -390,6 +299,8 @@ export function recipe(name: SfxName, step?: number, variation = 0): Part[] {
       return [noise(2600, 2, 0, 0.035, 0.03, 0.002), tone(C6, 0, 0.045, 0.05, 0.003), tone(G5, 0.05, 0.06, 0.15, 0.005)];
     case 'pick':
       return [...bell(D5, 0, 0.08, 0.22), ...bell(A5, 0.09, 0.085, 0.3)];
+    default:
+      return LANE_SFX.get(name)?.(step ?? 1, variation) ?? [];
   }
 }
 

@@ -5,6 +5,7 @@
  *   find    now a colour is wanted and one paint is given: which other one makes it?
  *           (a wrong pot shows what it would make instead; help as everywhere)
  *   dip     dip a cape or a scarf in the new colours
+ *   edge    from level 4: a pretty edge for it
  * Then the unicorn wears it. The rounds are planned in studio-plan.ts (unit tested):
  * the paint just seen is always one of the choices, so what she saw helps.
  */
@@ -25,9 +26,10 @@ import { makeRegion, tapButton, WAY_ROUND, workAll, type Handy } from '../hands'
 import { box, choice, chooseOne, pickAny, PLAY, progressed, row, tapEach, type ActivityCtx, type ActivityDef, type ActivityOutcome, type Point } from '../kit';
 import { openMaking, project, type Step } from '../project';
 import { mx, openStudio, parade } from '../studio';
-import { dip, DIPS, MIX_IDS, planMix, type Mix, type MixId } from '../studio-plan';
+import { edges } from '../one-more';
+import { dip, DIP_SHELF, DIPS, MIX_SHELF, planMix, type Mix, type MixId } from '../studio-plan';
 
-const cap = (kind: 'is' | 'make', c: DyeColor): string => `paint_mix_${kind}_${c}`;
+const cap = (kind: 'is' | 'make', c: DyeColor): string => (c === 'aqua' ? `act_paint_mix_${kind}_aqua` : `paint_mix_${kind}_${c}`);
 
 /* ---------- The sum of two paints: A + B -> C, above the bowl ---------- */
 
@@ -219,8 +221,9 @@ const def: ActivityDef = {
   async run(ctx): Promise<ActivityOutcome> {
     const { root, scope, rng } = ctx;
     openStudio(ctx);
-    const plan = planMix(ctx.draw<MixId>(MIX_IDS), ctx.level, rng);
-    const dipJob = ctx.draw(Object.keys(DIPS));
+    const mixes = ctx.supplies(MIX_SHELF);
+    const plan = planMix(ctx.draw<MixId>(mixes), ctx.level, rng, mixes);
+    const dipJob = ctx.draw(ctx.supplies(DIP_SHELF));
     const [slot, style] = DIPS[dipJob] as readonly [OutfitSlot, string];
     const made: DyeColor[] = [];
     const spots = (n: number, size: number): Rect[] => row(PLAY, n, size, 30, 264);
@@ -430,6 +433,16 @@ const def: ActivityDef = {
       },
     ];
     let cloth: Piece = piece(style, fabric(plan.guess.mix.makes));
+    if (ctx.making >= 4) {
+      steps.push({
+        id: 'edge',
+        caption: 'outfit_trim',
+        icon: garmentSvg(slot, piece(style, fabric(plan.guess.mix.makes), { kind: 'lace', color: 'white' })),
+        async run() {
+          cloth = await edges(ctx, slot, cloth, slot === 'cape' ? { saddle: null } : {});
+        },
+      });
+    }
     await project(ctx, steps);
 
     const outfit = { ...state.progress.creations.wardrobe.outfit, ...(slot === 'cape' ? { saddle: null } : {}), [slot]: cloth };

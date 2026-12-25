@@ -1,6 +1,6 @@
 /**
- * Captions and voice-clip lookup. Child-facing text has one source:
- * `voice-lines.json`. The same text is the on-screen caption and the script
+ * Captions and voice-clip lookup. Child-facing text has one source: the
+ * voice-line files (`all-lines.ts`). The same text is the on-screen caption and the script
  * for the narrator clip, so the two cannot drift apart.
  *
  * The rules themselves are pure functions in `lines-core.ts`; this module
@@ -10,11 +10,9 @@ import manifest from 'virtual:vo-manifest';
 import type { PlayerId, VoiceLine } from '../core/types';
 import { nameOf } from '../state';
 import { captionFor, clipUsable, findLine, playerLineId, type Names } from './lines-core';
-import data from './voice-lines.json';
+import { LINES } from './all-lines';
 
 export { NUMBER_LINE_IDS } from './lines-core';
-
-const LINES: readonly VoiceLine[] = data as VoiceLine[];
 
 const names = (): Names => ({ p1: nameOf('p1'), p2: nameOf('p2') });
 

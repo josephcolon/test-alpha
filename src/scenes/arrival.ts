@@ -1,6 +1,6 @@
 /**
  * The arrival: a slow ritual, not a fanfare. The truck is parked and tucked
- * in, the unicorn walks to its stable and hangs up its crown, the five stars
+ * in, the unicorn walks to its stable and hangs up its crown, the stars
  * settle over the roof and the windows begin to glow.
  *
  * Presentational only: the caller decides when each step plays and what the
@@ -10,6 +10,7 @@
 import './arrival.css';
 import {
   ARRIVAL,
+  roofStars,
   arrivalLightsSvg,
   arrivalSvg,
   BLANKET,
@@ -31,12 +32,13 @@ import { animate, EASE, EASE_OUT, motion } from '../core/anim';
 import { at, el, sprite, U } from '../core/dom';
 import { stage } from '../core/stage';
 import type { Scope } from '../core/time';
-import type { TripDecor, Who } from '../core/types';
+import type { PlaceId, TripDecor, Who } from '../core/types';
 import { treehouseOf } from '../core/treehouse';
 import { onStateChange, sideOf, state } from '../state';
 import { characterSvg, headwearSvg } from '../ui/character';
+import { starOwners } from '../engine';
 import { FIELD, ZONES } from '../world/layout';
-import { benchThings, lastFriend, THING_SIZE, TOY_SIZE, toyOf } from './yard';
+import { lawnThings, lastFriend, THING_SIZE, TOY_SIZE, toyOf } from './yard';
 
 export type ArrivalStep = 'garage' | 'stable' | 'stars' | 'rest';
 /**
@@ -61,6 +63,8 @@ export interface ArrivalScene {
   playStars(from: Array<{ x: number; y: number }>, owners: Who[]): Promise<void>;
   /** The resting loop: the window glow breathes very slowly, everyone asleep, stars on the roof. */
   rest(): void;
+  /** One of the things on the lawn, the one nearest to that point, gives a small hop. */
+  play(x: number, y: number): void;
 }
 
 const FADE_MS = 800;
@@ -80,11 +84,19 @@ const STAR_START_SCALE = 0.62;
 /** The crown on its hook, relative to the unicorn's own scale. */
 const CROWN_HOOK_SCALE = 0.62;
 /** Star owners in the usual order, for a cold start at 'rest' without owners. */
-const DEFAULT_OWNERS: Who[] = ['p2', 'p1', 'p2', 'p1', 'both'];
+const DEFAULT_OWNERS: Who[] = starOwners(null);
 
-/** Things from the workbench on the front lawn (bottom-centre, unmirrored), clear of the path, the buttons and the caption. */
-const LAWN = [{ x: 478, y: 292 }, { x: 226, y: 290 }, { x: 166, y: 293 }] as const;
-const LAWN_W = 52;
+/**
+ * What the games made, on show before the house (bottom-centre): four in front,
+ * the newest in the middle, and three behind them. All of it stays between the
+ * cards that ask "what next" (arrive.ts), whichever side they are on, and above
+ * the caption.
+ */
+const LAWN = [
+  { x: 310, y: 336 }, { x: 384, y: 336 }, { x: 236, y: 336 }, { x: 458, y: 336 },
+  { x: 347, y: 293 }, { x: 273, y: 293 }, { x: 421, y: 293 },
+] as const;
+const LAWN_W = 74;
 /** The wooden toy stands on the sill of the lit window. */
 const TOY_AT = { x: 382, y: 214 } as const;
 const TOY_W = 30;
@@ -99,7 +111,7 @@ const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.m
 
 export function createArrivalScene(
   scope: Scope,
-  opts: { decor: TripDecor; onBeat?(beat: ArrivalBeat): void },
+  opts: { decor: TripDecor; place?: PlaceId; onBeat?(beat: ArrivalBeat): void },
 ): ArrivalScene {
   const mirrored = sideOf('p1') === 'right';
   const mx = (x: number): number => mirrorX(x, mirrored);
@@ -113,9 +125,9 @@ export function createArrivalScene(
   root.dataset.mirrored = String(mirrored);
 
   const bg = el('div', { class: 'stage-fill rh-arrival-bg' });
-  bg.innerHTML = arrivalSvg({ mirrored });
+  bg.innerHTML = arrivalSvg({ mirrored, place: opts.place });
   const lights = el('div', { class: 'stage-fill rh-arrival-glow' });
-  lights.innerHTML = arrivalLightsSvg({ mirrored });
+  lights.innerHTML = arrivalLightsSvg({ mirrored, place: opts.place });
   // The tree in the garden on player one's side, and the evening lights in it.
   const treeAt = at(mx(ARRIVAL.tree.x), ARRIVAL.tree.y, ARRIVAL.tree.scale);
   const tree = sprite('', TREE.w, TREE.h, 0.5, TREE.groundY / TREE.h);
@@ -186,7 +198,8 @@ export function createArrivalScene(
   const hookScale = CROWN_HOOK_SCALE * uniScale;
   const crownOnHook = at(mx(ARRIVAL.crownHook.x), ARRIVAL.crownHook.y, hookScale);
 
-  const roof = ARRIVAL.roofStars.map((p) => ({ x: mx(p.x), y: p.y })).sort((a, b) => a.x - b.x);
+  /** One place on the roof for every star of the trip, left to right. */
+  let roof: Array<{ x: number; y: number }> = [];
   const starLayer = el('div', { class: 'rh-arrival-stars' });
   let stars: HTMLDivElement[] = [];
 
@@ -222,6 +235,8 @@ export function createArrivalScene(
     treeLights.innerHTML = treehouseLightsSvg(built);
   };
   /* What the stops left behind: things from the workbench on the lawn, the toy in the window, a friend at the door. */
+  const turn = state.progress.tripsCompleted;
+  let lawn: Array<{ node: HTMLElement; x: number; y: number }> = [];
   const drawMade = (): void => {
     const c = state.progress.creations;
     const key = JSON.stringify([c.home.pieces, c.wardrobe.friends]);
@@ -240,7 +255,9 @@ export function createArrivalScene(
     if (toy) put(madeBack, 'toy', toy, TOY_W, (TOY_W * TOY_SIZE.h) / TOY_SIZE.w, TOY_AT.x, TOY_AT.y);
     const friend = lastFriend(c);
     if (friend) put(madeBack, 'friend', friend.svg, (FRIEND_H * FRIEND.w) / FRIEND.h, FRIEND_H, FRIEND_AT.x, FRIEND_AT.y).classList.add('rh-arrival-friend');
-    benchThings(c.home.pieces, LAWN.length).forEach((t, i) => put(madeFront, t.key, t.svg, LAWN_W, (LAWN_W * THING_SIZE.h) / THING_SIZE.w, LAWN[i].x, LAWN[i].y));
+    lawn = lawnThings(c.home.pieces, LAWN.length, turn).map((t, i) => ({ node: put(madeFront, t.key, t.svg, LAWN_W, (LAWN_W * THING_SIZE.h) / THING_SIZE.w, LAWN[i].x, LAWN[i].y), ...LAWN[i] }));
+    // The back row first, so that the front one stands before it.
+    madeFront.append(...[...lawn].sort((a, b) => a.y - b.y).map((t) => t.node));
   };
   const drawYard = (): void => {
     drawTree();
@@ -264,6 +281,7 @@ export function createArrivalScene(
 
   const setStars = (owners: Who[], onRoof: boolean): void => {
     starLayer.replaceChildren();
+    roof = roofStars(owners.length).map((p) => ({ x: mx(p.x), y: p.y })).sort((a, b) => a.x - b.x);
     stars = roof.map((p, i) => {
       const s = sprite(starSvg(owners[i] ?? 'both', true), STAR_BOX, STAR_BOX, 0.5, 0.5);
       s.classList.add('rh-arrival-star');
@@ -324,6 +342,21 @@ export function createArrivalScene(
     const inner = node.firstElementChild;
     if (!inner || motion.reduced) return;
     void animate(inner, keyframes, { duration, easing: EASE, hold: false }, run);
+  };
+
+  let hopping = false;
+  const play = (x: number, y: number): void => {
+    if (hopping || !lawn.length) return;
+    const far = (t: { x: number; y: number }): number => Math.hypot(mx(t.x) - x, t.y - 24 - y);
+    const near = lawn.reduce((a, b) => (far(b) < far(a) ? b : a));
+    const inner = near.node.firstElementChild;
+    if (!inner) return;
+    hopping = true;
+    audio.sfx('pick', { pan: panAt(mx(near.x)) });
+    const hop: Keyframe[] = motion.reduced
+      ? [{ opacity: 1 }, { opacity: 0.6, offset: 0.5 }, { opacity: 1 }]
+      : [{ transform: 'none' }, { transform: 'translateY(-16%) rotate(-5deg)', offset: 0.35 }, { transform: 'translateY(-3%) rotate(4deg)', offset: 0.7 }, { transform: 'none' }];
+    void animate(inner, hop, { duration: 600, easing: EASE, hold: false }, scope).then(() => (hopping = false));
   };
 
   /* ---------- Step one: the truck ---------- */
@@ -489,6 +522,7 @@ export function createArrivalScene(
     playGarage: () => once('garage', 0, garageStep),
     playStable: () => once('stable', 1, stableStep),
     playStars: (from, owners) => once('stars', 2, () => starsStep(from, owners)),
+    play,
     rest() {
       if (done < 3) show('rest');
       for (const g of glows) g.classList.add('is-resting');

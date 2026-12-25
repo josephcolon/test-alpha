@@ -8,7 +8,7 @@
  *   RH_PACE=1 RH_PACE_SEEDS=3,4,5 RH_PACE_OUT=pace.json npx playwright test pace --trace off
  *
  * The child-speed player (PLAN.md section 1 asks for 8-10 minutes):
- *   - picks "both" 1.5-3 s after the title is up, buckles up 1.5-3 s after that, picks a ride 2-4 s after the picker opens;
+ *   - picks "both" 1.5-3 s after the title is up, the glowing place 1.5-3 s after the map, buckles up 1.5-3 s after that, picks a ride 2-4 s after the picker opens;
  *   - taps GO 1.5-3 s after it glows;
  *   - hops at counting pace, a tap every 0.7-1.2 s, the first 0.7-1.2 s after the roll is shown;
  *   - answers an activity 2-4 s after it opens (and 2-4 s after a wrong tap); repeated taps in
@@ -102,6 +102,13 @@ test.describe('pace @pace', () => {
             if (h.who === 'none') {
               if (schedule('who', 1500, 3000)) {
                 await tap(page, '[data-tap="who"][data-who="both"]');
+                done();
+              }
+              break;
+            }
+            if (h.place === 'none') {
+              if (schedule('place', 1500, 3000)) {
+                await tap(page, '[data-tap="place"].rh-glow');
                 done();
               }
               break;
@@ -237,7 +244,7 @@ test.describe('pace @pace', () => {
         appendFileSync(process.env.RH_PACE_OUT, JSON.stringify(out) + '\n');
       }
       expect(logs.errors, 'no page errors').toEqual([]);
-      expect(s.starsEarned).toBe(5);
+      expect(s.starsEarned).toBe(6);
     });
   }
 });

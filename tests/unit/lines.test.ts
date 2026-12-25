@@ -1,6 +1,6 @@
 /**
  * Captions and voice slots: name substitution, the clip skip rule, and the
- * same data checks that `npm run vo:check` applies to voice-lines.json.
+ * same data checks that `npm run vo:check` applies to the voice-line files.
  * The last block checks the sound effect recipes by arithmetic (levels,
  * lengths and pitch range), since a test run cannot listen.
  */
@@ -19,10 +19,9 @@ import {
   wordCount,
   type Names,
 } from '../../src/content/lines-core';
-import data from '../../src/content/voice-lines.json';
-import { duration, PAD_NAMES, peakBound, recipe, SFX_NAMES, type SfxName } from '../../src/audio/recipes';
+import { LINES } from '../../src/content/all-lines';
+import { duration, PAD_NAMES, peakBound, recipe, sfxNames, SFX_NAMES, type SfxName } from '../../src/audio/recipes';
 
-const LINES = data as VoiceLine[];
 const DEFAULTS: Names = { ...SCRIPT_NAMES };
 const get = (id: string): VoiceLine => {
   const l = findLine(LINES, id);
@@ -121,10 +120,10 @@ describe('clip skip rule', () => {
   });
 });
 
-describe('voice-lines.json', () => {
-  it('has 45 to 160 lines', () => {
+describe('the voice lines', () => {
+  it('has 45 to 420 lines', () => {
     expect(LINES.length).toBeGreaterThanOrEqual(45);
-    expect(LINES.length).toBeLessThanOrEqual(160);
+    expect(LINES.length).toBeLessThanOrEqual(420);
   });
 
   it('has unique, well-formed ids', () => {
@@ -167,8 +166,11 @@ describe('sound effect recipes', () => {
       ? [1, 2, 3, 4, 5]
       : ['paint', 'ratchet', 'screw', 'hammer', 'pump', 'brush'].includes(name)
         ? [1, 2, 3, 4, 5, 6, 7]
-        : [1];
-  const variants = SFX_NAMES.flatMap((name) =>
+        : name.includes('.')
+          ? [1, 4, 7]
+          : [1];
+  // The shared effects and every lane's own.
+  const variants = sfxNames().flatMap((name) =>
     steps(name).flatMap((step) =>
       (name === 'bubble' ? [0, 1, 2, 3, 4, 5, 6] : [0]).map((v) => ({ name, step, parts: recipe(name, step, v) })),
     ),
@@ -178,6 +180,10 @@ describe('sound effect recipes', () => {
     expect(SFX_NAMES.length).toBe(37);
     expect(new Set(SFX_NAMES).size).toBe(37);
     for (const v of variants) expect(v.parts.length, v.name).toBeGreaterThan(0);
+  });
+
+  it('answers an unknown name with silence, never an error', () => {
+    expect(recipe('nobody.home')).toEqual([]);
   });
 
   it('keeps every effect quiet: summed peak at most 0.18 before the limiter', () => {

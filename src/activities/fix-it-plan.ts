@@ -5,27 +5,34 @@
  */
 import { fabric, piece, TRUCK_STYLES } from '../core/creations';
 import type { Rng } from '../core/rng';
-import type { DyeColor, Piece, TruckBuild, TruckSlot } from '../core/types';
+import { shelf } from '../core/supplies';
+import type { DyeColor, Level, Piece, TruckBuild, TruckSlot } from '../core/types';
 
-export type Level = 1 | 2 | 3;
-export type Visitor = 'truck' | 'digger' | 'bus' | 'tractor' | 'train' | 'cart';
+export type { Level };
+export type Visitor = 'truck' | 'digger' | 'bus' | 'tractor' | 'train' | 'cart' | 'icevan' | 'plane';
+/** Who knows the way to the shop: two more find it later. */
+export const VISITOR_SHELF = shelf<Visitor>('visitor', [{ id: 'truck' }, { id: 'digger' }, { id: 'bus' }, { id: 'tractor' }, { id: 'train' }, { id: 'cart' }, { id: 'icevan', level: 3, trips: 3 }, { id: 'plane', level: 4, trips: 6 }]);
 
-export const WHEEL_JOBS = ['change', 'flat', 'wobbly', 'rods', 'spokes'] as const;
+export const WHEEL_JOBS = ['change', 'flat', 'wobbly', 'rods', 'spokes', 'track'] as const;
 export type WheelJob = (typeof WHEEL_JOBS)[number];
-export const PANEL_JOBS = ['gears', 'engine', 'light', 'bumper'] as const;
+export const WHEEL_SHELF = shelf<WheelJob>('wheel-job', [{ id: 'change' }, { id: 'flat' }, { id: 'wobbly' }, { id: 'rods' }, { id: 'spokes' }, { id: 'track', level: 3, trips: 3 }]);
+export const PANEL_JOBS = ['gears', 'engine', 'light', 'bumper', 'wires'] as const;
 export type PanelJob = (typeof PANEL_JOBS)[number];
+export const PANEL_SHELF = shelf<PanelJob>('panel-job', [{ id: 'gears' }, { id: 'engine' }, { id: 'light' }, { id: 'bumper' }, { id: 'wires', level: 3, trips: 2 }]);
 
 /** Who may come in with what. The cart belongs to the teammate. */
 export const VISITORS: Record<WheelJob | PanelJob, readonly Visitor[]> = {
-  change: ['truck', 'digger', 'bus'],
-  flat: ['bus', 'tractor', 'truck'],
-  wobbly: ['tractor', 'digger', 'truck'],
+  change: ['truck', 'digger', 'bus', 'icevan', 'plane'],
+  flat: ['bus', 'tractor', 'truck', 'icevan'],
+  wobbly: ['tractor', 'digger', 'truck', 'plane'],
   rods: ['train'],
   spokes: ['cart'],
-  gears: ['digger', 'train', 'cart'],
-  engine: ['tractor', 'bus', 'truck'],
-  light: ['cart', 'truck', 'train'],
-  bumper: ['truck', 'bus', 'digger'],
+  track: ['digger'],
+  gears: ['digger', 'train', 'cart', 'icevan'],
+  engine: ['tractor', 'bus', 'truck', 'plane'],
+  light: ['cart', 'truck', 'train', 'icevan'],
+  bumper: ['truck', 'bus', 'digger', 'icevan'],
+  wires: ['bus', 'train', 'icevan', 'plane', 'truck'],
 };
 
 /** Visitors are remembered next to the jobs (`ctx.draw`), under names of their own. */
@@ -116,7 +123,7 @@ export interface RodPlan {
 export function planRod(known: readonly string[], level: Level, rng: Rng): RodPlan {
   const [a, b, c] = rng.shuffle(shapesFrom(known).slice(0, 4));
   const key = (x: Shape, y: Shape): RodKey => `${x}-${y}`;
-  const ends: [Shape, Shape] = level === 3 ? [a, b] : [a, a];
+  const ends: [Shape, Shape] = level >= 3 ? [a, b] : [a, a];
   const wrong = level === 1 ? [key(b, b)] : level === 2 ? [key(b, b), key(c, c)] : [key(b, a), key(a, a)];
   const answer = key(...ends);
   return { ends, options: rng.shuffle([answer, ...wrong]).map((k) => ({ key: k, correct: k === answer })) };
@@ -139,7 +146,7 @@ export const GEAR_TEETH: Record<GearKey, number> = { large: 14, middle: 10, smal
 /** Which places are empty, in the order they are filled, and what lies on the tray. */
 export function planGears(level: Level, rng: Rng): { places: GearKey[]; tray: GearKey[] } {
   const places: GearKey[] = level === 1 ? ['large', 'middle'] : ['large', 'middle', 'small'];
-  return { places, tray: rng.shuffle(level === 3 ? [...places, 'between'] : places) };
+  return { places, tray: rng.shuffle(level >= 3 ? [...places, 'between'] : places) };
 }
 
 export type EnginePart = 'battery' | 'tank' | 'fan' | 'pipe';
@@ -147,24 +154,41 @@ export const ENGINE_PARTS: readonly EnginePart[] = ['battery', 'tank', 'fan', 'p
 export function planEngine(level: Level, rng: Rng): { places: EnginePart[]; tray: EnginePart[] } {
   const mixed = rng.shuffle(ENGINE_PARTS);
   const places = mixed.slice(0, level === 1 ? 2 : 3);
-  return { places, tray: rng.shuffle(level === 3 ? mixed : places) };
+  return { places, tray: rng.shuffle(level >= 3 ? mixed : places) };
 }
 
-export type Bulb = 'circle' | 'star' | 'heart' | 'square';
-export const BULBS: readonly Bulb[] = ['circle', 'star', 'heart', 'square'];
-export function planBulb(level: Level, rng: Rng): { bulb: Bulb; options: Option<Bulb>[] } {
-  const bulb = rng.pick(BULBS);
-  return { bulb, options: optionsFor(bulb, BULBS, choicesAt(level), rng) };
+export type Bulb = 'circle' | 'star' | 'heart' | 'square' | 'triangle';
+export const BULB_SHELF = shelf<Bulb>('bulb', [{ id: 'circle' }, { id: 'star' }, { id: 'heart' }, { id: 'square' }, { id: 'triangle', level: 4, trips: 5 }]);
+export const BULBS: readonly Bulb[] = BULB_SHELF.items.map((b) => b.id);
+export function planBulb(level: Level, rng: Rng, known: readonly Bulb[] = BULBS): { bulb: Bulb; options: Option<Bulb>[] } {
+  const bulb = rng.pick(known);
+  return { bulb, options: optionsFor(bulb, known, choicesAt(level), rng) };
+}
+
+/** Wires pulled loose: which colours, top to bottom, and how the plugs lie on the tray. */
+export const WIRE_COLORS: readonly DyeColor[] = ['red', 'blue', 'yellow', 'green', 'pink', 'orange'];
+export function planWires(level: Level, rng: Rng): { places: DyeColor[]; tray: DyeColor[] } {
+  const places = rng.sample(WIRE_COLORS, level >= 4 ? 4 : 3);
+  return { places, tray: rng.shuffle(places) };
+}
+
+/** What rounds a repair off once the player knows the shop: one of these at level 4, two at level 5. */
+export const FINISHES = ['sticker', 'stripes', 'wax'] as const;
+export type Finish = (typeof FINISHES)[number];
+export function planFinishes(level: Level, rng: Rng): Finish[] {
+  if (level < 4) return [];
+  const [first, second] = rng.shuffle<Finish>(['sticker', 'stripes']);
+  return level === 4 ? [rng.pick([first, 'wax'] as const)] : ['wax', rng.chance(0.5) ? first : second];
 }
 
 /** Screws round a lid, and quarter turns each: about the same work at every level, with more to count. */
-export const LID_SCREWS: Record<Level, number> = { 1: 2, 2: 3, 3: 4 };
-export const TURNS: Record<Level, number> = { 1: 3, 2: 3, 3: 2 };
+export const LID_SCREWS: Record<Level, number> = { 1: 2, 2: 3, 3: 4, 4: 4, 5: 4 };
+export const TURNS: Record<Level, number> = { 1: 3, 2: 3, 3: 2, 4: 3, 5: 3 };
 
 /* ---------- What the player's own truck keeps ---------- */
 
 /** The part that goes with a repair, when its place on the truck is still free. */
-const OWN_PART: Partial<Record<WheelJob | PanelJob, TruckSlot>> = { change: 'wheels', flat: 'wheels', wobbly: 'wheels', engine: 'horn', light: 'light', bumper: 'bumper' };
+const OWN_PART: Partial<Record<WheelJob | PanelJob, TruckSlot>> = { change: 'wheels', flat: 'wheels', wobbly: 'wheels', engine: 'horn', wires: 'light', light: 'light', bumper: 'bumper' };
 const EXTRAS: readonly TruckSlot[] = ['horn', 'light', 'flag', 'bumper', 'wheels', 'stripe'];
 const COLORS: readonly DyeColor[] = ['red', 'orange', 'yellow', 'green', 'aqua', 'blue', 'purple', 'pink'];
 

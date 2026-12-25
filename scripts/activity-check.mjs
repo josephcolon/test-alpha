@@ -3,26 +3,44 @@
  * Plays one activity in the dev harness in several ways and reports.
  *   RH_PORT=5611 npx vite --config dev/vite.lane.ts            (your own quiet server)
  *   node scripts/activity-check.mjs --port 5611 --id reference
- *        [--modes tap,idle,mash,drag,pause,helper,solo,swap] [--seeds 1,2] [--level 1] [--w 667 --h 375]
+ *        [--modes tap,any,idle,mash,drag,pause,helper,solo,swap,one] [--seeds 1,2] [--level 1 or 1,3,5] [--trips 0]
+ *        [--w 667 --h 375]
+ *   --id takes several ids (a,b), or "all": every def in src/activities/defs, so a new game needs no entry here.
  *        [--slow] real speed (default ?fast=1)   [--shots dir] a picture at every step
  *
  *   tap     a child who taps the right thing         idle   nobody touches anything
+ *   any     a child who taps now this right thing and now that one, not always the first
  *   mash    several fingers everywhere (Chromium)    drag   turns, slides and drags where it can
  *   pause   the page is hidden in the middle         helper the waiting player taps all the time
- *   solo    a solo ride: the corner character is not a button
+ *   solo    a solo ride: the corner character is not a button (a game done together: both riders in turn)
+ *   one     a game done together where only one side is ever touched: it finishes all the same (others skip it)
  *   swap    player one sits on the right
  * Every run must finish by itself, log no errors and keep every target at
  * least 80 units big, 18 apart and 24 above the bottom edge.
  */
-import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { chromium, webkit } from '@playwright/test';
 
 const args = process.argv.slice(2);
 const opt = (n, d) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1] : d);
 const port = opt('port', process.env.RH_PORT ?? '5173');
-const id = opt('id', 'reference');
-const modes = opt('modes', 'tap,idle,mash,drag,pause,helper,solo,swap').split(',');
+const DEFS = join(dirname(fileURLToPath(import.meta.url)), '../src/activities/defs');
+/** id -> track, read from the defs themselves. */
+const tracks = new Map(
+  readdirSync(DEFS).filter((f) => f.endsWith('.ts')).map((f) => {
+    const src = readFileSync(join(DEFS, f), 'utf8');
+    const own = src.slice(Math.max(0, src.indexOf('ActivityDef = {')));
+    return [/\bid:\s*'([^']+)'/.exec(own)?.[1], /\btrack:\s*'([^']+)'/.exec(own)?.[1]];
+  }),
+);
+const asked = opt('id', 'reference');
+const ids = asked === 'all' ? [...tracks.keys()].filter((i) => i !== 'breath').sort() : asked.split(',');
+for (const i of ids) if (i !== 'reference' && !tracks.has(i)) throw new Error(`no activity called ${i}`);
+const modes = opt('modes', 'tap,any,idle,mash,drag,pause,helper,solo,swap,one').split(',');
+const levels = String(opt('level', '1')).split(',');
+const trips = opt('trips', '0');
 const seeds = opt('seeds', '1,2').split(',');
 const [W, H] = [Number(opt('w', 844)), Number(opt('h', 390))];
 const slow = args.includes('--slow');
@@ -30,11 +48,11 @@ const shots = opt('shots', '');
 if (shots) mkdirSync(shots, { recursive: true });
 
 /** One touch event sequence on the first live match, through real hit testing. */
-const act = (page, selector, how) =>
+const act = (page, selector, how, turn = 0) =>
   page.evaluate(
-    async ({ selector, how }) => {
+    async ({ selector, how, turn }) => {
       const els = [...document.querySelectorAll(selector)].filter((e) => getComputedStyle(e).pointerEvents !== 'none' && e.getClientRects().length);
-      const e = els[0];
+      const e = els[turn % els.length];
       if (!e) return 'missing';
       const r = e.getBoundingClientRect();
       const c = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
@@ -64,7 +82,7 @@ const act = (page, selector, how) =>
       }
       return 'ok';
     },
-    { selector, how },
+    { selector, how, turn },
   );
 
 const LIVE = ':not([data-done="true"]):not([data-used="true"]):not(.is-wrong)';
@@ -72,7 +90,9 @@ const ORDER = [`[data-tap="choice"][data-correct="true"]${LIVE}`, `[data-tap="to
 
 const layout = (page) =>
   page.evaluate(() => {
-    const f = document.querySelector('.act-root').getBoundingClientRect();
+    const root = document.querySelector('.act-root'); // the first root is the whole field
+    if (root.getAnimations().length) return []; // the scene is still opening; it is measured as soon as it stands
+    const f = root.getBoundingClientRect();
     const u = f.width / 694;
     // Laid-out boxes, without the scale of a press or an entrance.
     const boxes = [...document.querySelectorAll('[data-activity] [data-tap]')]
@@ -92,7 +112,9 @@ const layout = (page) =>
   });
 
 let failed = 0;
-for (const mode of modes) {
+for (const id of ids) for (const level of levels) for (const mode of modes) {
+  const together = tracks.get(id) === 'both';
+  if (mode === 'one' && !together) continue;
   const browser = await (mode === 'mash' ? chromium : webkit).launch();
   for (const seed of seeds) {
     const context = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1.5, hasTouch: true });
@@ -101,7 +123,7 @@ for (const mode of modes) {
     page.on('pageerror', (e) => problems.add(`error: ${e.message}`));
     page.on('console', (m) => m.type() === 'error' && problems.add(`console: ${m.text()}`));
     const fast = !slow && mode !== 'drag';
-    await page.goto(`http://127.0.0.1:${port}/road-home/dev/activity.html?id=${id}&seed=${seed}${fast ? '&fast=1' : ''}${mode === 'solo' ? '&solo=p2' : ''}${mode === 'swap' ? '&swap=1' : ''}&level=${opt('level', 1)}`);
+    await page.goto(`http://127.0.0.1:${port}/road-home/dev/activity.html?id=${id}&seed=${seed}${fast ? '&fast=1' : ''}${mode === 'solo' ? `&solo=${together ? (seeds.indexOf(seed) % 2 ? 'p1' : 'p2') : tracks.get(id) === 'p1' ? 'p1' : 'p2'}` : ''}${mode === 'swap' ? '&swap=1' : ''}&level=${level}&trips=${trips}`);
     await page.waitForSelector('.act-root');
     const t0 = Date.now();
     const cdp = mode === 'mash' ? await context.newCDPSession(page) : null;
@@ -125,7 +147,7 @@ for (const mode of modes) {
         lastStep = d.step;
         if (shots) {
           await page.waitForTimeout(slow ? 700 : 150);
-          await page.screenshot({ path: join(shots, `${id}-${mode}-${seed}-${shot++}-${d.step || 'play'}.png`) });
+          await page.screenshot({ path: join(shots, `${id}-${mode}-${level}-${seed}-${shot++}-${d.step || 'play'}.png`) });
         }
       }
       if (d.open === 'play' && mode !== 'mash') for (const p of await layout(page).catch(() => [])) problems.add(p);
@@ -153,8 +175,11 @@ for (const mode of modes) {
       }
       if (mode === 'helper') await act(page, '[data-tap="helper"]', 'tap');
       if (mode !== 'idle') {
+        // Side by side, the two halves are worked in turn, or only one of them.
+        const halves = await page.evaluate(() => document.querySelectorAll('.act-side').length);
+        const half = halves === 2 && mode !== 'solo' ? `.act-side[data-player="${mode === 'one' || k % 2 ? 'p2' : 'p1'}"] ` : '';
         for (const s of ORDER) {
-          const r = await act(page, s, mode === 'drag' && k % 2 === 0 ? 'drag' : 'tap');
+          const r = await act(page, half + s, mode === 'drag' && k % 4 < 2 ? 'drag' : 'tap', mode === 'any' ? k * 5 + Number(seed) : 0);
           if (r === 'missing') continue;
           if (r !== 'ok' && d.open === 'play') problems.add(`${s.slice(0, 22)} ${r}`);
           break;
@@ -164,10 +189,10 @@ for (const mode of modes) {
     }
     if (!result) {
       problems.add('did not finish');
-      if (shots) await page.screenshot({ path: join(shots, `${id}-${mode}-${seed}-stuck.png`) });
+      if (shots) await page.screenshot({ path: join(shots, `${id}-${mode}-${level}-${seed}-stuck.png`) });
     }
     if (problems.size) failed += 1;
-    console.log(`${problems.size ? 'FAIL' : 'ok  '} ${id} ${mode} seed ${seed}: ${((Date.now() - t0) / 1000).toFixed(1)} s, ${steps}, ${result ?? ''}`);
+    console.log(`${problems.size ? 'FAIL' : 'ok  '} ${id} level ${level} ${mode} seed ${seed}: ${((Date.now() - t0) / 1000).toFixed(1)} s, ${steps}, ${(result ?? '').slice(0, 90)}`);
     for (const p of problems) console.log(`       ${p}`);
     await context.close();
   }

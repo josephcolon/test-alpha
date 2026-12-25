@@ -1,8 +1,9 @@
 /**
  * The fix-it shop: wheels (player two track, learning: counting, shapes, tools).
- * Somebody rolls in with wheel trouble. Five jobs: change a wheel, mend a flat
+ * Somebody rolls in with wheel trouble. Six jobs: change a wheel, mend a flat
  * tyre, tighten a wobbly wheel, a new bar for the train engine's wheels, and
- * new spokes for the teammate's cart. Planned in fix-it-plan.ts.
+ * new spokes for the teammate's cart, and from level 3 the digger's track.
+ * From level 4 a repair ends with polish, a sticker or stripes. Planned in fix-it-plan.ts.
  */
 import { audio } from '../../audio';
 import { animate, motion } from '../../core/anim';
@@ -21,6 +22,8 @@ import {
   HOLES,
   hubcapSvg,
   leakSvg,
+  LINK_AT,
+  linkSvg,
   patchSvg,
   ROD,
   rodMarkup,
@@ -28,6 +31,8 @@ import {
   shapePiece,
   spokeGap,
   spokeSvg,
+  TRACK,
+  trackSvg,
   WHEEL,
   wheelTile,
   woodHub,
@@ -35,8 +40,8 @@ import {
   type BigWheel,
 } from '../draw-fix-it';
 import { at, stroke, svg } from '../../art/toy';
-import { lookClosely, makeDent, openShop, toolStep, trayFor, type Shop } from '../fix-it';
-import { planPatch, planReward, planRod, planWheel, readWheel, SPOKE_COLORS, TURNS, VISITORS, visitorKey, WHEEL_JOBS, type Reward, type RodKey, type Shape, type WheelJob } from '../fix-it-plan';
+import { finishSteps, lookClosely, makeDent, openShop, toolStep, trayFor, type Shop } from '../fix-it';
+import { planPatch, planReward, planRod, planWheel, readWheel, SPOKE_COLORS, TURNS, VISITOR_SHELF, VISITORS, visitorKey, WHEEL_SHELF, type Reward, type RodKey, type Shape, type WheelJob } from '../fix-it-plan';
 import { TOOL_PICTURES } from '../hands-art';
 import { fitParts, makeFastener, makeNail, makePart, makePump, makeRub, workAll, type Handy } from '../hands';
 import { choice, pickAny, progressed, type ActivityCtx, type ActivityDef, type Point } from '../kit';
@@ -474,7 +479,82 @@ function spokes(ctx: ActivityCtx, shop: Shop): Step[] {
   ];
 }
 
-const STEPS: Record<WheelJob, (ctx: ActivityCtx, shop: Shop, reward: Reward | null) => Step[]> = { change, flat, wobbly, rods, spokes };
+/* ---------- The digger's track ---------- */
+
+function track(ctx: ActivityCtx, shop: Shop): Step[] {
+  const T: Rect = { x: TRACK.x - 200, y: TRACK.y - 90, w: 400, h: 180 };
+  shop.draw('plain', '<rect x="140" y="208" width="414" height="170" fill="#a89fca"/><rect x="140" y="332" width="414" height="40" fill="#d8d2e8"/><rect x="140" y="208" width="414" height="9" fill="#8d83ad"/>');
+  const loop = shop.layer(T, '');
+  const open = new Set<number>(LINK_AT);
+  const draw = (): void => {
+    loop.innerHTML = svg('-200 -90 400 180', trackSvg(shop.tone, [...open]));
+  };
+  draw();
+  const place = (dx: number): Point => ({ x: TRACK.x + dx, y: TRACK.y - TRACK.r });
+  return [
+    {
+      id: 'wash',
+      caption: 'fixit_wipe',
+      icon: TOOL_PICTURES.brush(),
+      async run() {
+        shop.gift(TOOL_PICTURES.cloth());
+        const spots = ctx.rng.sample([[70, 92], [140, 118], [206, 86], [262, 124], [330, 92]] as const, 3).map(([x, y]) => ({ x, y, r: 34 }));
+        const rub = makeRub(ctx, ctx.root, { rect: T, look: 'mud', tool: 'brush', spots });
+        await workAll(ctx, [rub]);
+        rub.el.remove();
+      },
+    },
+    {
+      id: 'links',
+      caption: 'act_fix_it_wheel_links',
+      icon: linkSvg(),
+      async run() {
+        shop.gift(TOOL_PICTURES.bolt());
+        const tiles = [212, 347, 482].map((x): Rect => ({ x: x - 48, y: 124, w: 96, h: 80 }));
+        // The loop makes room above itself while the links lie ready.
+        const low = motion.reduced ? 'translateY(0)' : `translateY(${U(26)})`;
+        await animate(loop, [{ transform: 'translateY(0)' }, { transform: low }], { duration: 360 }, ctx.scope);
+        const drop = motion.reduced ? 0 : 26;
+        const order = ctx.rng.shuffle([0, 1, 2]);
+        const parts = tiles.map((r, i) => makePart(ctx.root, { rect: r, to: { x: place(LINK_AT[order[i]]).x - 40, y: place(0).y - 20 + drop, w: 80, h: 40 }, markup: linkSvg(), cls: 'act-part--bare' }));
+        await fitParts(ctx, parts, {
+          onFit(p, k) {
+            open.delete(LINK_AT[order[parts.indexOf(p)]]);
+            draw();
+            p.el.style.opacity = '0';
+            ctx.count(k, p.el);
+          },
+        });
+        for (const p of parts) p.el.remove();
+        await animate(loop, [{ transform: low }, { transform: 'translateY(0)' }], { duration: 360 }, ctx.scope);
+      },
+    },
+    {
+      id: 'pins',
+      caption: 'hammer_in',
+      icon: TOOL_PICTURES.hammer(),
+      async run() {
+        shop.gift(TOOL_PICTURES.hammer());
+        const nails = LINK_AT.map((dx) => makeNail(ctx, ctx.root, { x: place(dx).x, y: place(dx).y - 80 * 0.28, size: 80, taps: 3, metal: 'gold' }));
+        await workAll(ctx, nails, counting(ctx));
+        shop.adopt(nails.map((x) => x.el));
+      },
+    },
+    {
+      id: 'tighten',
+      caption: 'tighten_bolts',
+      icon: TOOL_PICTURES.spanner(),
+      async run() {
+        shop.gift(TOOL_PICTURES.spanner());
+        const all = [-TRACK.half, TRACK.half].map((dx) => makeFastener(ctx, ctx.root, { x: TRACK.x + dx, y: TRACK.y - 13, size: 84, kind: 'bolt', turns: TURNS[ctx.level], noHole: true }));
+        await workAll(ctx, all, counting(ctx));
+        shop.adopt(all.map((b) => b.el));
+      },
+    },
+  ];
+}
+
+const STEPS: Record<WheelJob, (ctx: ActivityCtx, shop: Shop, reward: Reward | null) => Step[]> = { change, flat, wobbly, rods, spokes, track };
 
 const def: ActivityDef = {
   id: 'fix-it-wheel',
@@ -483,15 +563,17 @@ const def: ActivityDef = {
   favourite: true,
   cozy: true,
   async run(ctx) {
-    const job = ctx.draw(WHEEL_JOBS);
-    const key = ctx.draw(VISITORS[job].map(visitorKey));
-    const visitor = VISITORS[job].find((v) => visitorKey(v) === key) ?? VISITORS[job][0];
+    const job = ctx.draw(ctx.supplies(WHEEL_SHELF));
+    const near = VISITORS[job].filter((v) => ctx.supplies(VISITOR_SHELF).includes(v));
+    const key = ctx.draw(near.map(visitorKey));
+    const visitor = near.find((v) => visitorKey(v) === key) ?? near[0];
     const reward = visitor === 'truck' ? planReward(job, state.progress.creations.truck, ctx.rng.fork('reward')) : null;
     ctx.root.dataset.job = `${job}.${visitor}`;
-    const shop = await openShop(ctx, visitor, 'wheel', job === 'flat');
+    const shop = await openShop(ctx, visitor, 'wheel', job === 'flat', job === 'track');
     const steps = STEPS[job](ctx, shop, reward);
     await lookClosely(shop);
-    await project(ctx, steps);
+    ctx.somethingNew(VISITOR_SHELF, visitor, ctx.root);
+    await project(ctx, [...steps, ...finishSteps(ctx, shop, { sticker: 'act_fix_it_wheel_sticker', before: steps.length })]);
     return shop.finish({ test: 'drive', reward });
   },
 };

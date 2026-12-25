@@ -4,16 +4,19 @@
  * predicted here, so this coverage is the coverage of the trips that run.
  */
 import { expect, test } from '@playwright/test';
+import { PLACE_IDS } from '../../src/core/types';
 import { activityDefs, predictPlan, tripCases } from './matrix';
 
 test('the trip matrix opens every activity @quick', () => {
   const defs = activityDefs();
-  expect(defs.length, 'the activity defs on disk').toBeGreaterThanOrEqual(19);
+  expect(defs.length, 'the activity defs on disk').toBeGreaterThanOrEqual(20);
 
   const seen = new Map<string, string[]>();
   for (const c of tripCases()) {
     for (const s of predictPlan(c).stars) seen.set(s.activityId, [...(seen.get(s.activityId) ?? []), c.name]);
   }
+  expect(new Set(tripCases().map((c) => c.place)).size, 'trips through every place').toBe(PLACE_IDS.length);
+  expect(new Set(tripCases().filter((c) => c.quick).map((c) => c.place)).size, 'and in the quick run').toBe(PLACE_IDS.length);
   const missing = defs.map((d) => d.id).filter((id) => !seen.has(id));
   expect(missing, 'activities no trip in the matrix opens').toEqual([]);
 
@@ -28,9 +31,9 @@ test('the trip matrix opens every activity @quick', () => {
 test('every matrix trip has a sound plan @quick', () => {
   for (const c of tripCases()) {
     const p = predictPlan(c);
-    expect(p.spaces, c.name).toBeGreaterThanOrEqual(22);
-    expect(p.spaces, c.name).toBeLessThanOrEqual(26);
-    expect(p.rolls.length, c.name).toBeGreaterThanOrEqual(9);
-    expect(p.rolls.length, c.name).toBeLessThanOrEqual(12);
+    expect(p.spaces, c.name).toBeGreaterThanOrEqual(24);
+    expect(p.spaces, c.name).toBeLessThanOrEqual(27);
+    expect(p.rolls.length, c.name).toBeGreaterThanOrEqual(10);
+    expect(p.rolls.length, c.name).toBeLessThanOrEqual(13);
   }
 });

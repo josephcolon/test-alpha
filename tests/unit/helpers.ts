@@ -26,11 +26,13 @@ import {
   type PlanInput,
 } from '../../src/engine';
 
-/** The activity pools of the real game (PLAN.md, section 3.3). plan.test.ts checks them against the defs on disk. */
+/** A fixed set of real games. New games are not added here: plan.test.ts holds the real pools to the same promises. */
 export const POOLS: Required<ActivityPools> = {
   p1: { learning: ['crown-pattern', 'paint-mix', 'royal-add-up', 'sound-gems', 'word-bridge'], delight: ['outfit-studio', 'print-shop', 'rainbow'] },
   p2: { learning: ['color-garage', 'find-name', 'fix-it-wheel', 'fix-truck', 'load-truck', 'workbench'], delight: ['car-wash', 'dump-it', 'fix-it-panel', 'truck-shop'] },
   both: ['breath'],
+  together: ['garland'],
+  places: {},
   favourites: { p1: ['outfit-studio', 'paint-mix', 'print-shop'], p2: ['fix-it-panel', 'fix-it-wheel', 'fix-truck', 'truck-shop', 'workbench'] },
   nearFavourites: { p1: ['crown-pattern', 'sound-gems'], p2: [] },
   cozy: { p1: ['crown-pattern', 'paint-mix'], p2: ['fix-it-wheel', 'workbench'] },
@@ -51,6 +53,7 @@ export function planInput(over: Partial<PlanInput> = {}): PlanInput {
     weekend: false,
     firstRoller: 'p2',
     solo: null,
+    place: 'valley',
     style: 'mixed',
     pools: POOLS,
     recent: { p1: [], p2: [] },
@@ -83,6 +86,10 @@ export function progress(over: Partial<Progress> = {}): Progress {
     nextStarter: 'p2',
     skills: {},
     recent: { p1: [], p2: [] },
+    recentTogether: [],
+    plays: {},
+    places: [],
+    seen: [],
     tripsCompleted: 0,
     sitting: { count: 0, lastEndedAt: 0, restUntil: 0 },
     keepsakes: [],
@@ -120,6 +127,7 @@ export function handPlan(over: Partial<TripPlan> = {}): TripPlan {
     rolls: [roll('p2', 2), roll('p1', 3), roll('p2', 1), roll('p1', 2), roll('p2', 3), roll('p1', 2), roll('p2', 1), roll('p1', 4)],
     firstRoller: 'p2',
     solo: null,
+    place: 'valley',
     style: 'cozy',
     ...over,
   };
@@ -142,6 +150,7 @@ export const viaJson = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as 
 /** The title screen with the players buckled up and ready for `plan` (both, or only the rider). */
 export function readyFor(plan: TripPlan): GameState {
   let state = reduce(initialState(), { type: 'CHOOSE', who: plan.solo ?? 'both' });
+  state = reduce(state, { type: 'PLACE', place: plan.place });
   if (plan.solo) {
     state = reduce(state, { type: 'BUCKLE', player: plan.solo, at: 0 });
   } else {
@@ -275,9 +284,10 @@ export function shouldAccept(state: GameState, ev: GameEvent): boolean {
     if (ev.type === 'START') return state.ready !== null;
     if (ev.type === 'CHOOSE') return state.who === null;
     if (ev.type === 'UNCHOOSE') return state.who !== null;
+    if (ev.type === 'PLACE') return state.who !== null && state.place === null;
     if (ev.type === 'CONTINUE') return true;
     if (ev.type !== 'BUCKLE') return false;
-    return state.buckled[ev.player] === null && (state.who === 'both' || state.who === ev.player);
+    return state.place !== null && state.buckled[ev.player] === null && (state.who === 'both' || state.who === ev.player);
   }
   if (ev.type === 'START') return state.phase === 'rest';
   if (ev.type !== ACCEPTS[state.phase]) return false;
@@ -290,6 +300,7 @@ export function everyEvent(plan: TripPlan): GameEvent[] {
   return [
     { type: 'BUCKLE', player: 'p1', at: 10 },
     { type: 'BUCKLE', player: 'p2', at: 10 },
+    { type: 'PLACE', place: plan.place },
     { type: 'CHOOSE', who: 'p1' },
     { type: 'CHOOSE', who: 'p2' },
     { type: 'CHOOSE', who: 'both' },

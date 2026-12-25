@@ -51,6 +51,40 @@
   overflow: visible;
 }
 
+/* ---------- Two jobs side by side (together.ts) ---------- */
+/* Each side is a field of its own, lying over the other: only its own half and its own things take taps. */
+.act-side {
+  pointer-events: none;
+  transition: opacity 400ms var(--ease);
+}
+.act-side button,
+.act-side-ground {
+  pointer-events: auto;
+}
+.act-side-ground {
+  position: absolute;
+  top: 0;
+  width: 34.7rem;
+  height: 39rem;
+}
+/* One child plays alone: the second job rests until the first is done. */
+.act-side[data-wait] {
+  opacity: 0.55;
+}
+.act-side[data-wait] * {
+  pointer-events: none;
+}
+/* On its rug a character stands a little larger, right down at the front. */
+.act-side .act-portrait-face {
+  transform: scale(1.16);
+  transform-origin: 50% 100%;
+}
+.act-side-cheer {
+  position: absolute;
+  border-radius: 3.2rem;
+  background: none;
+}
+
 /* ---------- Choices ---------- */
 .act-choice {
   position: absolute;

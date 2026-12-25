@@ -8,7 +8,7 @@
  * the page (decision 21); Chromium specs can use CDP touch events instead.
  *
  * The bot reads the hooks on <html> (data-phase, data-turn, data-pos,
- * data-stars, data-scene, data-who, data-solo, data-resting, data-menu) and the live buttons
+ * data-stars, data-scene, data-who, data-place, data-solo, data-resting, data-menu) and the live buttons
  * ([data-tap], [data-correct]) and never uses window.__rh.dispatch.
  *
  * Inside an activity the bot needs no special case per activity, only these
@@ -30,7 +30,9 @@
  * tools, parts, unfilled regions, then done.
  */
 import { expect, type Page, type TestInfo } from '@playwright/test';
-import type { GameState, PlayerId } from '../../src/core/types';
+import type { GameState, PlaceId, PlayerId } from '../../src/core/types';
+import { PLACES } from '../../src/world/places';
+import { activityDefs } from './matrix';
 
 export type BotMode = 'right' | 'wrong' | 'random';
 
@@ -41,6 +43,8 @@ export interface Hooks {
   stars: string;
   scene: string;
   who: string;
+  /** The place of the trip or of the title's road; 'none' while the map asks. */
+  place: string;
   solo: string;
   resting: string;
 }
@@ -92,6 +96,18 @@ export async function openGame(page: Page, query: string, logs?: GameLogs): Prom
   return out;
 }
 
+/**
+ * Make a place one that can be visited on this device: some open only after a
+ * finished trip or two. Nothing else about the device changes. True when the
+ * page has to be opened again (without `fresh=1`) for it to be read.
+ */
+export async function openPlace(page: Page, place: PlaceId): Promise<boolean> {
+  const trips = PLACES[place].opensAfter;
+  if (trips === 0) return false;
+  await page.evaluate((n) => localStorage.setItem('roadhome.v1.progress', JSON.stringify({ tripsCompleted: n })), trips);
+  return true;
+}
+
 export const hooks = (page: Page): Promise<Hooks> =>
   page.evaluate(() => {
     const d = document.documentElement.dataset;
@@ -102,6 +118,7 @@ export const hooks = (page: Page): Promise<Hooks> =>
       stars: d.stars ?? '',
       scene: d.scene ?? '',
       who: d.who ?? '',
+      place: d.place ?? '',
       solo: d.solo ?? '',
       resting: d.resting ?? '',
     };
@@ -276,7 +293,8 @@ export async function readActivity(page: Page): Promise<ActivityInfo | null> {
       root.querySelectorAll('.is-wrong').length,
       root.querySelectorAll('.is-hint, .rh-glow').length,
       root.querySelectorAll('[disabled]').length,
-      (root.querySelector('.act-root') as HTMLElement | null)?.dataset.progress ?? '',
+      // Two roots inside the first one when the children work side by side.
+      [...root.querySelectorAll<HTMLElement>('.act-root')].map((r) => r.dataset.progress ?? '').join('+'),
       (root.querySelector('.act-root') as HTMLElement | null)?.dataset.step ?? '',
       (document.querySelector('.rh-caption') as HTMLElement | null)?.textContent ?? '',
     ].join('|');
@@ -324,6 +342,8 @@ export interface TripOptions {
   mode: BotMode;
   /** Only this player is at the phone. */
   solo?: PlayerId;
+  /** Where to go (default: the place that glows on the map). */
+  place?: PlaceId;
   /** Seed for the bot's own choices (which wrong answer, where on a pad, which ride). */
   seed?: number;
   /** Fail if nothing visibly changes for this long (default 30 s). */
@@ -450,7 +470,17 @@ export async function playTrip(page: Page, opts: TripOptions): Promise<TripLog> 
           break;
         }
         if (h.who !== who) {
-          note(await tap(page, '[data-tap="who-back"]'), 'who back');
+          note(await tap(page, h.place === 'none' ? '[data-tap="who-back"]' : '[data-tap="map-back"]'), 'who back');
+          break;
+        }
+        // Where to: the big picture that glows, or the one asked for.
+        sig += `|${h.place}`;
+        if (h.place === 'none') {
+          note(await tap(page, opts.place ? `[data-tap="place"][data-place="${opts.place}"]` : '[data-tap="place"].rh-glow'), `place ${opts.place ?? 'glowing'}`);
+          break;
+        }
+        if (opts.place && h.place !== opts.place) {
+          note(await tap(page, '[data-tap="map-back"]'), 'map back');
           break;
         }
         for (const p of ['p1', 'p2'] as const) {
@@ -563,34 +593,40 @@ export async function playTrip(page: Page, opts: TripOptions): Promise<TripLog> 
 export async function expectTripShape(page: Page, opts: { solo?: PlayerId; style: string }): Promise<GameState> {
   const h = await hooks(page);
   expect(h.phase, 'trip reaches the rest').toBe('rest');
-  expect(h.stars, 'five stars').toBe('5');
+  expect(h.stars, 'six stars').toBe('6');
   const s = await gameState(page);
   const trip = s.trip;
   expect(trip, 'the finished trip is still in state').not.toBeNull();
   if (!trip) return s;
-  expect(s.starsEarned).toBe(5);
-  expect(trip.spaces).toBeGreaterThanOrEqual(22);
-  expect(trip.spaces).toBeLessThanOrEqual(26);
+  expect(s.starsEarned).toBe(6);
+  expect(trip.spaces).toBeGreaterThanOrEqual(24);
+  expect(trip.spaces).toBeLessThanOrEqual(27);
   expect(s.pos, 'the convoy is home').toBe(trip.spaces);
-  expect(trip.rolls.length).toBeGreaterThanOrEqual(9);
-  expect(trip.rolls.length).toBeLessThanOrEqual(12);
+  expect(trip.rolls.length).toBeGreaterThanOrEqual(10);
+  expect(trip.rolls.length).toBeLessThanOrEqual(13);
   expect(s.rollIndex + 1, 'every planned roll is used, no more').toBe(trip.rolls.length);
   expect(trip.style).toBe(opts.style);
   expect(trip.solo).toBe(opts.solo ?? null);
   if (opts.solo) expect(new Set(trip.rolls.map((r) => r.player)), 'every roll is the rider\'s').toEqual(new Set([opts.solo]));
   const owners = trip.stars.map((x) => x.owner);
-  expect(owners).toEqual(opts.solo ? [opts.solo, opts.solo, opts.solo, opts.solo, opts.solo] : ['p2', 'p1', 'p2', 'p1', 'both']);
-  expect(trip.stars[4].activityId, 'the fifth star is the breath').toBe('breath');
+  expect(owners).toEqual(opts.solo ? Array(6).fill(opts.solo) : ['p2', 'p1', 'p2', 'p1', 'both', 'both']);
+  const shared = new Set(activityDefs().filter((d) => d.track === 'both').map((d) => d.id));
+  expect(shared.has(trip.stars[4].activityId), 'the fifth star is done together').toBe(true);
+  expect(trip.stars.map((x) => x.activityId).indexOf('breath'), 'the breath comes last').toBe(5);
   const own = trip.stars.slice(0, 4);
   // Cozy trips mix delights with making-first learning stops: trips.spec.ts holds each trip to the exact plan, plan.test.ts the plan to the rule.
-  if (opts.style === 'school') expect(own.map((x) => x.kind)).toEqual(['learning', 'learning', 'learning', 'learning']);
+  // A trip of learning stops may still open what belongs to the place it goes through.
+  if (opts.style === 'school') {
+    const special = new Set(activityDefs().filter((d) => trip.place && d.places.includes(trip.place)).map((d) => d.id));
+    expect(own.filter((x) => x.kind !== 'learning' && !special.has(x.activityId)).map((x) => x.activityId), 'learning, or a special of this place').toEqual([]);
+  }
   if (opts.style === 'mixed') {
     for (const p of opts.solo ? [opts.solo] : (['p1', 'p2'] as const)) {
       const kinds = own.filter((x) => x.owner === p).map((x) => x.kind).sort();
       expect(kinds, `${p} gets one of each kind per pair`).toEqual(opts.solo ? ['delight', 'delight', 'learning', 'learning'] : ['delight', 'learning']);
     }
   }
-  // Each own stop opens an activity from its owner's track.
+  // The breath is never one of a child's own stops.
   for (const x of own) expect(x.activityId === 'breath', `star at ${x.space} is not the breath`).toBe(false);
   return s;
 }

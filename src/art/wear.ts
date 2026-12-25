@@ -7,6 +7,7 @@ import { OUTFIT_STYLES } from '../core/creations';
 import type { DyeColor, OutfitSlot, Piece } from '../core/types';
 import { cloth, DYE, dyeDeep, dyeLight, trimAlong } from './fabrics';
 import { palette } from './palette';
+import { charm, charmOf, treasure } from './treasures';
 import { circle, ellipse, group, n, path, rect, soft, starPath, stroke, svg } from './toy';
 
 type Pts = Array<[number, number]>;
@@ -83,6 +84,22 @@ function necklace(p: Piece): string {
         ? gemBead('pink', x, y, 6.2)
         : circle(x, y + 1, 5.6, dyeDeep(charm)) + circle(x, y, 5.4, DYE[charm]) + circle(x - 1.6, y - 1.8, 1.5, '#ffffff', { opacity: 0.85 });
   return stroke('M58.6 49.4Q63 61.6 76 62Q88.6 61.4 92.6 48.6', DYE.gold, 1.8) + drawn + pts.map(([bx, by], i) => circle(bx, by + 0.4, 4.3, '#fffaf2') + gemBead(gems[i % gems.length], bx, by, 3.6)).join('');
+}
+
+/** A string of beach treasures (jewel-maker): each colour is its own shell or stone. The metal is the cloth's colour, the charm its pattern, the stone its accent. */
+function shells(p: Piece): string {
+  const beads = p.gems?.length ? p.gems : ([p.fabric.accent, 'white', p.fabric.accent] as DyeColor[]);
+  const pts: Pts = [[60, 52], [64, 57.8], [69.4, 61.8], [82.6, 61.4], [88, 57], [91.6, 51]];
+  return stroke('M58.6 49.4Q63 61.6 76 62.6Q88.6 61.4 92.6 48.6', DYE[p.fabric.color], 1.8) + charm(charmOf(p.fabric.pattern), p.fabric.color, p.fabric.accent === p.fabric.color ? null : p.fabric.accent, 76, 69, 7.6) + pts.map(([x, y], i) => treasure(beads[i % beads.length], x, y, 4.4)).join('');
+}
+/** The little beach crown that goes with it: three treasures on a wave of metal. */
+function tiara(p: Piece): string {
+  const m = DYE[p.fabric.color];
+  const deep = dyeDeep(p.fabric.color);
+  const d = 'M76.6 16.6C77 10.4 79 7.4 81.4 9.6C82.6 4 86.4 0.6 88 0.6C89.6 0.6 92.6 3.6 93.6 9C96.4 6.4 98.4 9 98.6 14.8Q88 18.6 76.6 16.6Z';
+  const beads = p.gems?.length ? p.gems : [p.fabric.accent];
+  const at: Pts = [[88, 7.2], [80.4, 12], [95.4, 11]];
+  return soft(d, deep, 1.6, { transform: 'translate(0 1.2)' }) + soft(d, m, 1.6) + stroke('M77.4 14.8Q88 17.4 98 13.4', dyeLight(p.fabric.color), 1.3) + at.slice(0, Math.max(1, beads.length)).map(([x, y], i) => circle(x, y, i ? 4.2 : 5.8, dyeLight(p.fabric.color)) + treasure(beads[i], x, y, i ? 3.6 : 5)).join('');
 }
 
 /* ---------- Capes, blankets and skirts: over the back ---------- */
@@ -168,6 +185,7 @@ function neck(p: Piece): string {
   const deep = dyeDeep(p.fabric.color);
   if (p.style === 'bow') return bow(p, 78, 57, 1.05);
   if (p.style === 'necklace') return necklace(p);
+  if (p.style === 'shells') return shells(p);
   const wrap = 'M58.6 51.6Q74 60.4 92.4 48.6Q95.4 55.4 90.6 58.8Q74 68.6 57.4 60Q55 54.6 58.6 51.6Z';
   const tail = 'M75.6 58.6L85.4 56.6L88.6 74.6Q83 78 77.4 76Z';
   return (
@@ -234,6 +252,8 @@ export function hatMarkup(p: Piece): string {
         (p.gems ? p.gems.map((g, i, all) => gemBead(g, 87.4 + (i - (all.length - 1) / 2) * 3.7, 12.6 - 0.16 * (i - (all.length - 1) / 2) ** 2 + 0.8, 2.1)).join('') : trimAlong([[78, 14.4], [84, 15.2], [91, 15.2], [97, 14.4]], p.trim, 0.8))
       );
     }
+    case 'tiara':
+      return tiara(p);
     case 'bow':
       return bow(p, 84.6, 8.4, 0.98);
     default: {
@@ -250,7 +270,7 @@ export function hatMarkup(p: Piece): string {
 
 /** Where each hat fits a 4:3 box of its own (it hangs on the hook at home). */
 export function hatBox(p: Piece): string {
-  const [x, y, w] = p.style === 'sunhat' ? [65, -8, 42] : p.style === 'beret' ? [69, -7, 35] : p.style === 'crown' ? [71.4, -7, 32] : p.style === 'bow' ? [66, -4, 36] : [69, -14, 46];
+  const [x, y, w] = p.style === 'sunhat' ? [65, -8, 42] : p.style === 'beret' ? [69, -7, 35] : p.style === 'crown' || p.style === 'tiara' ? [71.4, -7, 32] : p.style === 'bow' ? [66, -4, 36] : [69, -14, 46];
   return `${x} ${y} ${w} ${n(w * 0.75)}`;
 }
 
@@ -269,7 +289,7 @@ const BOX: Record<string, string> = {
   cape: '2 34 76 57', blanket: '24 36 50 42', skirt: '16 38 56 42',
   saddle: '26 32 35 37', cushion: '26 34 35 20',
   boots: '20 73 43 23', slippers: '20 78 43 17',
-  scarf: '54 46 42 34', necklace: '55 46 42 28', 'neck-bow': '60 45 36 28',
+  scarf: '54 46 42 34', necklace: '55 46 42 28', shells: '55 46 42 34', 'neck-bow': '60 45 36 28',
 };
 
 /** The box (x, y, w, h in character units) a garment on its own is drawn in. */

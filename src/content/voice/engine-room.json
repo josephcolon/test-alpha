@@ -1,0 +1,8 @@
+[
+  { "id": "act_engine_room", "text": "Let's wake up the engine.", "when": "The engine room: a sleepy tram stands in the depot." },
+  { "id": "act_engine_room_gears", "text": "Put the wheels in.", "when": "The engine room: toothed wheels go on their pegs and start to turn." },
+  { "id": "act_engine_room_pipes", "text": "Turn the pipes to join.", "when": "The engine room: each pipe turns until water can run through." },
+  { "id": "act_engine_room_valves", "text": "Turn the round handles.", "when": "The engine room: each handle brings its needle to green." },
+  { "id": "act_engine_room_levers", "text": "Pull the levers down.", "when": "The engine room: each lever lights its lamp." },
+  { "id": "act_engine_room_go", "text": "Push the big handle.", "when": "The engine room: the driver's handle slides along and the tram goes." }
+]

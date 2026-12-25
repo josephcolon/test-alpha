@@ -41,7 +41,7 @@ describe('engine purity', () => {
     it(`${file} imports only from the engine and the pure contracts`, () => {
       const imports = [...code(file).matchAll(/from '([^']+)'/g)].map((m) => m[1]);
       for (const from of imports) {
-        expect(['../core/types', '../core/rng', './plan', './reduce', './adapt', './resume', './sitting'], `${file} imports ${from}`).toContain(from);
+        expect(['../core/types', '../core/rng', '../world/places', './plan', './reduce', './adapt', './resume', './sitting'], `${file} imports ${from}`).toContain(from);
       }
     });
   }
@@ -55,6 +55,6 @@ describe('engine purity', () => {
       'REST_MS', 'SITTING_GAP_MS', 'canStartTrip', 'recordTripStarted', 'recordTripFinished', 'wakeRoad',
     ];
     for (const name of promised) expect(engine, name).toHaveProperty(name);
-    expect([engine.MIN_SPACES, engine.MAX_SPACES, engine.MIN_ROLLS, engine.MAX_ROLLS, engine.STAR_COUNT]).toEqual([22, 26, 9, 12, 5]);
+    expect([engine.MIN_SPACES, engine.MAX_SPACES, engine.MIN_ROLLS, engine.MAX_ROLLS, engine.STAR_COUNT]).toEqual([24, 27, 10, 13, 6]);
   });
 });

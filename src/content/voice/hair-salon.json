@@ -1,0 +1,13 @@
+[
+  { "id": "act_hair_salon_who", "text": "Who sits in the chair?", "when": "The hair salon, first step: choose a guest." },
+  { "id": "act_hair_salon_wash", "text": "Rub in the bubbles.", "when": "Soap all over the hair." },
+  { "id": "act_hair_salon_rinse", "text": "Rinse it all out.", "when": "The shower takes the foam away." },
+  { "id": "act_hair_salon_brush", "text": "Brush out the tangles.", "when": "Little knots in the hair go under the brush." },
+  { "id": "act_hair_salon_leaves", "text": "Take out the leaves.", "when": "Leaves from the park are caught in the hair." },
+  { "id": "act_hair_salon_style", "text": "Pick a hairstyle.", "when": "Three ways to do the hair, any of them right." },
+  { "id": "act_hair_salon_do", "text": "Now do both sides.", "when": "Each tap braids or curls a bit more, on either side." },
+  { "id": "act_hair_salon_colour", "text": "Choose the hair colors.", "when": "Bottles of colour, streaks and sparkle for the top and both sides." },
+  { "id": "act_hair_salon_cheeks", "text": "Paint both cheeks.", "when": "Face paint: a star, a heart or a flower on each cheek (from the fourth level)." },
+  { "id": "act_hair_salon_clips", "text": "Add clips and flowers.", "when": "Clips go exactly where they are tapped." },
+  { "id": "act_hair_salon_show", "text": "Look at your new hair!", "when": "The guest sees the new hair and a photograph is taken." }
+]

@@ -1,0 +1,6 @@
+/* What player one's games do more of once they have grown (one-more.ts). */
+.one-strew { background: none; }
+.one-strewn { pointer-events: none; }
+.one-strewn > svg { width: 100%; height: 100%; overflow: visible; }
+.one-scene { z-index: 0; }
+.one-scene > svg { position: absolute; }

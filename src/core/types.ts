@@ -15,6 +15,11 @@ export const other = (p: PlayerId): PlayerId => (p === 'p1' ? 'p2' : 'p1');
 export type Who = PlayerId | 'both';
 export type Side = 'left' | 'right';
 
+/** The places a trip can go through. Everything about one is in src/world/places.ts and src/art/places/<id>.ts. */
+export type PlaceId = 'valley' | 'farm' | 'seaside' | 'snow' | 'city';
+/** In the order they stand on the map (and open). */
+export const PLACE_IDS: readonly PlaceId[] = ['valley', 'farm', 'seaside', 'snow', 'city'];
+
 export type RideStyle = 'cozy' | 'mixed' | 'school';
 export type ActivityKind = 'learning' | 'delight' | 'both';
 
@@ -53,7 +58,9 @@ export interface TripDecor {
   truckShiny: boolean;
 }
 
-export type LevelSetting = 'auto' | 1 | 2 | 3;
+/** How far a game has grown for a player, 1 (the first visit) to 5. Never shown to children. */
+export type Level = 1 | 2 | 3 | 4 | 5;
+export type LevelSetting = 'auto' | Level;
 
 export interface Settings {
   names: Record<PlayerId, string>;
@@ -72,7 +79,7 @@ export interface Settings {
 }
 
 export interface SkillState {
-  /** Current difficulty, 1 (gentlest) to 3. */
+  /** Current level, 1 (gentlest) to 5. */
   level: number;
   /** Unassisted completions in a row. */
   streak: number;
@@ -204,6 +211,14 @@ export interface Progress {
   skills: Record<string, SkillState>;
   /** Recently played activity ids per player, most recent last (for variety). */
   recent: Record<PlayerId, string[]>;
+  /** The games done together that were played lately, most recent last. */
+  recentTogether: string[];
+  /** How often each stop that grows by playing it (delights, games together) was finished, keyed `${player}:${activityId}`. */
+  plays: Record<string, number>;
+  /** Places travelled to, each once, most recent last: the map offers the one left out longest. */
+  places: PlaceId[];
+  /** Cloths, tools and parts that have had their "something new" sparkle (see src/core/supplies.ts). */
+  seen: string[];
   tripsCompleted: number;
   sitting: { count: number; lastEndedAt: number; restUntil: number };
   keepsakes: Keepsake[];
@@ -237,7 +252,9 @@ export interface StarStop {
 
 export interface TripPlan {
   seed: number;
-  /** Weekday trips start at the school, weekend trips at the park. */
+  /** Where the road runs. (A trip saved before there were places is in the valley: resume fills it in.) */
+  place: PlaceId;
+  /** In the valley, weekday trips start at the school and weekend trips at the park. Other places have one start. */
   start: 'school' | 'park';
   /** Number of road spaces. Space 0 is the start, space `spaces` is home. */
   spaces: number;
@@ -253,7 +270,7 @@ export interface TripPlan {
 /* ---------- Game state (pure, serialisable) ---------- */
 
 export type Phase =
-  | 'title' // who is playing, then buckle up (or the road is resting)
+  | 'title' // who is playing, where to, then buckle up (or the road is resting)
   | 'announce' // "X starts today. Y starts next time."
   | 'awaitGo' // the active player's GO button glows
   | 'rolling' // roll reveal (transient)
@@ -275,6 +292,8 @@ export interface GameState {
   trip: TripPlan | null;
   /** Title phase: who is playing, or null while that is still being chosen. */
   who: Who | null;
+  /** Title phase: where the trip will go, or null while that is still being chosen on the map. */
+  place: PlaceId | null;
   /** Title phase: game-clock time of each player's buckle tap, or null. */
   buckled: Record<PlayerId, number | null>;
   /** Title phase: set once the trip may begin. solo is the rider, or null for both. */
@@ -289,7 +308,7 @@ export interface GameState {
   rollIndex: number;
   hopsLeft: number;
   hopsDone: number;
-  /** Stars collected so far, 0..5. Stars are collected in road order. */
+  /** Stars collected so far, 0..6. Stars are collected in road order. */
   starsEarned: number;
   /** Index of the star being announced, played or awarded; otherwise null. */
   starIndex: number | null;
@@ -301,10 +320,12 @@ export interface GameState {
 export type GameEvent =
   /** Title: one of the three pictures. */
   | { type: 'CHOOSE'; who: Who }
-  /** Title: a change of mind, back to the three pictures. */
+  /** Title: a place on the map. */
+  | { type: 'PLACE'; place: PlaceId }
+  /** Title: a change of mind, one step back: from the belts to the map, from the map to the three pictures. */
   | { type: 'UNCHOOSE' }
   | { type: 'BUCKLE'; player: PlayerId; at: number }
-  /** From the title once everyone is buckled up, or from the rest ("play again"). */
+  /** From the title once everyone is buckled up, or from the rest (on to another place, or here again). */
   | { type: 'START'; plan: TripPlan }
   /** Any phase of a trip: the same trip from its beginning. */
   | { type: 'RESTART' }

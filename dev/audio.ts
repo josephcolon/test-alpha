@@ -4,11 +4,11 @@
  */
 import manifest from 'virtual:vo-manifest';
 import { audio, type SfxName } from '../src/audio';
-import { duration, peakBound, recipe, SFX_NAMES } from '../src/audio/recipes';
+import { duration, peakBound, recipe, sfxNames, type CoreSfx } from '../src/audio/recipes';
 import { allLines, clipAvailable, line } from '../src/content/lines';
 import { onStateChange, state, updateSettings } from '../src/state';
 
-const NOTES: Record<SfxName, string> = {
+const NOTES: Record<CoreSfx, string> = {
   tap: 'any accepted tap',
   wobble: 'a tap that does nothing, or a wrong choice',
   buckle: 'seat-belt click',
@@ -65,7 +65,7 @@ function effectCard(name: SfxName): HTMLElement {
   const card = make('div', '', 'fx-card');
   card.append(make('strong', name));
   const parts = recipe(name);
-  card.append(make('small', `${NOTES[name]} · peak ${peakBound(parts).toFixed(2)} · ${duration(parts).toFixed(2)} s`));
+  card.append(make('small', `${NOTES[name as CoreSfx] ?? "a lane's own"} · peak ${peakBound(parts).toFixed(2)} · ${duration(parts).toFixed(2)} s`));
   const row = make('div', '', 'row');
   const count = STEPS[name];
   if (count) {
@@ -130,7 +130,7 @@ function renderSettings(): void {
 
 function start(): void {
   const fx = $('effects');
-  for (const name of SFX_NAMES) fx.append(effectCard(name));
+  for (const name of sfxNames()) fx.append(effectCard(name));
 
   for (const key of ['effects', 'voice', 'music'] as const) {
     $<HTMLInputElement>(`set-${key}`).addEventListener('change', (ev) => {

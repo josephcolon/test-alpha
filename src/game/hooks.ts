@@ -8,6 +8,7 @@
  *   data-stars   stars earned so far
  *   data-scene   title | board | activity | arrival | rest
  *   data-who     p1 | p2 | both on the title once somebody has been chosen, otherwise "none"
+ *   data-place   the place of the trip, or of the title's road ("none" while the map asks)
  *   data-solo    the rider (p1 | p2) on a one-player trip, otherwise "none"
  *   data-resting "true" while the title shows the resting road
  *   data-menu    "true" while the menu of a trip is open (the game clock stands still)
@@ -32,6 +33,7 @@ export function syncHooks(state: GameState, scene: SceneName, resting: boolean):
   d.stars = String(state.starsEarned);
   d.scene = scene;
   d.who = state.who ?? 'none';
+  d.place = state.trip?.place ?? state.place ?? 'none';
   d.solo = soloRider(state) ?? 'none';
   d.resting = String(resting);
 }

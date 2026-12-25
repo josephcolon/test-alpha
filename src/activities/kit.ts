@@ -18,18 +18,21 @@
  * The other halves of the kit:
  *   hands.ts     turning, hammering, pumping, rubbing, fitting, painting
  *   project.ts   ordered steps with a strip of pictures, and the done button
+ *   together.ts  two jobs side by side, for the games done together
  */
 import './activities.css';
 import { audio } from '../audio';
 import { NUMBER_LINE_IDS, line } from '../content/lines';
 import { animate, EASE, EASE_OUT, motion } from '../core/anim';
 import { drawJob } from '../core/creations';
+import { available, isNew, markSeen, seenKey, type Shelf } from '../core/supplies';
 import { el, sprite, U } from '../core/dom';
 import { onTap } from '../core/input';
 import type { Rng } from '../core/rng';
 import { clock, ms, type Scope } from '../core/time';
-import type { ActivityKind, CreationPatch, Curriculum, PlayerId, Side, TripDecor } from '../core/types';
-import { sideOf } from '../state';
+import type { ActivityKind, CreationPatch, Curriculum, Level, PlaceId, PlayerId, Side, TripDecor } from '../core/types';
+import { clampLevel } from '../engine/adapt';
+import { sideOf, state, updateProgress } from '../state';
 import { characterSvg } from '../ui/character';
 import { bounce, popIn, press, wobble } from '../ui/fx';
 import { handFlip, type DemoHand, type Point, type TapOpts } from '../ui/hand';
@@ -98,6 +101,12 @@ export interface ActivityDef {
   track: PlayerId | 'both';
   kind: ActivityKind;
   /**
+   * The places this stop belongs to: it is one of their special stops, and is
+   * met nowhere else. Left out: found everywhere. Write the ids out here, as a
+   * plain list (`places: ['farm']`): the bots read them from the source.
+   */
+  places?: readonly PlaceId[];
+  /**
    * False when this week's curriculum leaves the activity nothing to ask (the
    * grown-up removed too many letters or words). The trip planner then picks
    * another stop instead of opening an empty one. Omitted means always playable.
@@ -124,8 +133,18 @@ export interface ActivityCtx {
   /** The teammate who gives the hints (also in a solo ride); null when it belongs to both. */
   readonly helper: PlayerId | null;
   readonly rng: Rng;
-  /** Difficulty 1..3. */
-  readonly level: 1 | 2 | 3;
+  /**
+   * How far this game has grown, 1..5: the first visit is small and quick to
+   * understand, the fifth is the richest. Bigger jobs, more parts and new
+   * tools, never less help. Nothing on screen may show it.
+   */
+  readonly level: Level;
+  /**
+   * The level of what is only making, with nothing to get wrong: extra steps,
+   * richer cloths. The same as `level`, or higher in a learning stop once some
+   * trips have been finished. Use it for steps that ask nothing.
+   */
+  readonly making: Level;
   /** Dies when the activity closes: every wait, listener and animation hangs off it. */
   readonly scope: Scope;
   /** A field-sized element (694 x 390 units) above the backdrop. Lay the scene out in here. */
@@ -186,13 +205,24 @@ export interface ActivityCtx {
    * short id, unique within the activity.
    */
   draw<T extends string>(jobs: readonly T[]): T;
+  /** What is on a shelf at this level and after this many trips, in shelf order (src/core/supplies.ts). */
+  supplies<T extends string>(from: Shelf<T>): T[];
+  /**
+   * Call it when a thing from a shelf comes on stage (`target` shows it): the
+   * first time ever it gets a little sparkle, and it is remembered. True when
+   * it did. What was on the shelf from the first day never does.
+   */
+  somethingNew<T extends string>(from: Shelf<T>, id: T, target: Element): boolean;
   /** Save something made right now, in the middle of the activity (the outcome's `creations` are saved anyway). */
   keep(patch: CreationPatch): void;
 }
 
 /** Tell the test bots (and the stuck detector) that something moved on: every step of real work calls this. */
 export function progressed(ctx: ActivityCtx): void {
-  ctx.root.dataset.progress = String((Number(ctx.root.dataset.progress) || 0) + 1);
+  // One side of a game done together counts for the whole stop as well.
+  for (let root: HTMLElement | null | undefined = ctx.root; root; root = root.parentElement?.closest<HTMLElement>('.act-root')) {
+    root.dataset.progress = String((Number(root.dataset.progress) || 0) + 1);
+  }
 }
 
 /* ---------- Building blocks for defs ---------- */
@@ -275,6 +305,8 @@ export interface CtxParts {
   rng: Rng;
   curriculum: Curriculum;
   hand: DemoHand;
+  /** One side of a game done together: only the worker's own portrait, this big, and nobody waiting. */
+  side?: { portrait: number };
 }
 
 export interface CtxHandle {
@@ -456,19 +488,24 @@ export function createCtx(p: CtxParts): CtxHandle {
   const { req, def, scope, root, fx } = p;
   const owner = req.owner;
   const actor: PlayerId | null = def.track === 'both' || owner === 'both' ? null : owner;
-  const helper: PlayerId | null = actor ? (actor === 'p1' ? 'p2' : 'p1') : null;
+  const helper: PlayerId | null = actor && !p.side ? (actor === 'p1' ? 'p2' : 'p1') : null;
   let assisted = false;
   let captionId = '';
 
   let actorChar: HTMLElement | null = null;
   let helperChar: HTMLElement | null = null;
   let helperNode: HTMLElement | null = null;
-  if (actor && helper) {
-    const a = portrait(actor, 112, req.decor);
-    const ra = cornerRect(sideOf(actor), 112);
+  if (actor) {
+    const big = p.side?.portrait ?? 112;
+    const a = portrait(actor, big, req.decor);
+    const ra = cornerRect(sideOf(actor), big);
     a.node.classList.add('act-portrait--actor');
     a.node.style.left = U(ra.x);
     a.node.style.top = U(ra.y);
+    root.append(a.node);
+    actorChar = a.char;
+  }
+  if (helper) {
     // The teammate's character is wide awake and can be tapped to help. In a solo ride nobody is
     // there to tap it: it stays a companion who gives the hints.
     const size = req.solo ? 92 : 98;
@@ -482,11 +519,13 @@ export function createCtx(p: CtxParts): CtxHandle {
     h.node.classList.add('act-portrait--helper');
     h.node.style.left = U(rh.x);
     h.node.style.top = U(rh.y);
-    root.append(a.node, h.node);
-    actorChar = a.char;
+    root.append(h.node);
     helperChar = h.char;
     helperNode = h.node;
   }
+
+  /** New things share the stage: their sparkles come one after the other. */
+  let newsAt = -Infinity;
 
   let demos = 0;
   /** Mark a demonstration as running until it settles, so no gesture interrupts it. */
@@ -511,7 +550,8 @@ export function createCtx(p: CtxParts): CtxHandle {
     'pointerdown',
     (ev: PointerEvent) => {
       const t = ev.target instanceof Element ? ev.target.closest(EARLY) : null;
-      if (!(t instanceof HTMLElement) || !root.contains(t) || inner.live.has(t)) return;
+      // (Each side of a game done together looks after its own.)
+      if (!(t instanceof HTMLElement) || t.closest('.act-root') !== root || inner.live.has(t)) return;
       if (t.dataset.used === 'true' || t.classList.contains('is-wrong')) return;
       if (inner.early.some((e) => e.el === t)) return;
       const o = root.getBoundingClientRect();
@@ -660,7 +700,8 @@ export function createCtx(p: CtxParts): CtxHandle {
     actor,
     helper,
     rng: p.rng,
-    level: Math.min(3, Math.max(1, Math.round(req.level) || 1)) as 1 | 2 | 3,
+    level: clampLevel(req.level),
+    making: clampLevel(Math.max(req.level, req.making ?? 0)),
     scope,
     root,
     curriculum: p.curriculum,
@@ -795,6 +836,21 @@ export function createCtx(p: CtxParts): CtxHandle {
       const job = drawJob(jobs, [...(req.recentJobs ?? []), ...drawn], p.rng);
       drawn.push(job);
       return job;
+    },
+    supplies(from) {
+      return available(from, { level: ctx.making, trips: req.trips ?? state.progress.tripsCompleted });
+    },
+    somethingNew(from, id, target) {
+      if (!isNew(from, id, state.progress.seen)) return false;
+      updateProgress((q) => ({ ...q, seen: markSeen(q.seen, seenKey(from, id)) }));
+      const wait = Math.max(500, newsAt - clock.now());
+      newsAt = clock.now() + wait + 700;
+      scope.after(wait, () => {
+        if (!target.isConnected) return;
+        audio.sfx('sparkle', { gain: 0.6 });
+        sparkles(centreOf(target), 7);
+      }, 'anim');
+      return true;
     },
     keep(patch) {
       req.keep?.(patch);

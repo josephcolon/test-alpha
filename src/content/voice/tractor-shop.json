@@ -1,0 +1,10 @@
+[
+  { "id": "act_tractor_shop", "text": "Let's mend the tractor.", "when": "The tractor shop: a tired tractor rolls into the barn and stops with a puff." },
+  { "id": "act_tractor_shop_open", "text": "Open it up.", "when": "The tractor shop: the lid over the engine is lifted." },
+  { "id": "act_tractor_shop_pull", "text": "Pull out the old parts.", "when": "The tractor shop: worn parts come out and drop into the box." },
+  { "id": "act_tractor_shop_fit", "text": "Put the new parts in.", "when": "The tractor shop: bright new parts go to their places." },
+  { "id": "act_tractor_shop_oil", "text": "Pour in the oil.", "when": "The tractor shop: golden oil fills the tank." },
+  { "id": "act_tractor_shop_water", "text": "Fill it with water.", "when": "The tractor shop: water fills the tank." },
+  { "id": "act_tractor_shop_start", "text": "Pull the starter.", "when": "The tractor shop: the handle on the cord, pulled until the engine runs." },
+  { "id": "act_tractor_shop_load", "text": "What shall it carry?", "when": "The tractor runs and a cart is hitched on: three loads to choose from, any is right." }
+]

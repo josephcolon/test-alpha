@@ -1,8 +1,9 @@
 /**
  * The fix-it shop: screws and engines (player two track, delight).
- * Somebody rolls in with trouble under a lid. Four jobs: gears that must turn
- * together, an engine that misses its parts, a dim headlight, and a bent
- * bumper. Planned in fix-it-plan.ts.
+ * Somebody rolls in with trouble under a lid. Five jobs: gears that must turn
+ * together, an engine that misses its parts, a dim headlight, a bent
+ * bumper, and from level 3 loose wires. From level 4 a repair ends with
+ * polish, a sticker or stripes. Planned in fix-it-plan.ts.
  */
 import { audio } from '../../audio';
 import { animate, motion } from '../../core/anim';
@@ -34,6 +35,11 @@ import {
   insideSvg,
   LAMP,
   LAMP_HOLES,
+  lampOn,
+  plugSvg,
+  socketAt,
+  socketSvg,
+  wireSvg,
   lampBack,
   lampGlow,
   lensSvg,
@@ -41,8 +47,8 @@ import {
   LID_HOLES,
   lidSvg,
 } from '../draw-fix-it';
-import { lookClosely, makeDent, openShop, toolStep, trayFor, type Shop, type Trouble } from '../fix-it';
-import { GEAR_R, GEAR_TEETH, LID_SCREWS, PANEL_JOBS, planBulb, planEngine, planGears, planReward, TURNS, VISITORS, visitorKey, type PanelJob, type Reward } from '../fix-it-plan';
+import { finishSteps, lookClosely, makeDent, openShop, toolStep, trayFor, type Shop, type Trouble } from '../fix-it';
+import { GEAR_R, GEAR_TEETH, LID_SCREWS, BULB_SHELF, PANEL_SHELF, planWires, planBulb, planEngine, planGears, planReward, TURNS, VISITOR_SHELF, VISITORS, visitorKey, type PanelJob, type Reward } from '../fix-it-plan';
 import { TOOL_PICTURES } from '../hands-art';
 import { fitParts, makeFastener, makePart, makePump, makeRub, workAll, type Handy } from '../hands';
 import type { ActivityCtx, ActivityDef, Point } from '../kit';
@@ -248,7 +254,7 @@ function engine(ctx: ActivityCtx, shop: Shop): Step[] {
 
 function light(ctx: ActivityCtx, shop: Shop): Step[] {
   const n = LID_SCREWS[ctx.level] as Count;
-  const { bulb, options } = planBulb(ctx.level, ctx.rng);
+  const { bulb, options } = planBulb(ctx.level, ctx.rng, ctx.supplies(BULB_SHELF));
   const O: Point = { x: LAMP.x, y: LAMP.y };
   shop.draw('plain', at(LAMP.x, LAMP.y, lampBack(n)));
   const ghost = shop.layer(sq(O, 44), svg('-44 -44 88 88', bulbGhost(bulb)), 'fix-ghost');
@@ -399,8 +405,76 @@ function bumper(ctx: ActivityCtx, shop: Shop, reward: Reward | null): Step[] {
   ];
 }
 
-const STEPS: Record<PanelJob, (ctx: ActivityCtx, shop: Shop, reward: Reward | null) => Step[]> = { gears, engine, light, bumper };
-const TROUBLE: Record<PanelJob, Trouble> = { gears: 'panel', engine: 'panel', light: 'lamp', bumper: 'bumper' };
+/* ---------- Loose wires ---------- */
+
+function wires(ctx: ActivityCtx, shop: Shop): Step[] {
+  const plan = planWires(ctx.level, ctx.rng);
+  const n = plan.places.length;
+  shop.draw('plain', insideSvg(shop.tone));
+  plan.places.forEach((c, i) => {
+    const p = socketAt(i, n);
+    shop.layer({ x: p.x - 76, y: p.y - 23, w: 100, h: 46 }, socketSvg(c));
+  });
+  const { open, close, lid } = lidSteps(ctx, shop, emblems.engine);
+  lid.style.zIndex = '4';
+  const lamps: HTMLElement[] = [];
+  return [
+    toolStep(ctx, shop, 'driver', ctx.level),
+    open,
+    {
+      id: 'wires',
+      caption: 'act_fix_it_panel_wires',
+      icon: plugSvg(plan.places[0]),
+      async run() {
+        shop.gift(bubbleSvg());
+        const tiles = trayFor(n);
+        const parts = plan.tray.map((c, i) => {
+          const p = socketAt(plan.places.indexOf(c), n);
+          return makePart(ctx.root, { rect: tiles[i], to: { x: p.x - 8, y: p.y - 24, w: 50, h: 50 }, markup: plugSvg(c) });
+        });
+        await fitParts(ctx, parts, {
+          onFit(p) {
+            const c = plan.tray[parts.indexOf(p)];
+            const i = plan.places.indexOf(c);
+            p.el.style.opacity = '0';
+            shop.layer(LID, wireSvg(i, n, c)).style.zIndex = '3';
+            // Its lamp comes on: this one is right.
+            const q = socketAt(i, n);
+            const lit = shop.layer({ x: q.x - 81, y: q.y - 23, w: 46, h: 46 }, lampOn(c));
+            lamps.push(lit);
+            audio.sfx('glow', { gain: 0.6 });
+            void animate(lit, [{ opacity: 0 }, { opacity: 1 }], { duration: 420 }, ctx.scope);
+          },
+        });
+        for (const p of parts) p.el.remove();
+      },
+    },
+    {
+      id: 'dial',
+      caption: 'act_fix_it_panel_dial',
+      icon: TOOL_PICTURES.bolt(),
+      async run() {
+        const dial = makeFastener(ctx, ctx.root, { x: 446, y: 222, size: 110, kind: 'bolt', metal: 'red', turns: 3, noHole: true });
+        await workAll(ctx, [dial]);
+        audio.sfx('go', { gain: 0.6 });
+        for (let round = 0; round < 2; round += 1) {
+          for (const l of lamps) {
+            void animate(l, [{ transform: 'scale(1)' }, { transform: motion.reduced ? 'scale(1)' : 'scale(1.35)', offset: 0.5 }, { transform: 'scale(1)' }], { duration: 420 }, ctx.scope);
+            await ctx.scope.wait(150);
+          }
+        }
+        ctx.sparkles({ x: 220, y: 240 }, 8);
+        await ctx.scope.wait(400);
+        shop.adopt([dial.el]);
+        dial.el.style.zIndex = '2';
+      },
+    },
+    close,
+  ];
+}
+
+const STEPS: Record<PanelJob, (ctx: ActivityCtx, shop: Shop, reward: Reward | null) => Step[]> = { gears, engine, light, bumper, wires };
+const TROUBLE: Record<PanelJob, Trouble> = { gears: 'panel', engine: 'panel', light: 'lamp', bumper: 'bumper', wires: 'panel' };
 
 const def: ActivityDef = {
   id: 'fix-it-panel',
@@ -409,15 +483,17 @@ const def: ActivityDef = {
   favourite: true,
   hasWrong: true,
   async run(ctx) {
-    const job = ctx.draw(PANEL_JOBS);
-    const key = ctx.draw(VISITORS[job].map(visitorKey));
-    const visitor = VISITORS[job].find((v) => visitorKey(v) === key) ?? VISITORS[job][0];
+    const job = ctx.draw(ctx.supplies(PANEL_SHELF));
+    const near = VISITORS[job].filter((v) => ctx.supplies(VISITOR_SHELF).includes(v));
+    const key = ctx.draw(near.map(visitorKey));
+    const visitor = near.find((v) => visitorKey(v) === key) ?? near[0];
     const reward = visitor === 'truck' ? planReward(job, state.progress.creations.truck, ctx.rng.fork('reward')) : null;
     ctx.root.dataset.job = `${job}.${visitor}`;
     const shop = await openShop(ctx, visitor, TROUBLE[job]);
     const steps = STEPS[job](ctx, shop, reward);
     await lookClosely(shop);
-    await project(ctx, steps);
+    ctx.somethingNew(VISITOR_SHELF, visitor, ctx.root);
+    await project(ctx, [...steps, ...finishSteps(ctx, shop, { sticker: 'act_fix_it_panel_sticker', before: steps.length })]);
     return shop.finish({ test: job === 'light' ? 'light' : job === 'bumper' ? 'drive' : 'work', reward });
   },
 };

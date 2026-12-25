@@ -5,7 +5,8 @@
  * rainbow when it comes, and she paints the rest: a tap paints a stripe in its
  * own colour, each further tap moves it on to the next one. The big button
  * ends the painting whenever she likes; what is still pale fills itself.
- * Then something to wear lies at the rainbow's end, in her own colours. The
+ * Once the game has grown there is a sky to fill as well, and at last all three
+ * colours to mix. Then something to wear lies at the rainbow's end, in her own colours. The
  * rainbow is the bridge ahead on the board (`decor.rainbow`).
  */
 import { DYE } from '../../art';
@@ -13,6 +14,7 @@ import { garmentSvg } from '../../art/wear';
 import { audio } from '../../audio';
 import { animate, EASE, motion } from '../../core/anim';
 import { fabric, piece } from '../../core/creations';
+import { PATTERNS_SHELF, shelf, TEXTURES_SHELF } from '../../core/supplies';
 import { U } from '../../core/dom';
 import { onFingers, onKey } from '../../core/input';
 import { ms } from '../../core/time';
@@ -25,6 +27,8 @@ import { BOWL, bowlMixedSvg, bowlPaintSvg, bowlSvg, giftSvg, potSvg, spoonSvg } 
 import { fitParts, makePart, tapButton, WAY_ROUND, workAll } from '../hands';
 import { box, PLAY, progressed, row, stepAside, type ActivityDef, type Point } from '../kit';
 import { pickOne, prance, sheet, unicorn, wearInCorner } from '../one';
+import { skySvg, type SkyThing } from '../draw-one-more';
+import { strew } from '../one-more';
 import { dyeOf, MIXES, type Mix } from '../plan-one';
 import { openMaking, project } from '../project';
 
@@ -36,6 +40,15 @@ const BOWL_AT = { x: 347 - BOWL.w / 2, y: 158, w: BOWL.w, h: BOWL.h };
 /** The two colours each mix paints on the rainbow before it comes. */
 const STRIPE_OF: Partial<Record<DyeColor, number>> = { orange: 1, green: 3, purple: 5 };
 
+/** What may float in the sky. */
+export const SKY_SHELF = shelf<SkyThing>('sky', [
+  { id: 'star' }, { id: 'cloud' }, { id: 'heart' }, { id: 'balloon', level: 4 }, { id: 'kite', level: 4 }, { id: 'bird', level: 5, trips: 8 }, { id: 'airship', level: 5, trips: 10 },
+]);
+const FINDS = shelf<string>('find', [
+  { id: 'neck.scarf' }, { id: 'neck.bow' }, { id: 'cape.blanket' }, { id: 'cape.skirt' }, { id: 'boots.boots' }, { id: 'hat.sunhat' },
+  { id: 'hat.beret', level: 2 }, { id: 'boots.slippers', level: 3 }, { id: 'hat.tiara', level: 4 }, { id: 'neck.shells', level: 4 }, { id: 'cape.cape', level: 5 }, { id: 'hat.bow', level: 5 },
+]);
+
 const def: ActivityDef = {
   id: 'rainbow',
   track: 'p1',
@@ -43,7 +56,7 @@ const def: ActivityDef = {
 
   async run(ctx) {
     const { root, scope, rng } = ctx;
-    const mixes = rng.sample(MIXES, 2);
+    const mixes = rng.sample(MIXES, ctx.level >= 5 ? 3 : 2);
     const left = !ctx.actor || sideOf(ctx.actor) === 'left';
     const painted: Array<string | null> = Array.from({ length: STRIPES }, () => null);
     let holder: HTMLElement | null = null;
@@ -219,20 +232,45 @@ const def: ActivityDef = {
       await scope.wait(200);
     };
 
-    const find = async (): Promise<void> => {
-      // The rainbow steps back a little and the unicorn walks under it.
-      if (holder) {
+    let back = false;
+    /** The rainbow steps back a little, to make room. */
+    const stepBack = async (): Promise<void> => {
+      if (holder && !back) {
+        back = true;
         const b = archBox(ARCH);
         holder.style.transformOrigin = `${U(ARCH.cx - b.x)} ${U(ARCH.cy - b.y)}`;
         await animate(holder, [{ transform: 'translateY(0) scale(1)' }, { transform: `translateY(${U(-80)}) scale(0.68)` }], { duration: 600, easing: EASE }, scope);
       }
+    };
+
+    // Stars, balloons and kites, wherever she wants them.
+    const sky = async (): Promise<void> => {
+      await stepBack();
+      const reach = ctx.supplies(SKY_SHELF);
+      const kinds = rng.sample(reach, 3);
+      await strew(ctx, box(root, { x: 0, y: 0, w: 694, h: 390 }, 'one-strewn'), {
+        rect: { x: PLAY.x, y: 118, w: PLAY.w, h: 124 },
+        area: [[166, 144], [528, 144], [528, 230], [166, 230]],
+        things: kinds.map(skySvg),
+        size: 48,
+        least: 4,
+        most: 9,
+        onReady: (tiles) => tiles.forEach((t, i) => ctx.somethingNew(SKY_SHELF, kinds[i], t)),
+      });
+    };
+
+    const find = async (): Promise<void> => {
+      // The unicorn walks under it.
+      await stepBack();
       const s = sheet(ctx);
       const dyes = [...new Set(finalColours(painted).map(dyeOf))];
       const pool: DyeColor[] = dyes.length > 1 ? dyes : [...dyes, 'white'];
       const cloth = (i: number, pattern: Parameters<typeof fabric>[1]): ReturnType<typeof fabric> => fabric(pool[i % pool.length], { accent: pool[(i + 2) % pool.length] === pool[i % pool.length] ? 'white' : pool[(i + 2) % pool.length], ...pattern });
       const start = rng.int(0, pool.length - 1);
-      const kinds: Array<[OutfitSlot, string]> = [['neck', 'scarf'], ['neck', 'bow'], ['cape', 'blanket'], ['cape', 'skirt'], ['boots', 'boots'], ['hat', 'sunhat']];
-      const finds = rng.sample(kinds, 3).map(([slot, style], i) => ({ slot, piece: piece(style, cloth(start + i, { pattern: (['stripes', 'waves', 'stars'] as const)[i], texture: 'satin' })) }));
+      const kinds = ctx.supplies(FINDS).map((k) => k.split('.') as [OutfitSlot, string]);
+      const patterns = rng.sample(ctx.supplies(PATTERNS_SHELF).filter((p) => p !== 'plain'), 3);
+      const textures = ctx.supplies(TEXTURES_SHELF).filter((t) => t !== 'cotton');
+      const finds = rng.sample(kinds, 3).map(([slot, style], i) => ({ slot, piece: piece(style, cloth(start + i, { pattern: patterns[i], texture: ctx.level >= 4 ? rng.pick(textures) : 'satin' })) }));
       const wear = (f: (typeof finds)[number]) => ({ [f.slot]: f.piece });
       // She tries it on herself: the small one in the corner has gone on stage.
       void stepAside(ctx);
@@ -252,6 +290,7 @@ const def: ActivityDef = {
     await project(ctx, [
       ...mixes.map((m, i) => ({ id: `mix-${i + 1}`, caption: 'rainbow_mix', icon: potSvg(m.to), run: () => mix(m) })),
       { id: 'paint', caption: 'act_rainbow', icon: rainbowIcon(), run: paintIt },
+      ...(ctx.level >= 4 ? [{ id: 'sky', caption: 'act_rainbow_sky', icon: skySvg('kite'), run: sky }] : []),
       { id: 'find', caption: 'sound_gems_pick', icon: giftSvg('purple'), run: find },
     ]);
     const kept = found as { slot: OutfitSlot; piece: Piece } | null;

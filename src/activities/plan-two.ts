@@ -4,17 +4,25 @@
  * rng in, a plan out. The defs draw it.
  */
 import type { Rng } from '../core/rng';
+import { shelf } from '../core/supplies';
 import type { Curriculum, DyeColor } from '../core/types';
 
 const clampLevel = (level: number): 1 | 2 | 3 => Math.min(3, Math.max(1, Math.round(level) || 1)) as 1 | 2 | 3;
 
 /* ---------- Load the truck: a delivery ---------- */
 
-export type FriendKind = 'rabbit' | 'bear' | 'sheep' | 'pig' | 'hen' | 'cat' | 'frog';
-export type Cargo = 'carrots' | 'hay' | 'parcels' | 'melons' | 'flowers' | 'crates';
-export const FRIENDS: readonly FriendKind[] = ['rabbit', 'bear', 'sheep', 'pig', 'hen', 'cat', 'frog'];
-export const CARGOES: readonly Cargo[] = ['carrots', 'hay', 'parcels', 'melons', 'flowers', 'crates'];
-const FOR: Record<Cargo, FriendKind> = { carrots: 'rabbit', hay: 'sheep', parcels: 'bear', melons: 'pig', flowers: 'hen', crates: 'cat' };
+export type FriendKind = 'rabbit' | 'bear' | 'sheep' | 'pig' | 'hen' | 'cat' | 'frog' | 'panda' | 'mouse' | 'fox';
+export type Cargo = 'carrots' | 'hay' | 'parcels' | 'melons' | 'flowers' | 'crates' | 'apples' | 'books' | 'pumpkins' | 'honey' | 'lamps' | 'balls';
+export const FRIENDS: readonly FriendKind[] = ['rabbit', 'bear', 'sheep', 'pig', 'hen', 'cat', 'frog', 'panda', 'mouse', 'fox'];
+export const CARGO_SHELF = shelf<Cargo>('cargo', [
+  { id: 'carrots' }, { id: 'hay' }, { id: 'parcels' }, { id: 'melons' }, { id: 'flowers' }, { id: 'crates' },
+  { id: 'apples', level: 2, trips: 1 }, { id: 'books', level: 2, trips: 2 }, { id: 'pumpkins', level: 3, trips: 3 }, { id: 'honey', level: 4, trips: 5 }, { id: 'lamps', level: 4, trips: 6 }, { id: 'balls', level: 5, trips: 8 },
+]);
+export const CARGOES: readonly Cargo[] = CARGO_SHELF.items.map((c) => c.id);
+const FOR: Record<Cargo, FriendKind> = { carrots: 'rabbit', hay: 'sheep', parcels: 'bear', melons: 'pig', flowers: 'hen', crates: 'cat', apples: 'fox', books: 'mouse', pumpkins: 'frog', honey: 'bear', lamps: 'cat', balls: 'panda' };
+/** What holds the load on the trailer. */
+export type Cover = 'strap' | 'net' | 'sheet';
+export const COVER_SHELF = shelf<Cover>('cover', [{ id: 'strap' }, { id: 'net', level: 2, trips: 3 }, { id: 'sheet', level: 4, trips: 5 }]);
 
 /** The dock holds this many, so that it stays clear of the step pictures. */
 export const DOCK_MAX = 5;
@@ -25,33 +33,69 @@ export interface Delivery {
   need: number;
   /** How many wait on the dock: at least `need`. */
   onDock: number;
-  /** Who gets how many. Level 3 shares the load between two friends. */
-  drops: Array<{ friend: FriendKind; count: number }>;
+  /** Who gets how many, and of what. Level 3 shares one load between two friends; from level 4 every friend has asked for something else. */
+  drops: Array<{ friend: FriendKind; count: number; cargo: Cargo }>;
+  /** What waits on the dock, one lot after another (never more than DOCK_MAX at once). */
+  lots: Cargo[][];
 }
 
-export function planDelivery(c: Curriculum, level: number, rng: Rng, cargo: Cargo): Delivery {
+export function planDelivery(c: Curriculum, level: number, rng: Rng, cargo: Cargo, known: readonly Cargo[] = CARGOES): Delivery {
   const lvl = clampLevel(level);
+  if (level >= 4) return planBigDelivery(c, level, rng, cargo, known);
   const max = Math.max(1, Math.min(DOCK_MAX, Math.round(c.playerTwo.countMax) || 5));
   const [lo, hi] = lvl === 1 ? [2, 3] : lvl === 2 ? [3, 4] : [4, 5];
   const need = Math.min(max, rng.int(Math.min(lo, max), Math.min(hi, max)));
   const onDock = Math.min(DOCK_MAX, need + rng.int(0, 2));
   const first = FOR[cargo];
-  if (lvl < 3 || need < 2) return { cargo, need, onDock, drops: [{ friend: first, count: need }] };
+  const lots = [Array.from({ length: onDock }, () => cargo)];
+  if (lvl < 3 || need < 2) return { cargo, need, onDock, lots, drops: [{ friend: first, count: need, cargo }] };
   const a = rng.int(1, need - 1);
   const second = rng.pick(FRIENDS.filter((f) => f !== first));
-  return { cargo, need, onDock, drops: [{ friend: first, count: a }, { friend: second, count: need - a }] };
+  return { cargo, need, onDock, lots, drops: [{ friend: first, count: a, cargo }, { friend: second, count: need - a, cargo }] };
+}
+
+/** The most that go on the trailer: two rows of four. */
+export const LOAD_MAX = 8;
+/** A round through the neighbourhood: two friends, or three, each waiting for something of their own. */
+function planBigDelivery(c: Curriculum, level: number, rng: Rng, cargo: Cargo, known: readonly Cargo[]): Delivery {
+  const max = Math.max(1, Math.min(LOAD_MAX, Math.round(c.playerTwo.countMax) || 5));
+  const need = level === 4 ? Math.min(max, rng.int(5, 6)) : Math.min(max, rng.int(6, LOAD_MAX));
+  const stops = Math.min(need, level === 4 ? 2 : 3);
+  const cargoes: Cargo[] = [cargo];
+  const others = rng.shuffle(known);
+  // Another thing for everybody, and somebody else to bring it to.
+  for (const k of others) if (cargoes.length < stops && !cargoes.includes(k) && cargoes.every((x) => FOR[x] !== FOR[k])) cargoes.push(k);
+  const counts = cargoes.map(() => 1);
+  // Shared out one by one, so nobody gets a mountain and somebody else a crumb.
+  for (let left = need - counts.length; left > 0; left -= 1) {
+    const open = counts.map((_, i) => i).filter((i) => counts[i] < Math.ceil(need / counts.length) + 1);
+    counts[rng.pick(open)] += 1;
+  }
+  const drops = cargoes.map((k, i) => ({ friend: FOR[k], count: counts[i], cargo: k }));
+  const all = rng.shuffle(drops.flatMap((d) => Array.from({ length: d.count }, () => d.cargo)));
+  const half = all.length > DOCK_MAX ? Math.ceil(all.length / 2) : all.length;
+  const lots = all.length > half ? [all.slice(0, half), all.slice(half)] : [all];
+  return { cargo, need, onDock: half, drops, lots };
 }
 
 /* ---------- Color garage: one car after another ---------- */
 
-export type CarKind = 'car' | 'van' | 'bus';
-export const CAR_KINDS: readonly CarKind[] = ['car', 'van', 'bus'];
+export type CarKind = 'car' | 'van' | 'bus' | 'pickup' | 'camper' | 'racer' | 'tram';
+export const CAR_SHELF = shelf<CarKind>('garage-car', [{ id: 'car' }, { id: 'van' }, { id: 'bus' }, { id: 'pickup', level: 2, trips: 1 }, { id: 'camper', level: 3, trips: 3 }, { id: 'racer', level: 4, trips: 5 }, { id: 'tram', level: 5, trips: 7 }]);
+export const CAR_KINDS: readonly CarKind[] = CAR_SHELF.items.map((c) => c.id);
 /** The paints in the pots. Any two of them make a new colour. */
 export const POTS: readonly DyeColor[] = ['red', 'yellow', 'blue'];
+/** From level 3 the pots may be softer ones; any two of these make a new colour as well. */
+export const SOFT_POTS: readonly DyeColor[] = ['pink', 'yellow', 'blue'];
+/** What a freshly painted car is decorated with. */
+export type CarDeco = 'star' | 'heart' | 'flower' | 'stripe' | 'dots' | 'wave' | 'rainbow';
+export const DECO_SHELF = shelf<CarDeco>('car-deco', [{ id: 'star' }, { id: 'heart' }, { id: 'flower' }, { id: 'stripe' }, { id: 'dots' }, { id: 'wave', level: 5, trips: 7 }, { id: 'rainbow', level: 5, trips: 9 }]);
+/** Rounds of decorating: none for beginners. */
+export const decoRounds = (level: number): number => Math.max(0, Math.min(2, Math.round(level) - 3));
 
 /** The order the cars come home in, and what each one is: never the same kind twice running. */
-export function planArrivals<T>(doors: readonly T[], rng: Rng): Array<{ color: T; kind: CarKind }> {
-  const kinds = rng.shuffle(CAR_KINDS);
+export function planArrivals<T>(doors: readonly T[], rng: Rng, known: readonly CarKind[] = CAR_KINDS): Array<{ color: T; kind: CarKind }> {
+  const kinds = rng.shuffle(known);
   return rng.shuffle(doors).map((color, i) => ({ color, kind: kinds[i % kinds.length] }));
 }
 
@@ -116,8 +160,9 @@ export interface ToyVehicle {
   nails: number[];
 }
 
-export type VehicleId = 'lorry' | 'camper' | 'train' | 'icevan' | 'digger';
-export const VEHICLE_IDS: readonly VehicleId[] = ['lorry', 'camper', 'train', 'icevan', 'digger'];
+export type VehicleId = 'lorry' | 'camper' | 'train' | 'icevan' | 'digger' | 'bus' | 'crane' | 'castle' | 'ship';
+export const VEHICLE_SHELF = shelf<VehicleId>('toy', [{ id: 'lorry' }, { id: 'camper' }, { id: 'train' }, { id: 'icevan' }, { id: 'digger' }, { id: 'bus', level: 2, trips: 2 }, { id: 'crane', level: 3, trips: 3 }, { id: 'castle', level: 4, trips: 5 }, { id: 'ship', level: 5, trips: 7 }]);
+export const VEHICLE_IDS: readonly VehicleId[] = VEHICLE_SHELF.items.map((v) => v.id);
 
 /** Toy box units: 300 x 150, everything on a plank at y 108..124, wheels standing on y = 148. */
 export const TOY = { w: 300, h: 150, plankY: 108, plankH: 16, ground: 148 } as const;
@@ -178,6 +223,50 @@ export const VEHICLES: Record<VehicleId, ToyVehicle> = {
     wheels: [{ x: 66, r: 24 }, { x: 186, r: 24 }],
     nails: [30, 270],
   },
+  bus: {
+    blocks: [
+      { shape: 'rectangle', x: 104, y: 79, w: 148, h: 58 },
+      { shape: 'square', x: 220, y: 77, w: 62, h: 62, face: true },
+      { shape: 'rectangle', x: 104, y: 37, w: 96, h: 24 },
+      { shape: 'circle', x: 62, y: 76, w: 34, h: 34 },
+      { shape: 'triangle', x: 220, y: 32, w: 60, h: 26 },
+    ],
+    wheels: [{ x: 58, r: 20 }, { x: 146, r: 20 }, { x: 232, r: 20 }],
+    nails: [30, 270],
+  },
+  crane: {
+    blocks: [
+      { shape: 'rectangle', x: 192, y: 92, w: 130, h: 32 },
+      { shape: 'square', x: 86, y: 73, w: 70, h: 70, face: true },
+      { shape: 'rectangle', x: 176, y: 24, w: 84, h: 20 },
+      { shape: 'triangle', x: 96, y: 21, w: 72, h: 32 },
+      { shape: 'circle', x: 208, y: 54, w: 40, h: 40 },
+    ],
+    wheels: [{ x: 66, r: 22 }, { x: 150, r: 22 }, { x: 234, r: 22 }],
+    nails: [30, 270],
+  },
+  castle: {
+    blocks: [
+      { shape: 'rectangle', x: 154, y: 84, w: 98, h: 48 },
+      { shape: 'square', x: 226, y: 75, w: 66, h: 66, face: true },
+      { shape: 'square', x: 80, y: 84, w: 48, h: 48 },
+      { shape: 'triangle', x: 80, y: 42, w: 64, h: 34 },
+      { shape: 'circle', x: 154, y: 42, w: 36, h: 36 },
+    ],
+    wheels: [{ x: 76, r: 24 }, { x: 226, r: 24 }],
+    nails: [30, 270],
+  },
+  ship: {
+    blocks: [
+      { shape: 'rectangle', x: 128, y: 91, w: 150, h: 34 },
+      { shape: 'triangle', x: 236, y: 89, w: 68, h: 38, down: true },
+      { shape: 'triangle', x: 96, y: 39, w: 92, h: 66 },
+      { shape: 'square', x: 178, y: 50, w: 48, h: 48, face: true },
+      { shape: 'circle', x: 178, y: 13, w: 26, h: 26 },
+    ],
+    wheels: [{ x: 74, r: 20 }, { x: 150, r: 20 }, { x: 226, r: 20 }],
+    nails: [30, 270],
+  },
 };
 
 /** The curriculum's shapes that can be drawn, in its order, no repeats (the usual three when there are none). */
@@ -213,7 +302,8 @@ export const looksLike = (a: { shape: BlockShape; w: number }, b: { shape: Block
 /**
  * Level 1: three places, three different shapes. Level 2: four places; two may
  * be one shape in two sizes. Level 3: the same, and a piece in the wrong size
- * that belongs nowhere. A small curriculum simply leaves fewer places empty.
+ * that belongs nowhere. Levels 4 and 5: every place whose piece can be told
+ * from the others, so the toy is built from its bare plank. A small curriculum simply leaves fewer places empty.
  */
 export function planPuzzle(c: Curriculum, level: number, rng: Rng, vehicle: VehicleId): Puzzle {
   const lvl = clampLevel(level);
@@ -221,7 +311,7 @@ export function planPuzzle(c: Curriculum, level: number, rng: Rng, vehicle: Vehi
   const v = VEHICLES[vehicle];
   const order = rng.shuffle(v.blocks.map((_, i) => i).filter((i) => allowed.includes(v.blocks[i].shape)));
   const holes: number[] = [];
-  const want = lvl === 1 ? 3 : 4;
+  const want = lvl === 1 ? 3 : level >= 4 ? 5 : 4;
   const take = (ok: (b: Block) => boolean): void => {
     for (const i of order) if (holes.length < want && !holes.includes(i) && ok(v.blocks[i])) holes.push(i);
   };
@@ -246,19 +336,35 @@ export function planPuzzle(c: Curriculum, level: number, rng: Rng, vehicle: Vehi
 
 /* ---------- Dump it: the hill and what goes on it ---------- */
 
-export type HillForm = 'round' | 'twin' | 'mountain' | 'castle';
-export const HILL_FORMS: readonly HillForm[] = ['round', 'twin', 'mountain', 'castle'];
-export type Topper = 'flag' | 'tree' | 'flower' | 'windmill' | 'lantern' | 'house' | 'duck' | 'balloon';
-export const TOPPERS: readonly Topper[] = ['flag', 'tree', 'flower', 'windmill', 'lantern', 'house', 'duck', 'balloon'];
+export type HillForm = 'round' | 'twin' | 'mountain' | 'castle' | 'steps' | 'arch' | 'swirl';
+export const HILL_SHELF = shelf<HillForm>('hill', [{ id: 'round' }, { id: 'twin' }, { id: 'mountain' }, { id: 'castle' }, { id: 'steps', level: 3, trips: 3 }, { id: 'arch', level: 4, trips: 5 }, { id: 'swirl', level: 5, trips: 7 }]);
+export const HILL_FORMS: readonly HillForm[] = HILL_SHELF.items.map((h) => h.id);
+export type Topper = 'flag' | 'tree' | 'flower' | 'windmill' | 'lantern' | 'house' | 'duck' | 'balloon' | 'kite' | 'snowman' | 'lighthouse' | 'rocket' | 'swing';
+export const TOPPER_SHELF = shelf<Topper>('topper', [
+  { id: 'flag' }, { id: 'tree' }, { id: 'flower' }, { id: 'windmill' }, { id: 'lantern' }, { id: 'house' }, { id: 'duck' }, { id: 'balloon' },
+  { id: 'kite', level: 2, trips: 2 }, { id: 'snowman', level: 3, trips: 3 }, { id: 'swing', level: 3, trips: 4 }, { id: 'lighthouse', level: 4, trips: 5 }, { id: 'rocket', level: 5, trips: 7 },
+]);
+export const TOPPERS: readonly Topper[] = TOPPER_SHELF.items.map((t) => t.id);
+/** What the truck brings. Each is kept as a dye, so the hill at home has its colour too. */
+export type Earth = 'soil' | 'sand' | 'snow' | 'pebbles' | 'confetti';
+export const EARTH_SHELF = shelf<Earth>('earth', [{ id: 'soil' }, { id: 'sand' }, { id: 'snow', level: 2, trips: 2 }, { id: 'pebbles', level: 3, trips: 4 }, { id: 'confetti', level: 5, trips: 6 }]);
+export const EARTH_DYE: Record<Earth, DyeColor> = { soil: 'brown', sand: 'yellow', snow: 'white', pebbles: 'silver', confetti: 'pink' };
+/** From level 4 something is sown on the hill and watered. */
+export const BLOOM_DYES: readonly DyeColor[] = ['pink', 'yellow', 'purple', 'aqua', 'orange'];
 
 /** How many things stand on the hill, and how many there are to pick from. */
 export const TOPPER_PLACES = 3;
-export const planToppers = (rng: Rng): Topper[] => rng.shuffle(TOPPERS).slice(0, TOPPER_PLACES + 1);
+export const planToppers = (rng: Rng, known: readonly Topper[] = TOPPERS): Topper[] => rng.shuffle(known).slice(0, TOPPER_PLACES + 1);
 /** Scoops until the truck is full. */
 export const scoopsFor = (level: number): number => 2 + clampLevel(level);
 
 /* ---------- Car wash ---------- */
 
-export type Dirt = 'mud' | 'dust' | 'paint';
-export const DIRTS: readonly Dirt[] = ['mud', 'dust', 'paint'];
-export type DryWith = 'cloth' | 'fan';
+export type Dirt = 'mud' | 'dust' | 'paint' | 'leaves' | 'jam' | 'glitter';
+export const DIRT_SHELF = shelf<Dirt>('dirt', [{ id: 'mud' }, { id: 'dust' }, { id: 'paint' }, { id: 'leaves', level: 2, trips: 2 }, { id: 'jam', level: 3, trips: 4 }, { id: 'glitter', level: 5, trips: 6 }]);
+export const DIRTS: readonly Dirt[] = DIRT_SHELF.items.map((d) => d.id);
+export type DryWith = 'cloth' | 'fan' | 'sun';
+export const DRY_SHELF = shelf<DryWith>('dry', [{ id: 'cloth' }, { id: 'fan' }, { id: 'sun', level: 3, trips: 3 }]);
+/** What the foam is like: a plain heap, or a heap with stars, hearts or flowers in it. */
+export type Foam = 'plain' | 'stars' | 'hearts' | 'flowers' | 'curls';
+export const FOAM_SHELF = shelf<Foam>('foam', [{ id: 'plain' }, { id: 'stars', level: 2, trips: 1 }, { id: 'hearts', level: 3, trips: 2 }, { id: 'curls', level: 4, trips: 4 }, { id: 'flowers', level: 5, trips: 6 }]);

@@ -190,11 +190,17 @@ describe('who starts next', () => {
     expect(p.nextStarter).toBe('p1');
   });
 
+  it('a trip is remembered as the latest visit to its place', () => {
+    let p = progress();
+    for (const place of ['farm', 'valley', 'farm'] as const) p = recordTripStarted(p, makePlan({ place, solo: 'p1' }));
+    expect(p.places).toEqual(['valley', 'farm']);
+  });
+
   it('a solo ride leaves the order alone', () => {
     for (const rider of ['p1', 'p2'] as const) {
       for (const firstRoller of ['p1', 'p2'] as const) {
         const before = progress({ nextStarter: 'p2' });
-        expect(recordTripStarted(before, makePlan({ solo: rider, firstRoller }))).toBe(before);
+        expect(recordTripStarted(before, makePlan({ solo: rider, firstRoller })).nextStarter).toBe('p2');
       }
     }
   });

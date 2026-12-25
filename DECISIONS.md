@@ -191,3 +191,44 @@ Calls made where the brief left room, each made for a calm ten minutes that two 
 146. **The menu says "Stop or change players."** "Go to the start" sat beside "Start again" and read like the same thing.
 147. **Opening the menu takes away the one that is still fading.** The open menu stops the game clock, and the fading one with it, so quick taps could leave two or three dim layers behind each other.
 148. **Easier hands make a trip a little shorter, and that is accepted for now.** With three steps for a screw, one scripted child-paced trip took 6.9 minutes (129 has 7.2 to 8.3 from before). More places and games are the answer, not more turns of a screw.
+
+## Added for the five places
+
+149. **A place is chosen on a map of pictures, after who is playing.** One picture glows, so a tap on the big bright thing is always enough. The order (who, where, belts) lets every step be taken back one at a time.
+150. **What is not open yet is a cloud, and nothing says when it will be.** Snow opens with the first finished trip and the city with the second, so something new comes at the end of two sittings, and every family sees all five soon. Trips finished before there were places count.
+151. **The place that has just opened glows first**, before other places not seen yet: what was shown at the end of a trip is what comes next. After that, the one left out longest.
+152. **Home is the same house from everywhere**, and the road always begins and ends at the same two points. What was made stands in the same yard whichever way one came.
+153. **Six stops: two each, one done together, then the breath.** The game done together comes fifth, when both have had their own turns, and the breath stays last, near the house. The road is 24-27 spaces with 10-13 rolls, so there are still one or two turns between stops.
+154. **A trip saved with five stops finishes with five stops.** It is not stretched: the rail and the roof show as many stars as the trip has.
+155. **Every def names its own places.** The list is in the game's file and not in the place's, so that new games never meet in one file. A special stop is met only in its places; that is what makes going there worth it.
+156. **Making grows by playing, learning by succeeding.** A delight has nothing to get wrong, so it opens up by visits and by trips (the numbers are in 164). Learning stops keep the old rule (some alone up, two with help down) with five levels instead of three. Old levels 1 to 3 stay what they were, and old delights start from the visits that are remembered.
+157. **Things come into reach by a level or by finished trips, whichever is first**, so a child who always meets different games still finds new cloth and tools. A new thing sparkles once. What is still to come is never shown.
+158. **Two jobs side by side get two complete halves**, each with its own help. That is why neither child can hold the other up, and why nobody has to do anything special for a child who only watches.
+159. **Games done together stand in golden light** of their own (`backdropSvg`), so the fifth stop feels like the end of the afternoon in every place.
+160. **At the end "go on" is the big picture and the other two are smaller.** All of them come after the goodnight, and with no tap the house still goes on resting.
+161. **The test matrix picks its own seeds** so that every def on disk is played, and wrong-first where it has wrong answers. Written-down seeds would have to be found again with every new game.
+162. **Six stops bring a scripted child-paced trip to 7.8-8.4 minutes** on a fresh save, with the title about 8.1-8.7. That is inside what was asked for without padding (129 still holds), and it grows with the levels.
+163. **A place's own stop comes at once to a child who has not met it, then takes its turn.** When every child had to have one on every trip, those stops took player one's only delight star and pushed the dressing and making games out. Now the trip as a whole holds one, and a stop left out for ten of a player's stops counts as a favourite. In 200 simulated runs of ten two-player trips every new game was met, and no stop was missed in more than 1% of runs.
+164. **Levels come sooner: one per visit, or by finished trips (2, 5, 9, 14), whichever is further.** Levels 4 and 5 used to be 20 to 30 trips away. A first visit still opens at 3 at most. Learning steps up after two alone instead of three. This replaces the numbers in 156.
+165. **Free making inside a learning stop grows with the trips** (`ctx.making`), also when the letters or sums stay where they are.
+166. **School style lets a special stop in.** Going to the farm has to mean the farm, whatever the style. The panel says so.
+167. **A phone call loses nothing.** Every new game keeps a draft, the games done together one for each half.
+168. **What was made is shown for variety, not only the newest.** Seven things at home and four on the board: the newest of each game, some from both players, and older ones take turns. At home a tap makes one hop, so there is something quiet to do beside the goodnight.
+169. **Home keeps its house and changes its land.** Snow, sea, fields, city lights or the valley lie round the same house, so having been somewhere lasts to the end.
+170. **The praise is drawn from a few lines about time, care and teamwork**, never the same twice running. "You kept trying." is kept for when there was help.
+171. **The result stays for the praise.** The tractor stops in the doorway, the mended vehicle on its mat, the cars in lit garages, the unicorn in its crown.
+172. **Games done together are made in a room** with one end in each child's colour, and each half has its own strip of steps. Floating on a meadow, nothing said whose half was whose.
+173. **A trip may take about 11 minutes once the projects have grown.** The turns are what the children share, and the longer projects are what makes it richer; neither is cut for the sake of a minute.
+174. **The valley keeps no stop of its own.** It is the road everybody knows, and the planner brings the new everywhere stops there first.
+175. **Levels 4 and 5 add a kind of step, not a harder question**: a string of lights with real hooks in the room, painted cheeks in the salon, buds that open under a spray in the flower studio, scenes, scattering and trims in the older games. In print-shop a longer pattern shows one whole repeat before the first gap; deliveries stay at eight things or fewer.
+176. **What moves in a place is at most two small sprites**, slower towards home. The tram runs on a bridge far behind the road, and the lighthouse glows instead of sweeping: a beam would be the liveliest thing on a calm evening board. Farm, seaside and city have their own dusk so that straw and sand do not turn brown.
+177. **The big machines grow by parts and kinds of job, never by less help** (`big-fix.ts`). A pipe locks once it is right and water runs through it at once; a gear turns only when it is joined to the motor. Painting the boat is nobody's business but the painter's.
+178. **The ground at the digger site is cut open**, so the hole and the coloured layers stay in sight, and the arm always reaches the lump that was touched. A rebuilt thing replaces the last of its kind.
+179. **On the railway any track fits any gap.** Only the next wagon can be wrong, and the picture stays up for it. Every tap in the ride puffs, and while the train comes home a tap blows the whistle.
+180. **Snow is cleared forwards only**, whichever way the finger goes, and the keepsake is a snow globe, which makes sense on the lawn of any place.
+181. **What is cut out is what is worn.** The tailor uses the outlines of `art/friends.ts` and `art/wear.ts`; if those change, the copies in `draw-tailor.ts` follow. Stitches show on the table only, because a saved garment has no place for them.
+182. **Every jewel colour is also its own shape**, and beads fill the string from the charm outwards in any order.
+183. **Little things go exactly where the finger lands** and move over only so as not to cover each other or a face. When there is no more room the oldest makes way.
+184. **A new swatch waits in the hand after every part until the child picks one**, then that one stays. Quick tapping gives a lively result and choosing is respected.
+185. **The player's own unicorn is always one of the guests** in the salon, and its new colours become its mane on the road. The picture at the end has a gold frame and no flash; pigtails get a wider one.
+186. **Saved things are small coded words** (40 characters at most) and a few pieces, one of which stands for the whole. A word that cannot be read draws nothing.

@@ -9,6 +9,8 @@
  *   ?crown=gold|flowers|stars         the unicorn wears a crown as in saves from before the outfit studio
  *   ?ride1=blossom|starlight|sunny  ?ride2=dump|fire|tow
  *   ?tree=0..12                       that many pieces of the treehouse
+ *   ?made=1                           with ?tree: one of everything the games leave on the lawn
+ *   ?place=farm|seaside|snow|city     the land around the house
  *   ?keepsakes=1                      every keepsake slot filled
  *   ?picker=p1|p2|both                open the ride picker(s) over a plain field
  *   ?portrait=1                       mount the portrait overlay (use an upright viewport)
@@ -23,12 +25,13 @@ import { el, U } from '../src/core/dom';
 import { makeRng } from '../src/core/rng';
 import { stage } from '../src/core/stage';
 import { Scope } from '../src/core/time';
-import type { CrownKind, Keepsake, KeepsakeKind, PlayerId, TripDecor, TruckKind, UnicornLook, Who } from '../src/core/types';
+import type { CrownKind, Keepsake, KeepsakeKind, PlaceId, PlayerId, TripDecor, TruckKind, UnicornLook, Who } from '../src/core/types';
 import { createArrivalScene, type ArrivalBeat, type ArrivalStep } from '../src/scenes/arrival';
 import { mountPortraitOverlay } from '../src/scenes/portrait';
 import { closeRidePickers, openRidePicker } from '../src/scenes/ride-picker';
 import { sideOf, state } from '../src/state';
 import { ZONES, type Rect } from '../src/world/layout';
+import { SAMPLE_MADE } from './sample-made';
 import { sampleTree } from './sample-tree';
 
 const q = new URLSearchParams(location.search);
@@ -53,7 +56,7 @@ function setUp(): void {
     keepsakes,
   };
   if (q.has('tree')) {
-    const pieces = sampleTree(makeRng(3), Number(q.get('tree')));
+    const pieces = [...sampleTree(makeRng(3), Number(q.get('tree'))), ...(q.get('made') === '1' ? SAMPLE_MADE : [])];
     state.progress = { ...state.progress, creations: { ...state.progress.creations, home: { pieces } } };
   }
   // boot() reads this setting and sets motion.reduced and the reduce-motion class from it.
@@ -116,6 +119,7 @@ async function arrival(scope: Scope): Promise<void> {
   const beats: string[] = [];
   const scene = createArrivalScene(scope, {
     decor,
+    place: oneOf<PlaceId>('place', ['valley', 'farm', 'seaside', 'snow', 'city']) ?? undefined,
     onBeat(beat) {
       beats.push(beat);
       document.documentElement.dataset.beats = beats.join(' ');

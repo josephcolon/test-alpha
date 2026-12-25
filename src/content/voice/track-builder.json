@@ -1,0 +1,7 @@
+[
+  { "id": "act_track_builder", "text": "Lay the track.", "when": "The railway: any piece fits any place." },
+  { "id": "act_track_builder_pins", "text": "Hammer in the pins.", "when": "The railway: hammer a pin where the pieces meet." },
+  { "id": "act_track_builder_wagons", "text": "Which wagon comes next?", "when": "The railway: couple the wagons as in the picture." },
+  { "id": "act_track_builder_load", "text": "Load the wagons.", "when": "The railway: put something in every wagon." },
+  { "id": "act_track_builder_go", "text": "Off goes the train!", "when": "The railway: send the train over the line." }
+]

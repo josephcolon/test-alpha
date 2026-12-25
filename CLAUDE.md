@@ -1,6 +1,6 @@
 # Road Home: working rules
 
-Road Home is a calm, cooperative board game for two small players sharing one phone held sideways. Lina rides a unicorn (player one track: letters, words, sums). Jojo drives a truck (player two track: colours, shapes, counting, his printed name). They travel as one convoy along a winding road to their house, taking turns to roll and hop, stopping at five stars for little projects. They always arrive, together. Nobody can lose and there is no score.
+Road Home is a calm, cooperative board game for two small players sharing one phone held sideways. Lina rides a unicorn (player one track: letters, words, sums). Jojo drives a truck (player two track: colours, shapes, counting, his printed name). They travel as one convoy along a winding road to their house, through one of five places chosen on a picture map (valley, farm, seaside, snow, city), taking turns to roll and hop, stopping at six stars for little projects: four of their own, one done together, then a shared breath. They always arrive, together, and may go on to another place. Nobody can lose and there is no score.
 
 The game has one job: **a calm ten minutes that two tired children can share without fighting.** They clash when bored or competing and get along when each has their own job inside one shared goal. Every choice serves that. One player may also ride alone: then the whole trip is theirs and the friend comes along as company (never a robot that takes turns). Read `PLAN.md` for the architecture and `DECISIONS.md` for calls already made (add to it when you make a new one).
 
@@ -18,9 +18,14 @@ The game has one job: **a calm ten minutes that two tired children can share wit
 
 ## Depth (what a stop is)
 
-- **A stop is a little project**: a beginning, middle and end, 3 to 6 satisfying steps, about 30 to 60 seconds at a child's pace, ending with the result being used or shown off. A whole trip is about 8 to 10 minutes.
+- **A stop is a little project**: a beginning, middle and end, 3 to 6 satisfying steps, about 30 to 60 seconds at a child's pace, ending with the result being used or shown off. A whole trip is about 8 to 10 minutes, up to about 11 when the projects have grown.
 - **Toys, not quizzes.** The fun is in the direct feel of the thing. Learning sits inside the job (count the bolts, match the shape, mix the paint), never in front of it. Making is open-ended: nobody judges the result.
 - **Things last.** What a child makes is saved at once, kept across trips, and seen again on the board, in the stops, on the title and at home (`Creations`, PLAN 3.8).
+- **Everything grows, quietly.** Every game has five levels (`ctx.level`, and `ctx.making` for the free-making steps of a learning stop): more parts, tools, cloths and steps, never less help and never a sign of a level on the screen. What is not here yet is never shown as locked; a place that is not open is a soft cloud.
+- **Places have their own stops.** A def with `places` is met only there; everything else is met everywhere (PLAN 3.11).
+- **Done together is never a race.** Both halves can be worked at once, neither waits, and nothing shows who was first (PLAN 3.13).
+- **The result stays on the stage for the praise.** A stop that keeps nothing for later still ends with what was made in sight.
+- **A project that takes several steps keeps a draft** (`project(..., { draft })`), so a phone call loses nothing.
 - **Every trip differs.** Each activity draws its job, parts, colours and layout with `ctx.draw` and `ctx.rng`, and does not repeat the last ones.
 - **The waiting child has a small job.** Tapping their own character in the corner helps in a visible, harmless way. It never finishes the owner's step, takes a turn or changes the owner's choices, and there is no helper button on a solo ride.
 - Original work only: never recreate the screens, characters, names or levels of an existing app.

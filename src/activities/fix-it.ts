@@ -3,13 +3,13 @@
  *
  *   openShop(ctx, ...)   the garage; the visitor rolls in, tired; the broken place comes close
  *   shop.*               the close-up bench, the tray, parts that fly to their places
- *   shop.finish(...)     the visitor wakes up glad, tries the mended part and drives off
+ *   shop.finish(...)     the visitor wakes up glad, tries the mended part and stays for the praise
  *
  * Kit rules apply (hands.ts, project.ts). Buttons live on `ctx.root`; the
  * pictures behind them live on the bench, in the same root units.
  */
 import './fix-it.css';
-import { DYE } from '../art';
+import { DYE, dyeSvg } from '../art';
 import { audio } from '../audio';
 import { animate, EASE, EASE_OUT, motion } from '../core/anim';
 import { el, U } from '../core/dom';
@@ -35,12 +35,16 @@ import {
   type Tone,
   type VisitorLook,
 } from './draw-fix-it';
-import { lately, planTools, type Level, type Option, type Reward, type Tool, type Visitor } from './fix-it-plan';
+import { lately, planFinishes, planTools, type Finish, type Level, type Option, type Reward, type Tool, type Visitor } from './fix-it-plan';
 import { boltHeadSvg, hammerSvg, screwHeadSvg, TOOL_PICTURES } from './hands-art';
-import { tapButton, type Handy } from './hands';
+import { makeRegion, makeRub, makeSwatch, paintRegions, tapButton, workAll, type Handy } from './hands';
 import { tuneSvg } from './helping';
-import { box, choice, chooseOne, CORNERS, progressed, stepAside, type ActivityCtx, type ActivityOutcome, type Point } from './kit';
-import type { Step } from './project';
+import { box, choice, chooseOne, CORNERS, PLAY, progressed, row, stepAside, type ActivityCtx, type ActivityOutcome, type Point } from './kit';
+import { carDecoSvg } from './draw-two';
+import { pickOneOf } from './together-parts';
+import { DECO_SHELF } from './plan-two';
+import { COLOURS } from '../core/supplies';
+import { openMaking, type Step } from './project';
 
 export type Trouble = 'wheel' | 'panel' | 'lamp' | 'bumper';
 
@@ -91,6 +95,8 @@ export interface Shop {
   adopt(els: readonly HTMLElement[], into?: HTMLElement): void;
   /** The cart's wheels wear the flower that was picked. */
   flower(c: DyeColor): void;
+  /** Something the visitor wears on its side from now on. */
+  wear(markup: string): void;
   /** What the waiting player hands over from now on. */
   gift(markup: string): void;
   finish(fix: { test?: 'drive' | 'light' | 'work'; reward?: Reward | null }): Promise<ActivityOutcome | void>;
@@ -114,7 +120,7 @@ const ASIDE = { dx: -103, k: 0.8 } as const;
 const MID: Point = { x: BENCH.x + BENCH.w / 2, y: BENCH.y + BENCH.h / 2 };
 
 /** A visitor's picture, or the part of it with the face. */
-function visitorArt(ctx: ActivityCtx, v: Visitor, crop = false, more: { flower?: DyeColor; flat?: boolean } = {}): string {
+function visitorArt(ctx: ActivityCtx, v: Visitor, crop = false, more: { flower?: DyeColor; flat?: boolean; track?: boolean } = {}): string {
   const look = LOOKS[v];
   if (v !== 'truck') return visitorSvg(v, { ...more, viewBox: crop ? look.face : undefined });
   const art = characterSvg('p2', { decor: ctx.req.decor, photo: !crop });
@@ -124,7 +130,7 @@ function visitorArt(ctx: ActivityCtx, v: Visitor, crop = false, more: { flower?:
 
 const GROUND = 336;
 
-export async function openShop(ctx: ActivityCtx, visitor: Visitor, trouble: Trouble, flat = false): Promise<Shop> {
+export async function openShop(ctx: ActivityCtx, visitor: Visitor, trouble: Trouble, flat = false, track = false): Promise<Shop> {
   const { root, scope } = ctx;
   const look: VisitorLook = LOOKS[visitor];
   const t = visitor === 'truck' ? truckTone() : VISITOR_TONE[visitor];
@@ -138,7 +144,7 @@ export async function openShop(ctx: ActivityCtx, visitor: Visitor, trouble: Trou
     if (side === 'left') (backdrop as HTMLElement).style.transform = 'scaleX(-1)';
   }
   // The player's own truck is the visitor: then it is not in the corner as well.
-  let comeBack = visitor === 'truck' ? stepAside(ctx) : null;
+  const aside = visitor === 'truck' ? stepAside(ctx) : null;
   const photos = el('div', { class: 'fix-layer' });
   const wide = visitor === 'truck' ? 236 : 316;
   const k = wide / look.w;
@@ -149,7 +155,7 @@ export async function openShop(ctx: ActivityCtx, visitor: Visitor, trouble: Trou
   const photoAt = (i: number): Rect => ({ x: 206 + i * 74, y: 118, w: 60, h: 52 });
   before.forEach((v, i) => box(photos, photoAt(i), 'fix-photo', photoSvg(visitorArt(ctx, v))));
 
-  const holder = box(front, at, 'fix-visitor-holder is-asleep is-rolling', visitorArt(ctx, visitor, false, { flat }));
+  const holder = box(front, at, 'fix-visitor-holder is-asleep is-rolling', visitorArt(ctx, visitor, false, { flat, track }));
   const spot = look[trouble];
   const spotAt: Point = { x: at.x + spot.x * k, y: at.y + spot.y * k };
 
@@ -207,6 +213,13 @@ export async function openShop(ctx: ActivityCtx, visitor: Visitor, trouble: Trou
   let opened = false;
   let isAside = false;
   let flower: DyeColor | undefined;
+  let worn = '';
+  /** The visitor as it is now, with whatever was put on its side. */
+  const dressed = (more: { flower?: DyeColor; flat?: boolean } = {}): string => {
+    if (!worn) return visitorArt(ctx, visitor, false, { track, ...more });
+    const half = look.panel.r * k * 0.8;
+    return `${visitorArt(ctx, visitor, false, { track, ...more })}<div class="fix-worn" style="left:${U(look.panel.x * k - half)};top:${U(look.panel.y * k - half)};width:${U(half * 2)};height:${U(half * 2)}">${worn}</div>`;
+  };
   let left: HTMLElement[] = [];
   let tray: HTMLElement | null = null;
   const wake = (): void => face.classList.remove('is-asleep');
@@ -291,7 +304,10 @@ export async function openShop(ctx: ActivityCtx, visitor: Visitor, trouble: Trou
     },
     flower(c) {
       flower = c;
-      holder.innerHTML = visitorArt(ctx, visitor, false, { flower: c });
+      holder.innerHTML = dressed({ flower: c });
+    },
+    wear(markup) {
+      worn = markup;
     },
     gift(markup) {
       gift = markup;
@@ -303,8 +319,8 @@ export async function openShop(ctx: ActivityCtx, visitor: Visitor, trouble: Trou
       // The stage belongs to the visitor now.
       const steps = root.querySelector('.act-steps');
       if (steps) void animate(steps, [{ opacity: 1 }, { opacity: 0 }], { duration: 400 }, scope);
-      comeBack ??= stepAside(ctx);
-      if (flat) holder.innerHTML = visitorArt(ctx, visitor);
+      if (!aside) void stepAside(ctx);
+      if (flat || worn) holder.innerHTML = dressed({ flower });
       holder.classList.remove('is-asleep');
       holder.classList.add('is-glad');
       void animate(face, [{ opacity: 1 }, { opacity: 0 }], { duration: 400 }, scope);
@@ -326,22 +342,22 @@ export async function openShop(ctx: ActivityCtx, visitor: Visitor, trouble: Trou
       if (reward) {
         ctx.keep({ truck: { [reward.slot]: reward.piece } });
         ctx.caption('fixit_new_part');
-        holder.innerHTML = visitorArt(ctx, visitor);
+        holder.innerHTML = dressed();
         audio.sfx('star');
         ctx.sparkles({ x: at.x + at.w * 0.6, y: at.y + at.h * 0.35 }, 8);
         await bounce(holder, scope, 1);
         await scope.wait(900);
       }
-      // Its picture goes up on the wall, and away it drives.
-      const frame = box(photos, photoAt(before.length), 'fix-photo', photoSvg(visitorArt(ctx, visitor, false, { flower })));
+      // Its picture goes up on the wall; it rolls back onto its mat and is there, mended, for the praise.
+      const frame = box(photos, photoAt(before.length), 'fix-photo', photoSvg(visitorArt(ctx, visitor, false, { flower, track })));
       void popIn(frame, scope, 460);
       audio.sfx('pop');
       await scope.wait(360);
       audio.sfx('go');
       holder.classList.add('is-rolling');
-      const start = test === 'drive' && !motion.reduced ? -46 : 0;
-      await animate(holder, motion.reduced ? [{ opacity: 1 }, { opacity: 0 }] : [{ transform: `translateX(${U(start)})` }, { transform: `translateX(${U(640)})` }], { duration: motion.reduced ? 500 : 1900, easing: 'cubic-bezier(0.5, 0, 0.8, 0.7)' }, scope);
-      await comeBack();
+      if (test === 'drive' && !motion.reduced) await animate(holder, [{ transform: `translateX(${U(-46)})` }, { transform: 'translateX(0)' }], { duration: 700, easing: EASE }, scope);
+      holder.classList.remove('is-rolling');
+      await bounce(holder, scope, 1);
       if (reward) return { creations: { truck: { [reward.slot]: reward.piece } } };
     },
   };
@@ -387,6 +403,85 @@ export function toolStep(ctx: ActivityCtx, shop: Shop, need: 'spanner' | 'driver
       await shop.aside(false);
     },
   };
+}
+
+/** The side of the visitor, close up: a panel to polish, paint or stick something on. */
+const panelSvg = (t: Tone, body = ''): string => `<rect x="172" y="142" width="350" height="206" rx="34" fill="${t.deep}"/><rect x="172" y="136" width="350" height="206" rx="34" fill="${t.light}"/><rect x="194" y="146" width="306" height="10" rx="5" fill="#ffffff" opacity="0.6"/>${body}`;
+/** Three soft bands of colour, viewBox 0 0 60 60. */
+const bandsSvg = (c: readonly DyeColor[]): string => `<svg viewBox="0 0 60 60">${c.map((d, i) => `<rect x="${3 + i * 18.5}" y="4" width="17" height="52" rx="8" fill="${DYE[d]}"/>`).join('')}</svg>`;
+
+/** The last touches a repair gets from level 4 on: polish, a sticker or painted stripes, which the visitor then wears. */
+export function finishSteps(ctx: ActivityCtx, shop: Shop, words: { sticker: string; before: number }): Step[] {
+  const { root, scope } = ctx;
+  const start = (body = ''): void => {
+    shop.tidy();
+    shop.draw('plain', panelSvg(shop.tone, body));
+  };
+  const make: Record<Finish, () => Step> = {
+    wax: () => ({
+      id: 'wax',
+      caption: 'fixit_wipe',
+      icon: TOOL_PICTURES.cloth(),
+      async run() {
+        start();
+        shop.gift(TOOL_PICTURES.cloth());
+        const spots = ctx.rng.sample([[74, 66], [176, 58], [282, 68], [116, 150], [232, 154], [310, 146]] as const, 4).map(([x, y]) => ({ x, y, r: 34 }));
+        const rub = makeRub(ctx, root, { rect: { x: 160, y: 132, w: 374, h: 216 }, spots, passes: 1, look: 'dust', tool: 'cloth' });
+        await workAll(ctx, [rub]);
+        rub.el.remove();
+        ctx.sparkles({ x: 347, y: 220 }, 8);
+        await scope.wait(500);
+      },
+    }),
+    sticker: () => ({
+      id: 'sticker',
+      caption: words.sticker,
+      icon: carDecoSvg('star').replace('<svg', '<svg style="background:#8fc4f0;border-radius:30%"'),
+      async run() {
+        const kinds = ctx.rng.sample(ctx.supplies(DECO_SHELF), 3);
+        start('<rect x="198" y="168" width="140" height="140" rx="30" fill="#ffffff" opacity="0.45"/>');
+        const at = (i: number): Rect => [{ x: 356, y: 142, w: 84, h: 84 }, { x: 460, y: 142, w: 84, h: 84 }, { x: 408, y: 252, w: 84, h: 84 }][i];
+        const got = await pickOneOf(ctx, kinds.map((d, i) => ({ rect: at(i), markup: `<div class="fix-sticker" style="background:${shop.tone.deep}">${carDecoSvg(d)}</div>`, to: { x: 206, y: 176, w: 124, h: 124 } })), { keep: true });
+        shop.wear(carDecoSvg(kinds[got.index]));
+        shop.gift(carDecoSvg(kinds[got.index]));
+        ctx.sparkles({ x: 268, y: 238 }, 6);
+        await scope.wait(500);
+      },
+    }),
+    stripes: () => ({
+      id: 'stripes',
+      caption: 'your_way',
+      icon: TOOL_PICTURES.brush(),
+      async run() {
+        start();
+        shop.gift(TOOL_PICTURES.brush());
+        const paints = ctx.rng.sample(ctx.supplies(COLOURS).filter((c) => c !== 'white' && c !== 'brown'), 4);
+        const bands: DyeColor[] = ['white', 'white', 'white'];
+        const rects = [0, 1, 2].map((i): Rect => ({ x: 158 + i * 98, y: 228, w: 88, h: 112 }));
+        const layers = rects.map((r) => shop.layer(r, ''));
+        const show = (i: number): void => {
+          layers[i].innerHTML = `<div class="fix-band" style="background:${DYE[bands[i]]}"></div>`;
+        };
+        rects.forEach((_, i) => show(i));
+        const swatches = row(PLAY, 4, 80, 20, 134).map((r, i) => ({ el: makeSwatch(root, r, dyeSvg(paints[i])), value: paints[i] }));
+        for (const s of swatches) void popIn(s.el, scope, 420);
+        const making = openMaking(ctx, { ready: () => painter.full(), next: () => painter.next() });
+        const regions = rects.map((r, i) => ({
+          el: makeRegion(root, r),
+          paint(c: DyeColor) {
+            bands[i] = c;
+            show(i);
+            void animate(layers[i], [{ opacity: 0.3 }, { opacity: 1 }], { duration: 320 }, scope);
+          },
+        }));
+        const painter = paintRegions<DyeColor>(ctx, making.scope, making.touch, { swatches, regions });
+        await making.finished;
+        for (const x of [...regions, ...swatches]) x.el.remove();
+        shop.wear(bandsSvg(bands));
+      },
+    }),
+  };
+  return planFinishes(ctx.making, ctx.rng.fork('finish')).slice(0, Math.max(1, 7 - words.before)).map((f) => make[f]());
 }
 
 /** Something bent to tap flat with the hammer. Works with `workAll` like the kit's own tools. */

@@ -1,0 +1,17 @@
+[
+  {
+    "id": "act_fix_it_panel_wires",
+    "text": "Plug the wires in.",
+    "when": "Fix-it shop, loose wires: every plug to its own colour."
+  },
+  {
+    "id": "act_fix_it_panel_dial",
+    "text": "Turn it on.",
+    "when": "Fix-it shop, loose wires: the big dial."
+  },
+  {
+    "id": "act_fix_it_panel_sticker",
+    "text": "Choose a sticker.",
+    "when": "Fix-it shop, panels, from level 4: a sticker to finish with."
+  }
+]

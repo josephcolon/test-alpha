@@ -3,17 +3,22 @@
  * Player two parks the truck, player one walks the unicorn to its stable, the
  * stars settle over the roof. Each step waits a while for its player and then
  * goes ahead by itself; nothing here can be done wrong. A lone rider does both.
- * After "all done" two pictures come up: another trip, or a change of players.
+ * After "all done" come the pictures of what next: on to another place (the big
+ * one, glowing), here again, or a change of players. If a place has just come
+ * out of its clouds, that is shown first.
  */
 import { audio } from '../audio';
 import { el } from '../core/dom';
 import { onTap } from '../core/input';
 import { stage } from '../core/stage';
 import { clock, type Scope } from '../core/time';
+import { line } from '../content/lines';
 import { other, type GameState, type PlayerId, type Who } from '../core/types';
 import { canStartTrip, starOwners } from '../engine';
 import type { ArrivalBeat, ArrivalScene, ArrivalStep } from '../scenes/arrival';
-import { disc, flowTile, riders } from '../scenes/flow-tile';
+import { disc, flowTile, place, riders } from '../scenes/flow-tile';
+import { cloudsDrift, placePicture } from '../scenes/place-map';
+import { justOpened, placeOf } from '../world/places';
 import { sideOf, state as saved } from '../state';
 import { popIn } from '../ui/fx';
 import { treehouseHook } from './hooks';
@@ -22,14 +27,17 @@ import { caption, during, goPoint, hint, homeCaption, panOf } from './util';
 
 /** A step that nobody taps for goes ahead by itself after this long. */
 const AUTO_STEP_MS = 8000;
-/** "All done" has the screen to itself this long before "play again" comes up under it. */
+/** "All done" has the screen to itself this long before the choices come up under it. */
 const AGAIN_AFTER_MS = 6000;
 /** When the road rests after this trip there is no other one to offer: the title says so after this long. */
 const REST_MS = 30000;
-/** The two pictures take the places of the big buttons; they are larger than those, and further from the bottom edge. */
-const AGAIN = { y: 206, w: 160, h: 160 } as const;
+/** "Go on" stands at one end, the two smaller choices one above the other at the other. */
+const GO_ON = { y: 190, w: 176, h: 176 } as const;
+const SMALL = { w: 150, h: 106, ys: [136, 260] } as const;
 const AGAIN_SETTLE_MS = 400;
 const STAR_GAP_MS = 300;
+/** The things the children made stand between the two: tapping there makes one hop. */
+const SHOW = { x: 206, y: 250, w: 282, h: 88 } as const;
 /** Where the high five is shown: the middle of the forecourt, between the door and the caption. */
 const HIGH_FIVE = { x: 347, y: 268 } as const;
 
@@ -192,28 +200,32 @@ export const keepsake: PhaseDef = {
   },
 };
 
-/** "Play again" (the same players, a new road) and "change who is playing" (the title), one at each end. */
-function offerAgain(g: Game, s: Scope): void {
+/**
+ * What next, with the same players: on to the place left out longest (big and
+ * glowing, so one tap goes on), or here again; and a change of players, which
+ * leads back to the title.
+ */
+function offerNext(g: Game, s: Scope): void {
   const solo = g.state.trip?.solo ?? null;
+  const here = g.state.trip?.place ?? 'valley';
+  const next = g.nextPlace();
   const root = el('div', { class: 'rh-again' });
   // The big one at the rider's end; for two, on the side of the hand most people start with.
-  const againLeft = solo !== null && sideOf(solo) === 'left';
-  const x = (left: boolean): number => (left ? 10 : 694 - 10 - AGAIN.w);
-  const again = flowTile({
-    tap: 'play-again',
-    box: { ...AGAIN, x: x(againLeft) },
-    lineId: 'play_again',
+  const bigLeft = solo !== null && sideOf(solo) === 'left';
+  const x = (left: boolean, w: number): number => (left ? 10 : 694 - 10 - w);
+  const on = flowTile({
+    tap: 'play-on',
+    box: { ...GO_ON, x: x(bigLeft, GO_ON.w) },
+    lineId: placeOf(next).lineId,
     player: solo ?? 'both',
-    pic: [disc('again', 96)],
+    pic: [placePicture(next, 150)],
   });
-  again.classList.add('rh-glow');
-  const change = flowTile({
-    tap: 'play-change',
-    box: { ...AGAIN, x: x(!againLeft) },
-    lineId: 'play_change',
-    pic: riders('both', 60, g.state.decor),
-  });
-  root.append(again, change);
+  on.dataset.place = next;
+  on.classList.add('rh-glow');
+  const small = { x: x(!bigLeft, SMALL.w), w: SMALL.w, h: SMALL.h };
+  const again = flowTile({ tap: 'play-again', box: { ...small, y: SMALL.ys[0] }, lineId: 'play_again', pic: [disc('again', 52, true)] });
+  const change = flowTile({ tap: 'play-change', box: { ...small, y: SMALL.ys[1] }, lineId: 'play_change', pic: riders('both', 50, g.state.decor) });
+  root.append(on, again, change);
   stage.field.append(root);
   s.add(() => root.remove());
   const from = clock.now() + AGAIN_SETTLE_MS;
@@ -222,10 +234,24 @@ function offerAgain(g: Game, s: Scope): void {
     audio.sfx('pick');
     fn();
   };
-  onTap(again, once(() => g.dispatch({ type: 'START', plan: g.plan(solo) })), s);
+  onTap(on, once(() => g.dispatch({ type: 'START', plan: g.plan(solo, next) })), s);
+  onTap(again, once(() => g.dispatch({ type: 'START', plan: g.plan(solo, here) })), s);
   onTap(change, once(() => g.dispatch({ type: 'REST_DONE' })), s);
+  void popIn(on, s, 500);
   void popIn(again, s, 500);
   void popIn(change, s, 500);
+}
+
+/** While the house rests, what the children made can be tapped. It is a toy: nothing follows from it. */
+function playWithThings(s: Scope, scene: ArrivalScene): void {
+  const area = el('button', { class: 'rh-show', type: 'button', 'data-tap': 'show', 'aria-label': line('all_done') });
+  place(area, SHOW);
+  stage.field.append(area);
+  s.add(() => area.remove());
+  onTap(area, (e) => {
+    const p = stage.toField(e.clientX, e.clientY);
+    scene.play(p.x, p.y);
+  }, s);
 }
 
 export const rest: PhaseDef = {
@@ -243,6 +269,7 @@ export const rest: PhaseDef = {
     hud.rail.setVisible(false);
     const scene = await openArrival(g, s, 'rest');
     scene.rest();
+    playWithThings(s, scene);
     homeCaption(g, 'all_done');
     if (!canStartTrip(saved.progress, Date.now())) {
       await s.idle(REST_MS);
@@ -251,8 +278,13 @@ export const rest: PhaseDef = {
       return;
     }
     await s.idle(AGAIN_AFTER_MS);
-    hud.caption.hide();
-    offerAgain(g, s);
+    const opened = justOpened(saved.progress.tripsCompleted);
+    if (opened) {
+      homeCaption(g, 'place_opens');
+      await cloudsDrift(s, opened);
+    }
+    homeCaption(g, 'go_on');
+    offerNext(g, s);
     // Nobody has to choose: with no tap the house simply goes on resting.
   },
 };

@@ -18,6 +18,7 @@
 import '../src/styles/base.css';
 import {
   ARRIVAL,
+  roofStars,
   arrivalLightsSvg,
   arrivalSvg,
   BLANKET,
@@ -54,6 +55,8 @@ import { madeHillSvg } from '../src/scenes/yard';
 import { boot } from '../src/boot';
 import { at, el, sprite, U } from '../src/core/dom';
 import { stage } from '../src/core/stage';
+import { placeOf } from '../src/world/places';
+import { PLACE_IDS, type PlaceId } from '../src/core/types';
 import type { CrownKind, KeepsakeKind, ManeColor, StickerKind, TruckKind, UnicornDecor, UnicornLook, Who } from '../src/core/types';
 import { FIELD, spacePoint, TOKEN, ZONES, type Rect } from '../src/world/layout';
 
@@ -289,6 +292,7 @@ function viewUnicornOpts(): Box {
 }
 
 interface BoardViewOpts {
+  place: PlaceId;
   start: 'school' | 'park';
   mirrored: boolean;
   f: number;
@@ -302,17 +306,17 @@ function viewBoard(o: BoardViewOpts): Box {
   const pos = Math.round(o.f * SPACES);
   const tod = timeOfDay(o.f);
   fill(f, boardSvg(o));
-  fill(f, todLayerSvg('golden'), tod.golden);
-  fill(f, todLayerSvg('dusk'), tod.dusk);
+  fill(f, todLayerSvg('golden', o.place), tod.golden);
+  fill(f, todLayerSvg('dusk', o.place), tod.dusk);
   fill(f, boardLightsSvg(o), tod.lights);
   for (let i = 0; i < SPACES; i += 1) {
-    const p = spacePoint(i, SPACES);
+    const p = spacePoint(i, SPACES, placeOf(o.place).road);
     put(f, padSvg(), PAD.w, PAD.h, p.x, p.y, p.scale, 0.5, 0.5, i <= pos ? 'is-lit' : '');
   }
   if (o.decor) {
-    const fh = spacePoint(6, SPACES);
+    const fh = spacePoint(6, SPACES, placeOf(o.place).road);
     put(f, madeHillSvg({ form: 'round', toppers: ['flag', 'tree', 'windmill'] }), FLAG_HILL.w, FLAG_HILL.h, fh.x + 20, fh.y + 44, fh.scale);
-    const rb = spacePoint(16, SPACES);
+    const rb = spacePoint(16, SPACES, placeOf(o.place).road);
     put(f, rainbowSvg([paint.red, paint.orange, paint.yellow, paint.green, paint.blue, paint.purple] as string[]), RAINBOW.w, RAINBOW.h, rb.x, rb.y + 14, rb.scale * 0.8);
   }
   if (o.keeps) {
@@ -322,12 +326,12 @@ function viewBoard(o: BoardViewOpts): Box {
   }
   STAR_SPACES.forEach((space, i) => {
     if (space <= pos && space !== pos) return;
-    const p = spacePoint(space, SPACES);
+    const p = spacePoint(space, SPACES, placeOf(o.place).road);
     put(f, starStopSvg(OWNERS[i] as Who), STAR_STOP.w, STAR_STOP.h, p.x, p.y + 2 * p.scale, p.scale);
   });
   // The convoy: leader on `pos`, follower one space behind. The truck leads on even positions.
-  const lead = spacePoint(pos, SPACES);
-  const follow = spacePoint(pos - 1, SPACES);
+  const lead = spacePoint(pos, SPACES, placeOf(o.place).road);
+  const follow = spacePoint(pos - 1, SPACES, placeOf(o.place).road);
   const truckLeads = pos % 2 === 0;
   const late = o.f >= 0.7;
   const truck = truckSvg(oneOf('ride2', TRUCKS, 'dump'), { load: 'dirt' });
@@ -403,7 +407,7 @@ function viewArrival(o: ArrivalViewOpts): Box {
   if (o.step >= 4) put(f, crownSvg(crown ?? 'default', look), CROWN.w, CROWN.h, mx(ARRIVAL.crownHook.x), ARRIVAL.crownHook.y, 0.62 * ARRIVAL.unicorn.scale, 0.5, 0.5);
   for (const s of front) f.append(s);
   if (o.step >= 5) {
-    const pts = ARRIVAL.roofStars.map((p) => ({ x: mx(p.x), y: p.y })).sort((m, k) => m.x - k.x);
+    const pts = roofStars(6).map((p) => ({ x: mx(p.x), y: p.y })).sort((m, k) => m.x - k.x);
     pts.forEach((p, i) => put(f, starSvg(OWNERS[i] as Who, true), 40, 40, p.x, p.y, 0.8, 0.5, 0.5));
   }
   if (o.zones) {
@@ -451,6 +455,7 @@ function viewBits(): Box {
 /* ---------- Page ---------- */
 
 const boardOpts = (over: Partial<BoardViewOpts> = {}): BoardViewOpts => ({
+  place: oneOf('place', PLACE_IDS, 'valley'),
   start: oneOf('start', ['school', 'park'] as const, 'school'),
   mirrored: flag('mirrored'),
   f: q.has('f') ? Number(q.get('f')) : 0,

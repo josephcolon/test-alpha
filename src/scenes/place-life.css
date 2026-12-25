@@ -1,0 +1,47 @@
+/* What moves a little in a place. Only transforms, on sprites of their own. */
+.place-life__it {
+  width: 100%;
+  height: 100%;
+  animation: place-glide var(--life-s) var(--ease) infinite alternate;
+}
+.place-life__it > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.place-life__it[data-move='turn'] {
+  animation: place-turn var(--life-s) linear infinite;
+}
+.place-life__it[data-move='rock'] {
+  animation-name: place-rock;
+}
+@keyframes place-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes place-rock {
+  from {
+    transform: rotate(calc(var(--life-deg) * -1));
+  }
+  to {
+    transform: rotate(var(--life-deg));
+  }
+}
+@keyframes place-glide {
+  to {
+    transform: translate(var(--life-dx), var(--life-dy));
+  }
+}
+.board.is-hidden .place-life__it {
+  animation-play-state: paused;
+}
+.reduce-motion .place-life__it {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .place-life__it {
+    animation: none;
+  }
+}

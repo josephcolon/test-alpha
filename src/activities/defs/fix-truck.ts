@@ -4,6 +4,7 @@
  *   shapes  the glowing gap asks for a circle, a square, a triangle ...
  *   wheels  they go on, and are counted
  *   nails   the hammer holds it all together
+ *   paint   from level 4 on it is painted, any way at all
  *   drive   off it rolls, to somebody who has been waiting for it
  * Which vehicle, its colours and its gaps change every time (planPuzzle).
  */
@@ -11,14 +12,18 @@ import { audio } from '../../audio';
 import { animate, EASE } from '../../core/anim';
 import { fabric, piece } from '../../core/creations';
 import { el, U } from '../../core/dom';
+import type { DyeColor } from '../../core/types';
 import { bounce, popIn } from '../../ui/fx';
+import { COLOURS } from '../../core/supplies';
 import { stickerSvg } from '../draw';
 import { BLOCK_COLORS, blockSvg, friendSvg, toyColors, toySvg, toyWheelSvg } from '../draw-two';
-import { fitParts, makeNail, makePart, workAll } from '../hands';
+import { sideOf } from '../../state';
+import { dyeSvg } from '../../art';
+import { fitParts, makeNail, makePart, makeRegion, makeSwatch, paintRegions, workAll } from '../hands';
 import { TOOL_PICTURES } from '../hands-art';
 import { box, choice, chooseOne, GAP, hopBy, PLAY, row, type ActivityDef } from '../kit';
-import { FRIENDS, planPuzzle, TOY, VEHICLE_IDS, VEHICLES } from '../plan-two';
-import { project } from '../project';
+import { FRIENDS, planPuzzle, TOY, VEHICLE_SHELF, VEHICLES } from '../plan-two';
+import { openMaking, project } from '../project';
 import { driveStep, gift, glad, glide, makeWorld } from '../two';
 
 const TILE = 84;
@@ -37,10 +42,11 @@ const def: ActivityDef = {
 
   async run(ctx) {
     const { root, scope, rng } = ctx;
-    const plan = planPuzzle(ctx.curriculum, ctx.level, rng, ctx.draw(VEHICLE_IDS));
+    const plan = planPuzzle(ctx.curriculum, ctx.level, rng, ctx.draw(ctx.supplies(VEHICLE_SHELF)));
     const vehicle = VEHICLES[plan.vehicle];
     const own = rng.sample(BLOCK_COLORS, 3);
-    const colors = toyColors(own);
+    let colors = toyColors(own);
+    const paints = ctx.making >= 4 ? rng.sample(ctx.supplies(COLOURS).filter((c) => c !== 'white'), 4) : [];
     const missing = new Set(plan.holes);
     const friend = friendSvg(rng.pick(FRIENDS));
     const world = makeWorld(ctx, 900);
@@ -59,6 +65,7 @@ const def: ActivityDef = {
     };
     draw(plan.holes[0], true);
     root.dataset.vehicle = plan.vehicle;
+    ctx.somethingNew(VEHICLE_SHELF, plan.vehicle, mover);
 
     await project(ctx, [
       {
@@ -153,6 +160,37 @@ const def: ActivityDef = {
           for (const n of nails) n.el.remove();
         },
       },
+      ...(paints.length
+        ? [
+            {
+              id: 'paint',
+              caption: 'your_way',
+              icon: TOOL_PICTURES.brush(),
+              async run() {
+                // Every tap paints the blocks of one colour, wherever the finger lands on them.
+                // Clear of the done button, which sits on the player's own side.
+                const x = PLAY.x + (ctx.actor && sideOf(ctx.actor) === 'left' ? 118 : 4);
+                await glide(mover, x - TOY_AT.x, GROUND_Y - TOY.ground - TOY_AT.y, 1, 620, scope, EASE);
+                const swatches = row(PLAY, 4, 80, 22, 118).map((r, i) => ({ el: makeSwatch(root, r, dyeSvg(paints[i])), value: paints[i] }));
+                for (const s of swatches) void popIn(s.el, scope, 420);
+                const making = openMaking(ctx, { ready: () => painter.full(), next: () => painter.next() });
+                const regions = [0, 1, 2].map((k) => ({
+                  el: makeRegion(root, { x: x + 4 + k * 98, y: GROUND_Y - 129, w: 80, h: 131 }),
+                  paint(c: DyeColor) {
+                    own[k] = c;
+                    colors = toyColors(own);
+                    draw(null, false);
+                    void bounce(body, scope, 0.3);
+                  },
+                }));
+                const painter = paintRegions<DyeColor>(ctx, making.scope, making.touch, { swatches, regions });
+                await making.finished;
+                for (const r of regions) r.el.remove();
+                for (const s of swatches) void animate(s.el, [{ opacity: 1 }, { opacity: 0 }], { duration: 320 }, scope).then(() => s.el.remove());
+              },
+            },
+          ]
+        : []),
       {
         id: 'drive',
         caption: 'tap_to_drive',

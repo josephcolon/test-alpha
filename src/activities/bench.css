@@ -90,3 +90,13 @@
 .shop-tile[data-picked='true']::before {
   opacity: 1;
 }
+
+/* Two friends behind the castle's wall: only their heads show. */
+.bench-lookout {
+  overflow: hidden;
+}
+.bench-lookout > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}

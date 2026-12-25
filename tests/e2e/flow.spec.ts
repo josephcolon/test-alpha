@@ -7,6 +7,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { botRng, expectTripShape, gameState, hooks, openGame, playTrip, readActivity, release, tap, tapWork } from './bot';
+import { seedsWith } from './matrix';
 import { installWatch, watchReport } from './lifecycle';
 
 const QUERY = '?fast=1&seed=5&style=mixed&day=weekday';
@@ -28,6 +29,7 @@ async function tapUntil(page: Page, selector: string, done: () => Promise<boolea
 const menuOpen = (page: Page): Promise<boolean> => page.evaluate(() => document.documentElement.dataset.menu === 'true');
 const phaseIs = (page: Page, phase: string) => async (): Promise<boolean> => (await hooks(page)).phase === phase;
 const whoIs = (page: Page, who: string) => async (): Promise<boolean> => (await hooks(page)).who === who;
+const placeIs = (page: Page, place: string) => async (): Promise<boolean> => (await hooks(page)).place === place;
 const openMenu = (page: Page): Promise<void> => tapUntil(page, '[data-tap="menu"]', () => menuOpen(page));
 const closeMenu = (page: Page, by = 'menu-keep'): Promise<void> => tapUntil(page, `[data-tap="${by}"]`, async () => !(await menuOpen(page)));
 const leave = (page: Page): Promise<void> => tapUntil(page, '[data-tap="menu-title"]', phaseIs(page, 'title'));
@@ -45,6 +47,8 @@ for (const who of ['p1', 'p2'] as const) {
     await installWatch(page);
     await expect(page.locator('[data-tap="who"]')).toHaveCount(3);
     await tapUntil(page, `[data-tap="who"][data-who="${who}"]`, whoIs(page, who));
+    await expect(page.locator('[data-tap="place"].rh-glow'), 'one place glows').toHaveCount(1);
+    await tapUntil(page, '[data-tap="place"].rh-glow', placeIs(page, 'valley'));
     const friend = who === 'p1' ? 'p2' : 'p1';
     await expect(page.locator(`[data-tap="go"][data-player="${who}"]`)).toBeVisible();
     await expect(page.locator(`[data-tap="go"][data-player="${friend}"]`), 'nothing to press for the friend').toBeDisabled();
@@ -69,7 +73,7 @@ for (const who of ['p1', 'p2'] as const) {
     const s = await expectTripShape(page, { solo: who, style: 'mixed' });
     expect(s.trip!.rolls.every((r) => r.player === who), 'every roll').toBe(true);
     expect(s.trip!.stars.every((x) => x.owner === who || x.owner === 'both'), 'every star').toBe(true);
-    expect(new Set(s.trip!.stars.map((x) => x.activityId)).size, 'five different stops').toBe(5);
+    expect(new Set(s.trip!.stars.map((x) => x.activityId)).size, 'six different stops').toBe(6);
     expect((await watchReport(page)).violations).toEqual([]);
     expect(logs.errors).toEqual([]);
   });
@@ -80,15 +84,24 @@ test('changing one\'s mind: back from the belts as often as you like, then two p
   await tapUntil(page, '[data-tap="who"][data-who="p2"]', whoIs(page, 'p2'));
   await tapUntil(page, '[data-tap="who-back"]', whoIs(page, 'none'));
   await tapUntil(page, '[data-tap="who"][data-who="both"]', whoIs(page, 'both'));
+  await tapUntil(page, '[data-tap="place"][data-place="farm"]', placeIs(page, 'farm'));
+  await tapUntil(page, '[data-tap="map-back"]', placeIs(page, 'none'));
+  // Two places are still under their clouds: a tap there is answered and changes nothing.
+  await expect(page.locator('[data-tap="cloud"]')).toHaveCount(2);
+  await tap(page, '[data-tap="cloud"]');
+  expect((await hooks(page)).place).toBe('none');
+  await tapUntil(page, '[data-tap="place"][data-place="seaside"]', placeIs(page, 'seaside'));
   // One of the two has buckled already: still easy to undo.
   await tapUntil(page, '[data-tap="go"][data-player="p1"]', async () => (await gameState(page)).buckled.p1 !== null);
   await playTripPicker(page, 'p1');
-  await tapUntil(page, '[data-tap="who-back"]', whoIs(page, 'none'));
+  await tapUntil(page, '[data-tap="map-back"]', placeIs(page, 'none'));
   expect((await gameState(page)).buckled).toEqual({ p1: null, p2: null });
+  await tapUntil(page, '[data-tap="who-back"]', whoIs(page, 'none'));
   await tapUntil(page, '[data-tap="who"][data-who="both"]', whoIs(page, 'both'));
-  await playTrip(page, { mode: 'right', seed: 5, until: 'awaitGo', testInfo });
+  await playTrip(page, { mode: 'right', seed: 5, place: 'seaside', until: 'awaitGo', testInfo });
   const s = await gameState(page);
   expect(s.trip!.solo).toBeNull();
+  expect(s.trip!.place).toBe('seaside');
   expect(new Set(s.trip!.rolls.map((r) => r.player)).size, 'two players take turns').toBe(2);
   expect(logs.errors).toEqual([]);
 });
@@ -102,7 +115,7 @@ async function playTripPicker(page: Page, player: string): Promise<void> {
 
 /* ---------- Playing again ---------- */
 
-test('play again from the rest: same player, a new road; then a change of players; the last choice glows', async ({ page }, testInfo) => {
+test('play again from the rest: same player, same place, a new road; then a change of players; the last choice glows', async ({ page }, testInfo) => {
   const logs = await openGame(page, `${QUERY}&fresh=1`);
   await playTrip(page, { mode: 'right', solo: 'p2', seed: 5, testInfo });
   const first = (await gameState(page)).trip!;
@@ -116,6 +129,7 @@ test('play again from the rest: same player, a new road; then a change of player
   await tapUntil(page, '[data-tap="play-again"]', async () => (await hooks(page)).phase !== 'rest');
   const again = (await gameState(page)).trip!;
   expect(again.solo).toBe('p2');
+  expect(again.place).toBe(first.place);
   expect([again.seed, ...again.stars.map((s) => s.activityId)]).not.toEqual([first.seed, ...first.stars.map((s) => s.activityId)]);
   await playTrip(page, { mode: 'right', solo: 'p2', seed: 6, testInfo });
   await expectTripShape(page, { solo: 'p2', style: 'mixed' });
@@ -126,6 +140,29 @@ test('play again from the rest: same player, a new road; then a change of player
   await expect(page.locator('[data-tap="continue"]'), 'a finished trip is not offered').toHaveCount(0);
   await expect(page.locator('[data-tap="who"][data-who="p2"]')).toHaveClass(/rh-glow/);
   await tapUntil(page, '[data-tap="who"][data-who="both"]', whoIs(page, 'both'));
+  expect(logs.errors).toEqual([]);
+});
+
+test('going on: every trip leads to a place not seen for longest, and new ones open on the way @quick', async ({ page }, testInfo) => {
+  test.setTimeout(600_000); // five whole trips
+  const logs = await openGame(page, `${QUERY}&fresh=1`);
+  const been: string[] = [];
+  for (let n = 0; n < 5; n += 1) {
+    await playTrip(page, { mode: 'right', seed: 5 + n, testInfo });
+    const s = await expectTripShape(page, { style: 'mixed' });
+    been.push(s.trip!.place);
+    await page.waitForSelector('[data-tap="play-on"]', { timeout: 30_000 });
+    const next = await page.getAttribute('[data-tap="play-on"]', 'data-place');
+    if (n === 4) {
+      expect(next, 'all five seen: back to the first').toBe(been[0]);
+      break;
+    }
+    expect(been, 'somewhere new').not.toContain(next);
+    await tapUntil(page, '[data-tap="play-on"]', async () => (await hooks(page)).phase !== 'rest');
+    expect((await hooks(page)).place).toBe(next);
+  }
+  // Snow opens with the first finished trip and the city with the second; what has just opened is offered first.
+  expect(been).toEqual(['valley', 'snow', 'city', 'farm', 'seaside']);
   expect(logs.errors).toEqual([]);
 });
 
@@ -184,6 +221,9 @@ async function pastFirstStep(page: Page): Promise<number> {
 test('leaving in the middle of a project: the title offers to go on, also after a reload, at the same step', async ({ page }, testInfo) => {
   const logs = await openGame(page, `${QUERY}&fresh=1`);
   // One of the big projects, which keep their finished steps (the short ones begin again).
+  const seed = seedsWith(KEEPS_STEPS)[0];
+  const own = QUERY.replace('seed=5', `seed=${seed}`);
+  await openGame(page, `${own}&fresh=1`, logs);
   await playTrip(page, { mode: 'right', seed: 5, until: 'awaitGo', testInfo });
   const index = (await gameState(page)).trip!.stars.findIndex((x) => KEEPS_STEPS.includes(x.activityId));
   expect(index, 'this trip has a big project').toBeGreaterThanOrEqual(0);
@@ -203,7 +243,7 @@ test('leaving in the middle of a project: the title offers to go on, also after 
   // Looking at the players first loses nothing.
   await tapUntil(page, '[data-tap="who"][data-who="p1"]', whoIs(page, 'p1'));
   await tapUntil(page, '[data-tap="who-back"]', whoIs(page, 'none'));
-  await openGame(page, QUERY, logs);
+  await openGame(page, own, logs);
   await page.waitForSelector('[data-tap="continue"]');
   await tapUntil(page, '[data-tap="continue"]', phaseIs(page, 'activity'));
   expect(await trip(page)).toEqual(left);
@@ -286,6 +326,7 @@ test('mashing the menu: one burst never loses the trip, and a long one always le
   // Real speed for the bursts: the menu's settling time is the thing being tested.
   const logs = await openGame(page, '?fresh=1&seed=5&style=mixed&day=weekday&debug=1');
   await tapUntil(page, '[data-tap="who"][data-who="p1"]', whoIs(page, 'p1'));
+  await tapUntil(page, '[data-tap="place"].rh-glow', placeIs(page, 'valley'));
   await page.evaluate(() => {
     const g = (window as unknown as { __rh: { getState(): { phase: string }; dispatch(e: unknown): void } }).__rh;
     g.dispatch({ type: 'BUCKLE', player: 'p1', at: 0 });

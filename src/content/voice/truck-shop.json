@@ -1,0 +1,7 @@
+[
+  {
+    "id": "act_truck_shop_road",
+    "text": "Which road shall we try?",
+    "when": "Truck workshop, from level 4: choose the road for the test drive."
+  }
+]

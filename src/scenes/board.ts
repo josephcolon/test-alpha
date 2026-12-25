@@ -27,12 +27,12 @@ import {
   FLAG_HILL,
   KEEPSAKE_SLOTS,
   keepsakeSvg,
+  placeArt,
   PAD,
   padSvg,
-  POND,
   RAINBOW,
   rainbowSvg,
-  SCENERY_BOXES,
+  sceneryBoxes,
   STAR_STOP,
   starStopSvg,
   timeOfDay,
@@ -47,14 +47,17 @@ import { at, el, place as placeSprite, sprite } from '../core/dom';
 import { stage } from '../core/stage';
 import { clock, ms, Scope } from '../core/time';
 import { treehouseOf } from '../core/treehouse';
-import { other, PLAYERS, type PlayerId, type TripDecor, type Who } from '../core/types';
+import { other, PLAYERS, type PlaceId, type PlayerId, type TripDecor, type Who } from '../core/types';
 import { sideOf, state } from '../state';
 import { characterSvg } from '../ui/character';
 import { popIn } from '../ui/fx';
-import { benchThings, BRIDGE_BOX, bridgeOf, hillOf, madeBridgeSvg, madeHillSvg, THING_SIZE } from './yard';
+import { lawnThings, BRIDGE_BOX, bridgeOf, hillOf, madeBridgeSvg, madeHillSvg, THING_SIZE } from './yard';
+import { createPlaceLife } from './place-life';
+import { placeOf } from '../world/places';
 import { FIELD, ROAD_ROWS, scaleAtY, spaceGap, spacePoint, TOKEN, ZONES, type Rect, type RoadPoint } from '../world/layout';
 
 export interface BoardPlan {
+  place: PlaceId;
   spaces: number;
   start: 'school' | 'park';
   stars: Array<{ space: number; owner: Who }>;
@@ -63,6 +66,8 @@ export interface BoardPlan {
 export interface BoardView {
   readonly el: HTMLElement;
   setPlan(plan: BoardPlan): void;
+  /** The place whose road is drawn. */
+  placeNow(): PlaceId;
   /** No animation: leader on pos, follower on pos - 1, pads 0..pos lit. */
   place(pos: number, leader: PlayerId): void;
   /** One hop of the convoy. A new leader leapfrogs the other character. */
@@ -117,10 +122,10 @@ const KEEPSAKE_BOX = 60;
 /** The treehouse in the yard beside the house: where its trunk stands. */
 const TREE_AT = { x: ZONES.yard.x + 60, y: ZONES.yard.y + 101, scale: 0.46 } as const;
 /** Things from the workbench stand on the lawn before the road (bottom-centre), the newest first. */
-const BENCH_AT = [{ x: 172, y: 385 }, { x: 222, y: 387 }, { x: 272, y: 385 }] as const;
-const BENCH_W = 40;
-/** The hill of an earlier trip: on the meadow at the bend. */
-const OLD_HILL_AT = { x: 134, y: 199, scale: 0.72 } as const;
+const BENCH_AT = [{ x: 246, y: 387 }, { x: 196, y: 386 }, { x: 296, y: 386 }, { x: 148, y: 386 }] as const;
+const BENCH_W = 48;
+/** The hill of an earlier trip is a little smaller; where it stands is the place's (src/world/places.ts). */
+const OLD_HILL_SCALE = 0.72;
 /** The bridge over the pond. */
 const BRIDGE_SCALE = 0.31;
 /** Trip decor is drawn a little smaller than the characters so it never crowds them. */
@@ -195,8 +200,6 @@ export function createBoardView(scope: Scope): BoardView {
   const golden = el('div', { class: 'stage-fill board__tod', 'data-tod': 'golden' });
   const dusk = el('div', { class: 'stage-fill board__tod', 'data-tod': 'dusk' });
   const lights = el('div', { class: 'stage-fill board__tod', 'data-tod': 'lights' });
-  golden.innerHTML = todLayerSvg('golden');
-  dusk.innerHTML = todLayerSvg('dusk');
   // The treehouse stands in the yard under the evening washes, and its own lights come on with the windows.
   const treeAt = at(TREE_AT.x, TREE_AT.y, TREE_AT.scale);
   const tree = sprite('', TREE.w, TREE.h, 0.5, TREE.groundY / TREE.h);
@@ -207,7 +210,8 @@ export function createBoardView(scope: Scope): BoardView {
   treeLights.style.transform = treeAt;
   treeShine.append(treeLights);
   const made = el('div', { class: 'board__group board-made' });
-  world.append(base, made, tree, golden, dusk, lights, treeShine);
+  const life = createPlaceLife();
+  world.append(base, life.el, made, tree, golden, dusk, lights, treeShine);
 
   const road = el('div', { class: 'board__road' });
   const padLayer = el('div', { class: 'board__group board__pads' });
@@ -219,7 +223,7 @@ export function createBoardView(scope: Scope): BoardView {
   const tokenLayer = el('div', { class: 'board__tokens' });
   root.append(world, road, tokenLayer);
 
-  let plan: BoardPlan = { spaces: 24, start: 'school', stars: [] };
+  let plan: BoardPlan = { place: 'valley', spaces: 24, start: 'school', stars: [] };
   let pos = 0;
   let leader: PlayerId = state.progress.nextStarter;
   let earned = 0;
@@ -280,14 +284,15 @@ export function createBoardView(scope: Scope): BoardView {
       void run(sc).then(done);
     });
 
-  const point = (index: number): RoadPoint => spacePoint(index, plan.spaces);
+  const point = (index: number): RoadPoint => spacePoint(index, plan.spaces, placeOf(plan.place).road);
+  const gapNow = (): number => spaceGap(plan.spaces, placeOf(plan.place).road);
   const mirrored = (): boolean => sideOf('p1') === 'right';
   /**
    * Characters shrink a little on roads with many spaces, so that two
    * neighbours on the near row (where they are drawn largest) still fit.
    */
   const tokenFit = (): number =>
-    Math.min(1, (spaceGap(plan.spaces) * TOKEN_OVERLAP) / (TOKEN.w * TOKEN_BODY * scaleAtY(ROAD_ROWS.near)));
+    Math.min(1, (gapNow() * TOKEN_OVERLAP) / (TOKEN.w * TOKEN_BODY * scaleAtY(ROAD_ROWS.near)));
   /** Where a character stands on road index `index`, with the scale it is drawn at. */
   const spot = (index: number): RoadPoint => {
     const p = point(index);
@@ -354,16 +359,21 @@ export function createBoardView(scope: Scope): BoardView {
   /* ---------- World ---------- */
 
   const drawWorld = (): void => {
-    const key = `${plan.start}:${mirrored()}`;
+    const key = `${plan.place}:${plan.start}:${mirrored()}`;
     if (key === worldKey) return;
     worldKey = key;
-    const opts = { start: plan.start, mirrored: mirrored() };
+    const opts = { place: plan.place, start: plan.start, mirrored: mirrored() };
     base.innerHTML = boardSvg(opts);
     lights.innerHTML = boardLightsSvg(opts);
+    golden.innerHTML = todLayerSvg('golden', plan.place);
+    dusk.innerHTML = todLayerSvg('dusk', plan.place);
+    life.show(placeArt(plan.place).life ?? []);
+    world.dataset.place = plan.place;
   };
 
   const applyTod = (instant: boolean): void => {
     const t = resting ? { golden: timeOfDay(1).golden, dusk: 1, lights: 1 } : timeOfDay(progress);
+    life.setProgress(resting ? 1 : progress);
     const layers: Array<[HTMLElement, number]> = [
       [golden, t.golden],
       [dusk, t.dusk],
@@ -476,7 +486,7 @@ export function createBoardView(scope: Scope): BoardView {
    * is left ahead it spans the short home stretch.
    */
   const rainbowSpot = (from: number): Spot => {
-    const gap = spaceGap(plan.spaces);
+    const gap = gapNow();
     const sameRow = (a: number, b: number): boolean => Math.abs(point(a).y - point(b).y) < 0.5;
     const toCome = plan.stars.filter((st) => st.space > from).map((st) => st.space);
     const stand = (c: number): Spot => {
@@ -514,11 +524,11 @@ export function createBoardView(scope: Scope): BoardView {
    * start, the GO buttons and the star stops still to come.
    */
   const flagSpot = (from: number, rainbow: Spot | null): Spot => {
-    const gap = spaceGap(plan.spaces);
+    const gap = gapNow();
     const clamp = (c: number): number => Math.min(plan.spaces, Math.max(0, c));
     const keepOut: Box[] = [
       ...(rainbow ? [spotBox(rainbow, RAINBOW)] : []),
-      ...SCENERY_BOXES,
+      ...sceneryBoxes(plan.place),
       ...[ZONES.house, ZONES.yard, ZONES.start, ZONES.goLeft, ZONES.goRight].map(rectBox),
       // Stops still to come when it was made (the one it was made at is earned then; earlier ones are gone).
       // From the plan, not the live stops, so the hill stands in the same place after a reload.
@@ -561,7 +571,7 @@ export function createBoardView(scope: Scope): BoardView {
   const drawDecor = (): void => {
     const colors = decor?.rainbow ?? null;
     const rAt = decor?.rainbowAt ?? null;
-    const rKey = colors && rAt !== null ? `${rAt}:${plan.spaces}:${colors.join(',')}` : '';
+    const rKey = colors && rAt !== null ? `${plan.place}:${rAt}:${plan.spaces}:${colors.join(',')}` : '';
     if (rKey !== rainbowKey) {
       rainbowKey = rKey;
       rainbowEl?.remove();
@@ -579,14 +589,14 @@ export function createBoardView(scope: Scope): BoardView {
     // The flag hill sits in the meadow beside a straight piece of road, near where it was made (see flagSpot).
     const fAt = decor?.flagHillAt ?? null;
     const hill = hillOf(state.progress.creations.home.pieces);
-    const fKey = hill ? `${fAt}:${plan.spaces}:${fAt !== null ? rKey : ''}:${JSON.stringify(hill)}` : '';
+    const fKey = hill ? `${plan.place}:${fAt}:${plan.spaces}:${fAt !== null ? rKey : ''}:${JSON.stringify(hill)}` : '';
     if (fKey !== flagKey) {
       flagKey = fKey;
       flagEl?.remove();
       flagEl = null;
       if (hill) {
         // Made on this trip it stands near where it was made; one from an earlier trip has its own place.
-        const f = fAt === null ? OLD_HILL_AT : flagSpot(fAt, colors && rAt !== null ? rainbowSpot(rAt) : null);
+        const f = fAt === null ? { ...placeOf(plan.place).hill, scale: OLD_HILL_SCALE } : flagSpot(fAt, colors && rAt !== null ? rainbowSpot(rAt) : null);
         const node = (flagEl = pin(madeHillSvg(hill), FLAG_HILL.w, FLAG_HILL.h, 0.5, 1));
         node.classList.add('board-flag-hill');
         placeSprite(node, f.x, f.y, f.scale);
@@ -616,7 +626,7 @@ export function createBoardView(scope: Scope): BoardView {
 
   let treeKey = '';
   const drawTree = (): void => {
-    const key = JSON.stringify(state.progress.creations.home.pieces);
+    const key = `${plan.place}:${JSON.stringify(state.progress.creations.home.pieces)}`;
     if (key === treeKey) return;
     treeKey = key;
     const built = treehouseOf(state.progress.creations.home.pieces);
@@ -624,7 +634,7 @@ export function createBoardView(scope: Scope): BoardView {
     treeLights.innerHTML = treehouseLightsSvg(built);
     // What the stops left behind: things from the workbench on the lawn, and the bridge over the pond.
     made.textContent = '';
-    benchThings(state.progress.creations.home.pieces, BENCH_AT.length).forEach((t, i) => {
+    lawnThings(state.progress.creations.home.pieces, BENCH_AT.length, state.progress.tripsCompleted).forEach((t, i) => {
       const node = pin(t.svg, BENCH_W, (BENCH_W * THING_SIZE.h) / THING_SIZE.w, 0.5, 1);
       node.dataset.made = t.key;
       placeSprite(node, BENCH_AT[i].x, BENCH_AT[i].y, 1);
@@ -632,9 +642,10 @@ export function createBoardView(scope: Scope): BoardView {
     });
     const bridge = bridgeOf(state.progress.creations.home.pieces);
     if (bridge) {
+      const { water } = placeOf(plan.place);
       const node = pin(madeBridgeSvg(bridge), BRIDGE_BOX.w, BRIDGE_BOX.h, 0.5, 1);
       node.dataset.made = 'bridge';
-      placeSprite(node, POND.x + 4, POND.y + 13, BRIDGE_SCALE);
+      placeSprite(node, water.x + 4, water.y + 13, BRIDGE_SCALE);
       made.append(node);
     }
   };
@@ -813,10 +824,12 @@ export function createBoardView(scope: Scope): BoardView {
   const view: BoardView = {
     el: root,
 
+    placeNow: () => plan.place,
+
     setPlan(next) {
       generation += 1;
       cancelMoves();
-      plan = { spaces: Math.max(2, Math.round(next.spaces)), start: next.start, stars: next.stars.slice() };
+      plan = { place: next.place, spaces: Math.max(2, Math.round(next.spaces)), start: next.start, stars: next.stars.slice() };
       drawWorld();
       drawRoad();
       rainbowKey = '';
@@ -825,6 +838,8 @@ export function createBoardView(scope: Scope): BoardView {
       flagEl?.remove();
       rainbowEl = flagEl = null;
       drawDecor();
+      // The bridge stands over the water, and that lies somewhere else in every place.
+      drawTree();
       view.place(Math.min(pos, plan.spaces), leader);
     },
 

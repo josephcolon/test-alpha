@@ -5,6 +5,7 @@
  */
 import { fabric, OUTFIT_SLOTS, PATTERNS, piece, STAMPS, TEXTURES, TRIMS } from '../core/creations';
 import type { Rng } from '../core/rng';
+import { shelf } from '../core/supplies';
 import type { DyeColor, Fabric, Outfit, OutfitSlot, PatternKind, Piece, Print, Stamp, StampShape, StickerKind, TextureKind, Trim, TrimKind } from '../core/types';
 
 /** How many swatches lie on the table at once; the "more" button shows the next ones. */
@@ -28,7 +29,17 @@ export const UNICORN_SETS: Readonly<Record<string, Partial<Record<OutfitSlot, st
   royal: { cape: 'cape', neck: 'bow', hat: 'crown', boots: 'slippers' },
   dance: { cape: 'skirt', neck: 'scarf', hat: 'bow', boots: 'boots' },
   rider: { saddle: 'saddle', neck: 'bow', hat: 'beret', boots: 'boots' },
+  picnic: { saddle: 'cushion', neck: 'scarf', hat: 'sunhat', boots: 'slippers' },
+  seashore: { cape: 'skirt', neck: 'shells', hat: 'tiara', boots: 'slippers' },
+  jewels: { cape: 'cape', neck: 'necklace', hat: 'tiara', boots: 'boots' },
+  party: { cape: 'blanket', neck: 'necklace', hat: 'party', boots: 'slippers' },
+  journey: { saddle: 'saddle', neck: 'shells', hat: 'sunhat', boots: 'boots' },
 };
+/** New shapes keep coming as the studio grows. */
+export const SET_SHELF = shelf<string>('outfit-set', [
+  { id: 'parade' }, { id: 'garden' }, { id: 'cosy' }, { id: 'royal' }, { id: 'dance' }, { id: 'rider' },
+  { id: 'picnic', level: 2, trips: 2 }, { id: 'seashore', level: 3, trips: 3 }, { id: 'jewels', level: 4, trips: 5 }, { id: 'party', level: 4, trips: 6 }, { id: 'journey', level: 5, trips: 8 },
+]);
 /** The unicorn's parts in the studio. 'back' is the cape, the blanket, the skirt or the saddle. */
 export const UNICORN_PARTS = ['hat', 'neck', 'back', 'boots'] as const;
 export type UnicornPart = (typeof UNICORN_PARTS)[number];
@@ -133,9 +144,11 @@ export const MIXES: readonly Mix[] = [
   { a: 'blue', b: 'yellow', makes: 'green' },
   { a: 'red', b: 'blue', makes: 'purple' },
   { a: 'red', b: 'white', makes: 'pink' },
+  { a: 'blue', b: 'green', makes: 'aqua' },
 ];
-export type MixId = 'orange' | 'green' | 'purple' | 'pink';
-export const MIX_IDS: readonly MixId[] = ['orange', 'green', 'purple', 'pink'];
+export type MixId = 'orange' | 'green' | 'purple' | 'pink' | 'aqua';
+export const MIX_IDS: readonly MixId[] = ['orange', 'green', 'purple', 'pink', 'aqua'];
+export const MIX_SHELF = shelf<MixId>('mix', [{ id: 'orange' }, { id: 'green' }, { id: 'purple' }, { id: 'pink' }, { id: 'aqua', level: 4, trips: 5 }]);
 const mixOf = (makes: DyeColor): Mix => MIXES.find((m) => m.makes === makes) ?? MIXES[0];
 
 /** Round one: two paints are known; which colour will come? A free guess, then she sees. */
@@ -163,10 +176,10 @@ export interface MixPlan {
  * always among the choices, and she has seen what that one makes.
  * Level 1: two choices. Level 2: three. Level 3: three, and two colours to make.
  */
-export function planMix(first: MixId, level: number, rng: Rng): MixPlan {
+export function planMix(first: MixId, level: number, rng: Rng, known: readonly MixId[] = MIX_IDS.slice(0, 4)): MixPlan {
   const mix0 = mixOf(first);
   const mix = rng.chance(0.5) ? mix0 : { a: mix0.b, b: mix0.a, makes: mix0.makes };
-  const others = rng.shuffle(MIX_IDS.filter((m) => m !== first));
+  const others = rng.shuffle(known.filter((m) => m !== first));
   const guess: GuessRound = { mix, options: rng.shuffle([first, ...others.slice(0, 2)]) };
 
   const sharing = others.map(mixOf).filter((m) => [m.a, m.b].some((c) => c === mix.a || c === mix.b));
@@ -188,8 +201,14 @@ export const DIPS: Readonly<Record<string, readonly [OutfitSlot, string]>> = {
   scarf: ['neck', 'scarf'],
   bow: ['neck', 'bow'],
   sunhat: ['hat', 'sunhat'],
+  blanket: ['cape', 'blanket'],
+  beret: ['hat', 'beret'],
+  boots: ['boots', 'boots'],
+  slippers: ['boots', 'slippers'],
+  hatbow: ['hat', 'bow'],
 };
-const DIP_PATTERNS: readonly PatternKind[] = ['dots', 'waves', 'stripes', 'hearts', 'stars', 'zigzag'];
+export const DIP_SHELF = shelf<string>('dip', [{ id: 'cape' }, { id: 'skirt' }, { id: 'scarf' }, { id: 'bow' }, { id: 'sunhat' }, { id: 'blanket', level: 2, trips: 2 }, { id: 'beret', level: 3, trips: 3 }, { id: 'boots', level: 4, trips: 5 }, { id: 'slippers', level: 4, trips: 6 }, { id: 'hatbow', level: 5, trips: 7 }]);
+const DIP_PATTERNS: readonly PatternKind[] = ['dots', 'waves', 'stripes', 'hearts', 'stars', 'zigzag', 'checks', 'flowers', 'scales'];
 
 /** Into the paint: the first dip colours the whole cloth, a dip in another pot adds a pattern in that colour, the same pot again tries the next pattern. */
 export function dip(p: Piece, color: DyeColor, dips: number): Piece {
@@ -205,17 +224,22 @@ export function dip(p: Piece, color: DyeColor, dips: number): Piece {
  * Print shop
  * ===================================================================== */
 
-export type Rule = 'AB' | 'AAB' | 'ABB';
-export const RULES: Readonly<Record<Rule, readonly number[]>> = { AB: [0, 1], AAB: [0, 0, 1], ABB: [0, 1, 1] };
+export type Rule = 'AB' | 'AAB' | 'ABB' | 'AABB' | 'ABBB';
+export const RULES: Readonly<Record<Rule, readonly number[]>> = { AB: [0, 1], AAB: [0, 0, 1], ABB: [0, 1, 1], AABB: [0, 0, 1, 1], ABBB: [0, 1, 1, 1] };
 /** The places on the printing table. */
 export const SPOTS = 8;
 
 /** Four stamps to choose two from, each a different shape. */
 export const stampTray = (rng: Rng): StampShape[] => rng.sample(STAMPS, 4);
 /** Which orders are offered: the plain one and one that repeats a stamp, then all three. */
-export const rulesFor = (level: number, rng: Rng): Rule[] => (level <= 1 ? ['AB', 'AAB'] : rng.shuffle<Rule>(['AB', 'AAB', 'ABB']));
+export const rulesFor = (level: number, rng: Rng): Rule[] => {
+  if (level <= 1) return ['AB', 'AAB'];
+  if (level <= 3) return rng.shuffle<Rule>(['AB', 'AAB', 'ABB']);
+  // Grown up: always a longer one among them.
+  return rng.shuffle<Rule>([level >= 5 ? rng.pick<Rule>(['AABB', 'ABBB']) : 'AABB', ...rng.sample<Rule>(['AB', 'AAB', 'ABB'], 2)]);
+};
 /** How many places are left for the child: 3, 4 or 5. Two of the first ones always show both stamps. */
-export const blanksFor = (level: number): number => 2 + Math.min(3, Math.max(1, level));
+export const blanksFor = (level: number, rule: Rule = 'AB'): number => Math.min(SPOTS - RULES[rule].length, 2 + Math.min(3, Math.max(1, level)));
 
 /** The row on the table: 0 is the first stamp, 1 the second. */
 export const rowFor = (rule: Rule): number[] => Array.from({ length: SPOTS }, (_, i) => RULES[rule][i % RULES[rule].length]);
@@ -233,4 +257,9 @@ export function firstInks(rng: Rng): { a: DyeColor; b: DyeColor; cloth: DyeColor
 export const showsOn = (ink: DyeColor, cloth: DyeColor): DyeColor => (ink !== cloth ? ink : cloth === 'white' ? 'silver' : 'white');
 
 /** What the new cloth can be made into. */
-export const makings = (rng: Rng): Array<readonly [OutfitSlot, string]> => rng.sample<readonly [OutfitSlot, string]>([['cape', 'cape'], ['cape', 'skirt'], ['neck', 'scarf'], ['neck', 'bow'], ['hat', 'sunhat'], ['hat', 'party']], 3);
+export const MAKE_SHELF = shelf<string>('making', [
+  { id: 'cape.cape' }, { id: 'cape.skirt' }, { id: 'neck.scarf' }, { id: 'neck.bow' }, { id: 'hat.sunhat' }, { id: 'hat.party' },
+  { id: 'cape.blanket', level: 2, trips: 2 }, { id: 'saddle.cushion', level: 3, trips: 3 }, { id: 'hat.beret', level: 4, trips: 5 }, { id: 'saddle.saddle', level: 4, trips: 6 }, { id: 'boots.boots', level: 5, trips: 7 },
+]);
+export const makings = (rng: Rng, from: readonly string[] = MAKE_SHELF.items.slice(0, 6).map((m) => m.id)): Array<readonly [OutfitSlot, string]> =>
+  rng.sample(from, 3).map((id) => id.split('.') as unknown as readonly [OutfitSlot, string]);

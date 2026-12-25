@@ -5,7 +5,8 @@
  *   scrub   the brush rubs the spots away (taps, or rubbing with a finger)
  *   rinse   the foam slides off
  *   dry     with a cloth, or the big fan; the truck comes out shiny
- * What the truck drove through (mud, dust, paint) and how it is dried change.
+ *   wheels  from level 4 on they are polished too, one after the other
+ * What the truck drove through, what the foam is like and how it is dried change.
  */
 import { audio } from '../../audio';
 import { animate, EASE, EASE_OUT, motion } from '../../core/anim';
@@ -14,11 +15,11 @@ import type { DyeColor } from '../../core/types';
 import { characterSvg } from '../../ui/character';
 import { bounce, popIn, popOut } from '../../ui/fx';
 import { bubbleSvg, MUD_SPOTS } from '../draw';
-import { breezeSvg, bubbleDyeSvg, dropSvg, fanSvg, foamSvg, hoseSvg, jetSvg, splatSvg } from '../draw-two';
+import { breezeSvg, bubbleDyeSvg, dropSvg, drySunSvg, fanSvg, foamSvg, hoseSvg, jetSvg, splatSvg } from '../draw-two';
 import { makeRegion, makeRub, makeSwatch, paintRegions, workAll } from '../hands';
 import { rubberSvg } from '../hands-art';
 import { box, row, type ActivityDef, type Point } from '../kit';
-import { DIRTS, type DryWith } from '../plan-two';
+import { DIRT_SHELF, DRY_SHELF, FOAM_SHELF, type Foam } from '../plan-two';
 import { openMaking, project } from '../project';
 import { gift, sided, sideSign, stageTruck, stepAside, tapTool } from '../two';
 
@@ -35,8 +36,11 @@ const def: ActivityDef = {
 
   async run(ctx) {
     const { root, scope, rng } = ctx;
-    const dirt = ctx.draw(DIRTS);
-    const dryWith: DryWith = rng.chance(0.5) ? 'cloth' : 'fan';
+    const dirt = ctx.draw(ctx.supplies(DIRT_SHELF));
+    const dryWith = rng.pick(ctx.supplies(DRY_SHELF));
+    // Every colour of soap foams in its own way.
+    const foams = rng.shuffle(ctx.supplies(FOAM_SHELF));
+    const foamOf = new Map<DyeColor, Foam>();
     void stepAside(ctx);
     const side = sideSign(ctx);
     gift(ctx, () => bubbleSvg());
@@ -124,6 +128,7 @@ const def: ActivityDef = {
         icon: bubbleDyeSvg('pink'),
         async run() {
           const soaps = rng.shuffle(SOAPS).slice(0, 4);
+          soaps.forEach((c, i) => foamOf.set(c, foams[i % foams.length]));
           const swatches = row(sided(ctx, { x: 140, y: 0, w: 414, h: 0 }), 4, 80, 22, 118).map((r, i) => ({ el: makeSwatch(root, r, bubbleDyeSvg(soaps[i])), value: soaps[i] }));
           for (const s of swatches) void popIn(s.el, scope, 420);
           const spots = [{ x: 24, y: 52 }, { x: 62, y: 46 }, { x: 100, y: 60 }].map(place);
@@ -137,7 +142,8 @@ const def: ActivityDef = {
               paint(c) {
                 foam[i]?.remove();
                 const size = i === 1 ? 104 : 92;
-                const heap = box(root, { x: spots[i].x - size / 2, y: spots[i].y - size * 0.42, w: size, h: size * 0.78 }, '', foamSvg(c, i));
+                const heap = box(root, { x: spots[i].x - size / 2, y: spots[i].y - size * 0.42, w: size, h: size * 0.78 }, '', foamSvg(c, i, foamOf.get(c)));
+                ctx.somethingNew(FOAM_SHELF, foamOf.get(c) ?? 'plain', heap);
                 heap.style.pointerEvents = 'none';
                 foam[i] = heap;
                 void popIn(heap.firstElementChild as SVGElement, scope, 420);
@@ -193,25 +199,28 @@ const def: ActivityDef = {
       {
         id: 'dry',
         caption: 'car_wash_dry',
-        icon: dryWith === 'fan' ? fanSvg() : rubberSvg('cloth'),
+        icon: dryWith === 'fan' ? fanSvg() : dryWith === 'sun' ? drySunSvg() : rubberSvg('cloth'),
         async run() {
           const shine = (): void => {
             body.innerHTML = characterSvg('p2', { decor: { ...ctx.req.decor, truckShiny: true } });
           };
-          if (dryWith === 'fan') {
-            const fanBox = box(root, sided(ctx, { x: 442, y: 216, w: 118, h: 140 }));
-            if (side < 0) fanBox.style.transform = 'scaleX(-1)';
-            const fan = box(fanBox, { x: 0, y: 0, w: 118, h: 140 }, 'two-fan', fanSvg());
+          if (dryWith !== 'cloth') {
+            const sunny = dryWith === 'sun';
+            const fanBox = box(root, sided(ctx, sunny ? { x: 440, y: 150, w: 118, h: 118 } : { x: 442, y: 216, w: 118, h: 140 }));
+            if (side < 0 && !sunny) fanBox.style.transform = 'scaleX(-1)';
+            const fan = sunny ? box(fanBox, { x: 0, y: 0, w: 118, h: 118 }, 'two-sun', drySunSvg()) : box(fanBox, { x: 0, y: 0, w: 118, h: 140 }, 'two-fan', fanSvg());
+            ctx.somethingNew(DRY_SHELF, dryWith, fan);
             void popIn(fan, scope, 420);
             const taps = 3;
             const pad = tapTool(ctx, root, {
-              rect: sided(ctx, { x: 442, y: 214, w: 118, h: 150 }),
+              rect: sided(ctx, sunny ? { x: 436, y: 146, w: 126, h: 126 } : { x: 442, y: 214, w: 118, h: 150 }),
               taps,
               onTap(n) {
-                audio.sfx('go', { gain: 0.7 });
+                audio.sfx(sunny ? 'glow' : 'go', { gain: 0.7 });
                 fan.classList.add('is-turning');
+                if (sunny) void bounce(fan, scope, 0.6);
                 const from = sided(ctx, { x: 430, y: 0, w: 0, h: 0 }).x;
-                for (let i = 0; i < (motion.reduced ? 1 : 3); i += 1) {
+                for (let i = 0; i < (sunny ? 0 : motion.reduced ? 1 : 3); i += 1) {
                   const b = sprite(breezeSvg(), 90, 40, 0.5, 0.5);
                   root.append(b);
                   const y = 220 + i * 40;
@@ -243,6 +252,25 @@ const def: ActivityDef = {
           wet = [];
         },
       },
+      ...(ctx.level >= 4
+        ? [
+            {
+              id: 'wheels',
+              caption: 'act_car_wash_wheels',
+              icon: rubberSvg('cloth'),
+              async run() {
+                // Two wheels, and at the top level the lamp as well: rubbed till they gleam.
+                const spots = [{ x: 31, y: 79 }, { x: 91, y: 79 }, ...(ctx.level >= 5 ? [{ x: 112, y: 53 }] : [])].map((p) => ({ x: p.x * SCALE - 4, y: p.y * SCALE - 60, r: 25 }));
+                const rub = makeRub(ctx, root, { rect: { x: at.x + 4, y: at.y + 60, w: w + 14, h: 138 }, spots, passes: 2, look: 'dust', tool: 'cloth' });
+                await workAll(ctx, [rub], { onStep: (_, n) => n % 2 === 0 && audio.sfx('sparkle', { gain: 0.6 }) });
+                rub.el.remove();
+                body.classList.add('is-rolling');
+                await scope.wait(700);
+                body.classList.remove('is-rolling');
+              },
+            },
+          ]
+        : []),
     ]);
 
     // Clean, dry and shiny: it shows itself off.

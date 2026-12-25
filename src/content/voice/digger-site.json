@@ -1,0 +1,8 @@
+[
+  { "id": "act_digger_site", "text": "What shall we build?", "when": "The building site: two or three pictures of things to build." },
+  { "id": "act_digger_site_dig", "text": "Dig the hole.", "when": "The building site: the digger empties the hole into the truck." },
+  { "id": "act_digger_site_fill", "text": "Fill it up in layers.", "when": "The building site: buckets of gravel, sand and more to pour in." },
+  { "id": "act_digger_site_roll", "text": "Roll it flat.", "when": "The building site: the roller presses the lumps flat." },
+  { "id": "act_digger_site_build", "text": "Now build it.", "when": "The building site: the parts go up on the firm ground." },
+  { "id": "act_digger_site_try", "text": "Try it out.", "when": "The building site: a friend plays on what was built." }
+]

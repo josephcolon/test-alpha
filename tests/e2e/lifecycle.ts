@@ -285,7 +285,7 @@ export async function startStorm(page: Page, opts: StormOptions): Promise<void> 
           y = innerHeight * rnd();
         }
         const hit = document.elementFromPoint(x, y);
-        if (!hit || hit.closest('[data-tap="lock"], [data-tap="menu"], [data-tap^="who"], [data-tap^="play-"]') || hit.closest('[class^="rhp"], [class*=" rhp"]')) continue;
+        if (!hit || hit.closest('[data-tap="lock"], [data-tap="menu"], [data-tap^="who"], [data-tap="place"], [data-tap="map-back"], [data-tap^="play-"]') || hit.closest('[class^="rhp"], [class*=" rhp"]')) continue;
         const id = nextId++;
         rep.downs++;
         fire(hit, 'pointerdown', x, y, id, true);

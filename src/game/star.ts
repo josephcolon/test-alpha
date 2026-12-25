@@ -5,8 +5,8 @@
 import { runActivity, cancelActivity } from '../activities';
 import { audio } from '../audio';
 import { lineFor } from '../content/lines';
-import type { GameState, PlayerId, StarStop, TripDecor, Who } from '../core/types';
-import { effectiveLevel, recordActivity } from '../engine';
+import type { GameState, StarStop, TripDecor, Who } from '../core/types';
+import { effectiveLevel, makingLevel, recordActivity } from '../engine';
 import { keepDecor, rememberJobs } from '../core/creations';
 import { clearStop, keepCreations, loadStop, saveStop, state as saved, updateProgress } from '../state';
 import type { PhaseDef } from './types';
@@ -86,10 +86,10 @@ export const activity: PhaseDef = {
     if (cold) void board.liftStar(index);
     s.add(() => cancelActivity());
 
-    const players: PlayerId[] = star.owner === 'both' ? (trip.solo ? [trip.solo] : ['p1', 'p2']) : [star.owner];
-    const level = star.owner === 'both' ? 1 : effectiveLevel(saved.progress, saved.settings, star.owner, star.activityId);
+    const level = effectiveLevel(saved.progress, saved.settings, star.owner, star.activityId, star.kind);
+    const making = makingLevel(saved.progress, saved.settings, star.owner, star.activityId, star.kind);
     // A stop that was closed in the middle goes on after its last finished step (project.ts, `draft`).
-    const stopKey = `${trip.seed}:${index}:${star.activityId}:${star.seed}:${level}`;
+    const stopKey = `${trip.seed}:${index}:${star.activityId}:${star.seed}:${level}:${making}`;
     // Only a stop that is being resumed may find an earlier draft.
     if (!cold) clearStop();
     const result = await during(
@@ -99,6 +99,7 @@ export const activity: PhaseDef = {
         owner: star.owner,
         solo: trip.solo,
         level,
+        making,
         seed: star.seed,
         decor: st.decor,
         recentJobs: saved.progress.jobs[star.activityId],
@@ -110,10 +111,8 @@ export const activity: PhaseDef = {
 
     clearStop();
 
-    // Quiet adaptation: the next time this activity comes round it may be a little easier or harder.
-    for (const p of players) {
-      updateProgress((progress) => recordActivity(progress, saved.settings, p, star.activityId, star.kind, result.assisted));
-    }
+    // Quiet growth: the next time this activity comes round it may be a little richer (or gentler).
+    updateProgress((progress) => recordActivity(progress, saved.settings, star.owner, star.activityId, star.kind, result.assisted));
     // The jobs it drew are remembered (so the next trip brings others), and the mane, crown and sticker last too.
     updateProgress((progress) => ({
       ...progress,

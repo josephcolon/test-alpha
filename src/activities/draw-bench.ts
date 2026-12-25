@@ -121,6 +121,18 @@ const DRAW: Record<BenchThing, Draw> = {
       rect(24, 138, 292, 16, 8, METAL.deep) +
       rect(34, 16, 16, 100, 7, WOOD.deep) + rect(290, 16, 16, 100, 7, WOOD.deep) +
       board(a, 12, 24, 316, 40, 9) + board(b, 4, 80, 332, 50, 10),
+  racer: (a, b) =>
+      rect(30, 142, 284, 14, 7, METAL.deep) +
+      // the seat's back, the bonnet, the long low body
+      slab(a, 'M20 100V34Q20 22 34 22H52Q64 22 70 34L92 100Z', 8) + slab(a, 'M206 100Q212 66 240 66H270Q300 70 322 106V112H206Z', 8) +
+      slab(b, 'M4 104Q4 98 12 98H300Q338 104 338 132Q338 150 322 150H16Q4 150 4 138Z', 10) +
+      circle(306, 128, 9, '#fff3b0') + circle(306, 128, 5.4, '#ffffff') + stroke('M178 98L196 62', METAL.deep, 7) + rect(180, 50, 34, 12, 6, '#635c80', { transform: 'rotate(26 197 56)' }) +
+      circle(48, 62, 17, '#fffaf2') + soft('M48 50L52 59L61 60L54 66L56 75L48 70L40 75L42 66L35 60L44 59Z', DYE.red, 2),
+  castle: (a, b) =>
+      board(b, 96, 100, 148, 92, 6) + board(b, 14, 58, 88, 134, 8) + board(b, 238, 58, 88, 134, 8) +
+      // battlements over the gate, pointed roofs on the towers
+      [100, 134, 168, 202].map((x) => board(b, x + 3, 82, 26, 22, 5)).join('') + slab(a, 'M58 2L110 62H6Z', 8) + slab(a, 'M282 2L334 62H230Z', 8) + stroke('M58 2L8 60M282 2L232 60', a.light, 5) +
+      path('M138 192V152A32 32 0 0 1 202 152V192Z', WOOD.deep) + path('M145 192V154A25 25 0 0 1 195 154V192Z', '#7a6690') + rect(30, 192, 280, 22, 9, WOOD.deep) + rect(30, 190, 280, 20, 9, WOOD.main),
   stool: (a, b) =>
       board(b, 156, 104, 46, 108, 7) + board(a, 176, STOOL.high, 176, STOOL.thick, 10) + board(a, -8, STOOL.low, 194, STOOL.thick, 10),
   sign: (a, b) =>

@@ -86,7 +86,7 @@ type Updater = () => void;
 const STYLE_TEXT: Record<RideStyle, { label: string; text: string }> = {
   cozy: { label: 'Cozy', text: 'Only play stops: no letters, words or sums.' },
   mixed: { label: 'Mixed', text: 'Each child gets one learning stop and one play stop.' },
-  school: { label: 'School', text: 'Every stop practises this week’s school work.' },
+  school: { label: 'School', text: 'Learning stops with this week’s school work, and now and then a stop that belongs to the place.' },
 };
 
 const PLAYER_TEXT: Record<PlayerId, string> = { p1: 'Player one (unicorn)', p2: 'Player two (truck)' };
@@ -285,7 +285,7 @@ function styleNote(): { node: HTMLElement; update: Updater } {
   return {
     node,
     update: () => {
-      node.textContent = `${STYLE_TEXT[state.settings.rideStyle].text} Starts with the next trip; the last stop is always the shared breath.`;
+      node.textContent = `${STYLE_TEXT[state.settings.rideStyle].text} Starts with the next trip; the trip ends with a game together and the shared breath.`;
     },
   };
 }
@@ -392,6 +392,8 @@ function levelsSection(scope: Scope, updaters: Updater[]): HTMLElement {
         { value: 1, label: '1' },
         { value: 2, label: '2' },
         { value: 3, label: '3' },
+        { value: 4, label: '4' },
+        { value: 5, label: '5' },
       ],
       () => state.settings.level[p],
       (v) => updateSettings({ level: { ...state.settings.level, [p]: v } }),
@@ -413,7 +415,7 @@ function levelsSection(scope: Scope, updaters: Updater[]): HTMLElement {
     'Level',
     ...rows,
     el('p', { class: 'rhp-note rhp-note--block' }, [
-      'Auto steps up after three wins in a row without help and down after two that needed help. 1 is the gentlest.',
+      'Auto lets every game grow by itself. Learning steps up after three wins in a row without help and down after two that needed help; making and building grow each time they are played. 1 is the gentlest, 5 the richest.',
     ]),
     dots.node,
   );

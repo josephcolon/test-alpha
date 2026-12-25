@@ -5,7 +5,8 @@
  * first letter is hers: she puts it exactly where she likes, and the word
  * appears with that letter coloured. After three gems she picks the finishing touch, and the unicorn wears it
  * from then on. A cape or saddle she already has gets gems added to it: it
- * stays her own.
+ * stays her own. Once the game has grown there is one thing more: velvet or
+ * wool for the cloth, or a hat to match the necklace.
  */
 import { clothSampleSvg, DYE } from '../../art';
 import { cutGem, GEM_AREA, garmentBox, garmentSvg, gemBead } from '../../art/wear';
@@ -15,13 +16,15 @@ import { animate } from '../../core/anim';
 import { fabric, piece, randomFabric } from '../../core/creations';
 import { el, esc, U } from '../../core/dom';
 import { makeRng } from '../../core/rng';
-import type { DyeColor, OutfitSlot, Piece } from '../../core/types';
+import { COLOURS, PATTERNS_SHELF, TEXTURES_SHELF, TRIMS_SHELF } from '../../core/supplies';
+import type { DyeColor, Outfit, OutfitSlot, Piece } from '../../core/types';
 import { state } from '../../state';
 import { popIn } from '../../ui/fx';
 import { gemSvg } from '../draw';
 import { workAll } from '../hands';
 import { box, choice, innerOf, PLAY, row, type ActivityDef, type Point } from '../kit';
 import { flyIn, makeAsk, pickOne, pictureBox, sheet, showOff } from '../one';
+import { tryOn } from '../one-more';
 import { freeSpot, type Pt } from '../place-free';
 import { starPicSvg } from '../draw-one';
 import { planGemStop } from '../plan-one';
@@ -70,6 +73,10 @@ const def: ActivityDef = {
     const rounds = planGemStop(ctx.curriculum, ctx.level, rng.fork('rounds'), job === 'necklace' ? 4 : 3);
     if (rounds.length === 0) return;
     const slot = SLOT[job];
+    /** The quiet cloths, and from level 4 everything on the shelf. */
+    const cloths = ctx.making < 4 ? CLOTHS : { colors: [...CLOTHS.colors, 'aqua', 'yellow'] as DyeColor[], patterns: [...new Set([...CLOTHS.patterns, ...ctx.supplies(PATTERNS_SHELF)])] };
+    /** The hat that goes with a necklace. */
+    let hat: Piece | null = null;
     const saved = state.progress.creations.wardrobe.outfit[slot];
     // Her own cape or saddle, if she has one; a necklace is always strung anew.
     const own = job !== 'necklace' && saved ? saved : null;
@@ -77,7 +84,7 @@ const def: ActivityDef = {
       ? { ...own, gems: undefined, gemAt: undefined }
       : job === 'necklace'
         ? piece('necklace', fabric('gold'))
-        : piece(job === 'cape' ? rng.pick(['cape', 'blanket', 'skirt']) : 'cushion', randomFabric(rng, CLOTHS));
+        : piece(job === 'cape' ? rng.pick(['cape', 'blanket', 'skirt']) : ctx.making >= 3 ? rng.pick(['cushion', 'saddle']) : 'cushion', randomFabric(rng, cloths));
 
     // The thing being made, always in sight.
     const holder = box(root, MADE, 'one-made');
@@ -124,13 +131,13 @@ const def: ActivityDef = {
         async run() {
           const s = sheet(ctx);
           // What she already wears comes first; two new cloths beside it, each another colour.
-          const cloths = [made.fabric];
-          for (let n = 0; n < 40 && cloths.length < 3; n += 1) {
-            const f = randomFabric(rng, CLOTHS);
-            if (!cloths.some((c) => c.color === f.color || c.pattern === f.pattern)) cloths.push(f);
+          const offer = [made.fabric];
+          for (let n = 0; n < 40 && offer.length < 3; n += 1) {
+            const f = randomFabric(rng, cloths);
+            if (!offer.some((c) => c.color === f.color || c.pattern === f.pattern)) offer.push(f);
           }
-          await pickOne(ctx, s.el, row(PLAY, cloths.length, 96, 44, PLAY.y + PLAY.h - 96), cloths.map(clothSampleSvg), (i) => {
-            made = { ...made, fabric: cloths[i] };
+          await pickOne(ctx, s.el, row(PLAY, offer.length, 96, 44, PLAY.y + PLAY.h - 96), offer.map(clothSampleSvg), (i) => {
+            made = { ...made, fabric: offer[i] };
             draw();
             audio.sfx('rustle');
           });
@@ -208,14 +215,39 @@ const def: ActivityDef = {
       },
     })));
 
+    if (ctx.making >= 4 && job !== 'necklace') {
+      // The same cloth, to the touch: smooth, woolly or sparkling.
+      steps.push({
+        id: 'weave',
+        caption: 'act_sound_gems_weave',
+        icon: clothSampleSvg({ ...made.fabric, texture: 'fluffy' }),
+        async run() {
+          const s = sheet(ctx);
+          const kinds = rng.sample(ctx.supplies(TEXTURES_SHELF).filter((t) => t !== 'cotton'), 3);
+          const offer = kinds.map((texture) => ({ ...made.fabric, texture }));
+          const picked = pickOne(ctx, s.el, row(PLAY, 3, 96, 44, PLAY.y + PLAY.h - 96), offer.map(clothSampleSvg), (i) => {
+            made = { ...made, fabric: offer[i] };
+            draw();
+            audio.sfx('rustle');
+          });
+          s.el.querySelectorAll('button').forEach((b, i) => ctx.somethingNew(TEXTURES_SHELF, kinds[i], b));
+          await picked;
+          await s.leave();
+        },
+      });
+    }
     steps.push({
       id: 'finish',
       caption: 'sound_gems_pick',
       icon: starPicSvg('purple'),
       async run() {
         const s = sheet(ctx);
-        const charms: Piece[] = (['hearts', 'stars', 'flowers'] as const).map((pattern, i) => piece('necklace', fabric((['pink', 'yellow', 'aqua'] as const)[i], { pattern })));
-        const trims = rng.shuffle([['pompoms', 'white'], ['lace', 'pink'], ['stars', 'gold'], ['ribbon', 'aqua']] as const).slice(0, 3);
+        const charmColours: DyeColor[] = ctx.making < 4 ? ['pink', 'yellow', 'aqua'] : rng.sample(ctx.supplies(COLOURS).filter((c) => c !== 'white' && c !== 'brown'), 3);
+        const charms: Piece[] = (['hearts', 'stars', 'flowers'] as const).map((pattern, i) => piece('necklace', fabric(charmColours[i], { pattern })));
+        const colours = rng.sample<DyeColor>((['white', 'pink', 'gold', 'aqua', 'yellow', 'purple'] as const).filter((c) => c !== made.fabric.color), 3);
+        // On the first day only two trimmings are out: the third tile is one of them again, in another colour.
+        const kinds = rng.shuffle(ctx.supplies(TRIMS_SHELF).filter((t) => t !== 'none' && t !== 'gems'));
+        const trims = colours.map((color, i) => [kinds[i % kinds.length], color] as const);
         const options: Piece[] = job === 'necklace' ? charms : trims.map(([kind, color]) => ({ ...made, trim: { kind, color } }));
         const pictures = options.map((o) => (job === 'necklace' ? garmentSvg('neck', { ...o, gems }) : garmentSvg(slot, { ...o, gems, gemAt: places() })));
         await pickOne(ctx, s.el, row(PLAY, 3, 96, 44, PLAY.y + PLAY.h - 96), pictures, (i) => {
@@ -227,15 +259,35 @@ const def: ActivityDef = {
       },
     });
 
+    /** Strung from left to right, however they were put on. */
+    const strung = (): Piece => {
+      const order = taken.map((_, i) => i).sort((p, q) => taken[p][0] - taken[q][0]);
+      return { ...made, gems: Array.from({ length: 6 }, (_, i) => gems[order[i % order.length]]) };
+    };
+    const worn = (): Partial<Outfit> => ({ [slot]: job === 'necklace' ? strung() : { ...made, gems, gemAt: places() } });
+    if (ctx.making >= 4 && job === 'necklace') {
+      steps.push({
+        id: 'match',
+        caption: 'act_sound_gems_match',
+        icon: garmentSvg('hat', piece('bow', fabric('pink'))),
+        async run() {
+          for (const n of root.querySelectorAll('.one-made, .one-set')) void animate(n, [{ opacity: 1 }, { opacity: 0 }], { duration: 320 }, scope).then(() => n.remove());
+          const color = made.fabric.color;
+          const patterns = rng.sample(ctx.supplies(PATTERNS_SHELF), 3);
+          const styles = rng.sample(['bow', 'beret', 'tiara', 'sunhat', 'party'], 3);
+          hat = await tryOn(ctx, 'hat', styles.map((style, i) => piece(style, fabric(color, { pattern: patterns[i], accent: color === 'white' ? 'pink' : 'white' }))), worn());
+        },
+      });
+    }
+
     await project(ctx, steps);
-    // Strung from left to right, however they were put on.
-    const order = taken.map((_, i) => i).sort((p, q) => taken[p][0] - taken[q][0]);
-    const done: Piece = job === 'necklace' ? { ...made, gems: Array.from({ length: 6 }, (_, i) => gems[order[i % order.length]]) } : { ...made, gems, gemAt: places() };
+    const done: Piece = job === 'necklace' ? strung() : { ...made, gems, gemAt: places() };
+    const also: Partial<Outfit> = hat ? { hat } : {};
     for (const n of root.querySelectorAll('.one-made, .one-set')) void animate(n, [{ opacity: 1 }, { opacity: 0 }], { duration: 320 }, scope).then(() => n.remove());
     await scope.wait(240);
     // On the stage the gems still carry their letters; what is kept has none.
-    await showOff(ctx, { [slot]: { ...done, gemText: letters } });
-    return { creations: { outfit: { [slot]: done } } };
+    await showOff(ctx, { ...also, [slot]: { ...done, gemText: letters } });
+    return { creations: { outfit: { ...also, [slot]: done } } };
   },
 };
 

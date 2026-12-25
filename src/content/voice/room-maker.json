@@ -1,0 +1,10 @@
+[
+  { "id": "act_room_maker_who", "text": "Who gets this room?", "when": "The tower room, first step: choose a friend and their bed." },
+  { "id": "act_room_maker_in", "text": "Put everything in the room.", "when": "The furniture waits in boxes beside the empty room." },
+  { "id": "act_room_maker_wall", "text": "Hang the wallpaper.", "when": "Choose a roll and tap the wall: it unrolls." },
+  { "id": "act_room_maker_cloth", "text": "Choose curtains, covers and rug.", "when": "Cloth for everything soft in the room." },
+  { "id": "act_room_maker_lights", "text": "Which lights shall we hang?", "when": "A string of lights for the room; then three hooks are hammered in (from the fourth level)." },
+  { "id": "act_room_maker_extra", "text": "Now make it cozy.", "when": "Little things go exactly where they are tapped." },
+  { "id": "act_room_maker_night", "text": "Turn on the lamp.", "when": "The room is finished; the lamp glows and it is bedtime." },
+  { "id": "act_room_maker_sleep", "text": "Sweet dreams in your new room.", "when": "The friend is asleep in the finished room." }
+]

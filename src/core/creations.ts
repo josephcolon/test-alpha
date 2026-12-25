@@ -48,8 +48,8 @@ export const OUTFIT_STYLES = {
   cape: ['cape', 'blanket', 'skirt'],
   saddle: ['saddle', 'cushion'],
   boots: ['boots', 'slippers'],
-  neck: ['scarf', 'bow', 'necklace'],
-  hat: ['party', 'sunhat', 'beret', 'crown', 'bow'],
+  neck: ['scarf', 'bow', 'necklace', 'shells'],
+  hat: ['party', 'sunhat', 'beret', 'crown', 'bow', 'tiara'],
 } as const satisfies Record<OutfitSlot, readonly string[]>;
 
 /** The shapes each truck part comes in. */
@@ -75,7 +75,8 @@ export const TRUCK_SLOTS = Object.keys(TRUCK_STYLES) as TruckSlot[];
 export const MAX_LOOKS = 6;
 /** Gems in the row on one garment. */
 export const MAX_GEMS = 6;
-export const MAX_HOME_PIECES = 60;
+/** Room for the treehouse and for a handful of pieces from every game (a game reuses its own few ids). */
+export const MAX_HOME_PIECES = 160;
 /** Printed cloths kept (the newest). */
 export const MAX_PRINTS = 4;
 /** How many past jobs are remembered per activity. */

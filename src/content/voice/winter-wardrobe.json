@@ -1,0 +1,9 @@
+[
+  { "id": "act_winter_wardrobe_knit", "text": "Knit it, row by row.", "when": "The knitting cabin, step 1: every tap on a ball of yarn knits a row of the sweater." },
+  { "id": "act_winter_wardrobe_pompom", "text": "Wind a fluffy pompom.", "when": "The knitting cabin, step 2: yarn goes round and round for the pompoms." },
+  { "id": "act_winter_wardrobe_sew", "text": "Sew on buttons and patches.", "when": "The knitting cabin, step 3: buttons and patches anywhere on the sweater." },
+  { "id": "act_winter_wardrobe_sweaters", "text": "Sweaters on!", "when": "The knitting cabin, dressing the family: sweaters." },
+  { "id": "act_winter_wardrobe_hats", "text": "Now their hats.", "when": "The knitting cabin, dressing the family: hats with the pompoms." },
+  { "id": "act_winter_wardrobe_more", "text": "Warm from top to toe.", "when": "The knitting cabin, dressing the family: scarves, mittens or boots." },
+  { "id": "act_winter_wardrobe_show", "text": "All warm and cozy!", "when": "The knitting cabin, the end: the family goes out in the snow." }
+]

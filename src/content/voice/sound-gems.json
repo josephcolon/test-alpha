@@ -1,0 +1,12 @@
+[
+  {
+    "id": "act_sound_gems_weave",
+    "text": "How should it feel?",
+    "when": "Sound gems, from level 4: smooth, woolly or sparkling cloth."
+  },
+  {
+    "id": "act_sound_gems_match",
+    "text": "Something to go with it.",
+    "when": "Sound gems and crown pattern, from level 4: one more thing to wear that matches."
+  }
+]

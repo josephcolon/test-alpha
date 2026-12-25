@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import lines from '../../src/content/voice-lines.json';
+import { LINES as lines } from '../../src/content/all-lines';
 
 const STOPS = [
   ['load-truck', 'learning', 4],
@@ -27,7 +27,7 @@ describe("player two's projects", () => {
       const used = [...src.matchAll(/caption(?:: |\()'(\w+)'/g)].map((m) => m[1]);
       expect(used.length).toBeGreaterThanOrEqual(3);
       for (const u of used) {
-        const text = (lines as Array<{ id: string; text: string }>).find((l) => l.id === u)?.text;
+        const text = lines.find((l) => l.id === u)?.text;
         expect(text, u).toBeTruthy();
         expect(text?.split(/\s+/).length).toBeLessThanOrEqual(6);
       }

@@ -3,10 +3,11 @@
  * Open /road-home/dev/activity.html while `npx vite` is running.
  *
  *   ?id=<activity id>     which activity (default: the first one found)
- *   &level=1..3           difficulty
+ *   &level=1..5           difficulty
  *   &seed=n               deterministic round
  *   &owner=p1|p2|both     whose star it is (default: the activity's own track)
  *   &solo=p1|p2           a solo ride
+ *   &trips=n               finished trips, for what is on the shelves (default: this browser's saved count)
  *   &swap=1               player one sits on the right
  *   &mane= &crown= &sticker=   cosmetics already chosen this trip
  *   &shiny=1              the truck has been washed
@@ -43,11 +44,11 @@ async function main(): Promise<void> {
   await boot();
 
   const world = el('div', { class: 'stage-fill' });
-  world.innerHTML = boardSvg({ start: 'school', mirrored: q.get('swap') === '1' });
+  world.innerHTML = boardSvg({ place: 'valley', start: 'school', mirrored: q.get('swap') === '1' });
   stage.field.append(world);
 
   const pools = activityPools();
-  const all = [...pools.p2.learning, ...pools.p2.delight, ...pools.p1.learning, ...pools.p1.delight, ...pools.both];
+  const all = [...pools.p2.learning, ...pools.p2.delight, ...pools.p1.learning, ...pools.p1.delight, ...pools.together, ...pools.both];
   const out = document.getElementById('dev-result') as HTMLElement;
   if (q.get('list') === '1') {
     out.textContent = JSON.stringify(pools);
@@ -56,7 +57,7 @@ async function main(): Promise<void> {
   }
 
   const id = q.get('id') ?? all[0] ?? 'breath';
-  const track: Who = id === reference.id ? 'p2' : id === TREEHOUSE_ID ? 'both' : pools.both.includes(id)
+  const track: Who = id === reference.id ? 'p2' : id === TREEHOUSE_ID ? 'both' : [...pools.both, ...pools.together].includes(id)
     ? 'both'
     : [...pools.p1.learning, ...pools.p1.delight].includes(id)
       ? 'p1'
@@ -79,6 +80,7 @@ async function main(): Promise<void> {
     owner,
     solo: player(q.get('solo')),
     level: Number(q.get('level')) || 1,
+    ...(q.has('trips') ? { trips: Number(q.get('trips')) } : {}),
     seed: flags.seed ?? 1,
     decor,
     recentJobs: state.progress.jobs[id],

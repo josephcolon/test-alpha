@@ -1,0 +1,6 @@
+[
+  { "id": "act_garland", "text": "Let's hang the flags.", "when": "The flag line, done together: flags at one end, pegs at the other." },
+  { "id": "act_garland_flags", "text": "Pick flags for the line.", "when": "The flag line, one child alone: first or second job, choosing flags." },
+  { "id": "act_garland_pegs", "text": "Hammer the pegs in.", "when": "The flag line, one child alone: the other job, hammering pegs." },
+  { "id": "act_garland_up", "text": "Up it goes!", "when": "The flag line is finished and rises into the air." }
+]

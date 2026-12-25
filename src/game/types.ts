@@ -4,7 +4,7 @@
  */
 import type { Rng } from '../core/rng';
 import type { Scope } from '../core/time';
-import type { GameEvent, GameState, PlayerId, Side, TripPlan } from '../core/types';
+import type { GameEvent, GameState, PlaceId, PlayerId, Side, TripPlan } from '../core/types';
 import type { Hud, Point } from '../hud';
 import type { ArrivalBeat, ArrivalScene } from '../scenes/arrival';
 import type { BoardView } from '../scenes/board';
@@ -44,10 +44,13 @@ export interface Game {
   /** Draw the current phase again from scratch (settings changed, the road woke up). */
   reenter(): void;
   /**
-   * The plan for the next trip. With no rider it is also the road the title
-   * screen shows; a one-player plan keeps the same road and gives every star and every roll to the rider.
+   * The plan for the next trip through `place`. With no rider it is also the
+   * road the title screen shows; a one-player plan keeps the same road and
+   * gives every star and every roll to the rider.
    */
-  plan(solo: PlayerId | null): TripPlan;
+  plan(solo: PlayerId | null, place: PlaceId): TripPlan;
+  /** The place that glows on the map: the one left out longest. */
+  nextPlace(): PlaceId;
   /** The trip that was left half way with the menu, or null. */
   leftTrip(): LeftTrip;
   /** Go on with it, in the same turn (or the same step of the same stop). */

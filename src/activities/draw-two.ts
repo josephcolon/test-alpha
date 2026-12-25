@@ -12,7 +12,8 @@ import { at, bush, circle, cloudTree, coneTree, ellipse, fence, flowers, group, 
 import { esc } from '../core/dom';
 import type { DyeColor, Fabric } from '../core/types';
 import { cloth } from '../art';
-import { TOY, VEHICLES, type Block, type BlockShape, type CarKind, type Cargo, type Dirt, type FriendKind, type HillForm, type Topper, type VehicleId } from './plan-two';
+import { shelf } from '../core/supplies';
+import { TOY, VEHICLES, type Block, type BlockShape, type CarDeco, type CarKind, type Cargo, type Cover, type Dirt, type Earth, type Foam, type FriendKind, type HillForm, type Topper, type VehicleId } from './plan-two';
 
 /* ================================================================== */
 /* Friends                                                             */
@@ -32,6 +33,9 @@ const FUR: Record<FriendKind, Fur> = {
   hen: { main: '#fff6e2', light: '#ffffff', deep: '#ecdcc4', shirt: 'purple' },
   cat: { main: '#ffc891', light: '#ffe2c2', deep: '#eea56a', shirt: 'blue' },
   frog: { main: '#a5dba6', light: '#c9ecc4', deep: '#83c48b', shirt: 'orange' },
+  panda: { main: '#fffaf5', light: '#ffffff', deep: '#ddd3dc', shirt: 'yellow' },
+  mouse: { main: '#c9c3dc', light: '#e6e1f1', deep: '#aca5c6', shirt: 'pink' },
+  fox: { main: '#f7a469', light: '#ffc79c', deep: '#e0854a', shirt: 'green' },
 };
 
 /** A friend from the front, waiting: viewBox 0 0 80 96, standing on y = 94. Ears may reach above the box. */
@@ -63,6 +67,15 @@ export function friendSvg(kind: FriendKind): string {
   } else if (kind === 'cat') {
     back = soft('M18 26L17 6L34 15Z', c.main, 5) + soft('M62 26L63 6L46 15Z', c.main, 5) + soft('M21.5 20L21 12L28 16Z', '#f9c3d2', 2) + soft('M58.5 20L59 12L52 16Z', '#f9c3d2', 2);
     front = soft('M37.5 41.500H42.500L40 44Z', '#f08fa8', 2) + stroke('M34 46.500Q37 50 40 46.500Q43 50 46 46.5', mix(c.deep, '#4a4466', 0.5), 2.2);
+  } else if (kind === 'panda') {
+    back = [19, 61].map((x) => circle(x, 16, 10, '#7a7191') + circle(x, 15, 8, '#8d85a5')).join('');
+    front = ellipse(29.5, 37, 8.5, 9.5, '#8d85a5', { transform: 'rotate(18 29.5 37)' }) + ellipse(50.5, 37, 8.5, 9.5, '#8d85a5', { transform: 'rotate(-18 50.5 37)' }) + [30, 50].map((x) => circle(x, 36, 5.8, '#ffffff')).join('') + ellipse(40, 46, 4, 2.8, '#7a5f6e') + stroke('M35.5 50Q40 54 44.5 50', '#7a5f6e', 2.2);
+  } else if (kind === 'mouse') {
+    back = [17, 63].map((x) => circle(x, 16, 13, c.deep) + circle(x, 15, 13, c.main) + circle(x, 16, 8, '#f9c3d2')).join('');
+    front = ellipse(40, 43.6, 3.6, 2.7, '#f08fa8') + smile;
+  } else if (kind === 'fox') {
+    back = soft('M17 28L16 5L35 16Z', c.main, 6) + soft('M63 28L64 5L45 16Z', c.main, 6) + soft('M21 20L20.5 12L28 17Z', '#fff3e6', 2) + soft('M59 20L59.5 12L52 17Z', '#fff3e6', 2);
+    front = path('M17 44Q28 40 40 47Q52 40 63 44Q58 62 40 62Q22 62 17 44Z', '#fff7ee') + ellipse(40, 45.500, 4, 3, '#7a5f6e') + stroke('M35.500 51Q40 55 44.500 51', '#7a5f6e', 2.2);
   } else {
     back = circle(25, 17, 10.5, c.main) + circle(55, 17, 10.5, c.main);
     front = stroke('M27 45Q40 55 53 45', '#5f9d6d', 2.6);
@@ -99,6 +112,26 @@ export function cargoSvg(kind: Cargo): string {
     const top = (x: number, t: number): string => group(null, ellipse(x, 9, 3, 7.5, '#6fbf8c', { transform: `rotate(-20 ${x} 15)` }) + ellipse(x, 9, 3, 7.5, '#8fd3a0', { transform: `rotate(18 ${x} 15)` }) + soft(`M${x - 5} 17H${x + 5}L${x} 40Z`, '#ff9f5a', 5) + stroke(`M${x - 4} 22H${x + 1}`, '#f0833c', 1.8), { transform: `rotate(${t} ${x} 40)` });
     return svg('0 0 60 60', top(18, -10) + top(42, 10) + top(30, 0) + path('M6 30H54L49 53Q48 57 44 57H16Q12 57 11 53Z', wood.deep) + path('M6 28H54L49.5 49Q48.5 53 44 53H16Q12 53 10.5 49Z', wood.main) + rect(4, 26, 52, 8, 4, wood.light) + stroke('M12 41H48', wood.deep, 2.4, { opacity: 0.6 }));
   }
+  if (kind === 'apples') {
+    const apple = (x: number, y: number, c: string, d: string): string => circle(x, y + 1.5, 9.5, d) + circle(x, y, 9.5, c) + ellipse(x - 3, y - 4, 3, 2, '#ffffff', { opacity: 0.55 }) + stroke(`M${x} ${y - 8}Q${x + 1} ${y - 12} ${x + 4} ${y - 13}`, '#8a7f5a', 2.2);
+    return svg('0 0 60 60', apple(19, 21, '#f1837e', '#d9605f') + apple(41, 21, '#a7d98c', '#83bd6a') + apple(30, 17, '#f7a08e', '#e07468') + path('M5 27H55L51 52Q50 57 45 57H15Q10 57 9 52Z', wood.deep) + path('M5 25H55L51 49Q50 53 45 53H15Q10 53 9 49Z', wood.main) + rect(3, 23, 54, 8, 4, wood.light) + stroke('M12 40H48', wood.deep, 2.4, { opacity: 0.6 }));
+  }
+  if (kind === 'books') {
+    const book = (y: number, x: number, w: number, c: string, d: string): string => rect(x, y + 2, w, 13, 4, d) + rect(x, y, w, 13, 4, c) + rect(x + 8, y + 3.5, w - 10, 6, 1.5, '#fffaf2') + rect(x + 4, y, 3, 13, 0, d, { opacity: 0.5 });
+    return svg('0 0 60 60', book(42, 4, 52, '#9fd0f1', '#6fa6d8') + book(27, 8, 46, '#f79ac0', '#e4749f') + book(12, 5, 48, '#ffd65e', '#e9b93f'));
+  }
+  if (kind === 'pumpkins') {
+    return svg('0 0 60 60', ellipse(30, 36, 27, 21, '#e8863d') + [10, 50].map((x) => ellipse(x, 34, 10, 17, '#f59a4c')).join('') + [21, 39].map((x) => ellipse(x, 34, 11, 20, '#ffad62')).join('') + ellipse(30, 34, 10, 21, '#ffbd7c') + ellipse(22, 22, 5, 3, '#ffffff', { opacity: 0.5 }) + stroke('M30 14Q29 7 35 5', '#7fae6c', 5) + ellipse(41, 11, 7, 4, '#9ccf8b', { transform: 'rotate(16 41 11)' }));
+  }
+  if (kind === 'honey') {
+    return svg('0 0 60 60', rect(7, 17, 46, 40, 13, '#e59f38') + rect(7, 15, 46, 38, 13, '#ffc65a') + rect(12, 21, 7, 24, 3.5, '#ffffff', { opacity: 0.55 }) + rect(5, 6, 50, 14, 6, '#e58a62') + rect(5, 5, 50, 12, 6, '#f7a982') + ellipse(33, 36, 12, 10, '#fff6e2') + stroke('M27 36H39M33 30V42', '#efa93c', 2.6));
+  }
+  if (kind === 'lamps') {
+    return svg('0 0 60 60', stroke('M20 12A10 10 0 0 1 40 12', palette.slate, 3.4) + rect(13, 12, 34, 9, 4.5, '#5fb6be') + rect(12, 48, 36, 9, 4.5, '#5fb6be') + rect(16, 20, 28, 30, 8, '#ffe9ae') + rect(21, 25, 18, 20, 7, '#fffbe2') + soft(starPath(30, 35, 5.5), palette.gold, 2) + rect(16, 20, 4, 30, 1.5, '#86cdd0') + rect(40, 20, 4, 30, 1.5, '#86cdd0'));
+  }
+  if (kind === 'balls') {
+    return svg('0 0 60 60', circle(30, 32, 25.5, '#d9605f') + circle(30, 30, 25.5, '#fffaf2') + path('M30 30L12 12A25.5 25.5 0 0 1 48 12Z', '#f1837e') + path('M30 30L55 33A25.5 25.5 0 0 1 39 54Z', '#9fd0f1') + path('M30 30L21 54A25.5 25.5 0 0 1 5 33Z', '#ffd65e') + circle(30, 30, 6, '#ffffff') + ellipse(19, 15, 6, 3.5, '#ffffff', { opacity: 0.7, transform: 'rotate(-35 19 15)' }));
+  }
   return svg('0 0 60 60', rect(4, 5, 52, 52, 10, wood.deep) + rect(4, 3, 52, 50, 10, wood.main) + rect(4, 3, 52, 13, 6.5, wood.light) + rect(4, 39, 52, 8, 0, '#e9b47f') + soft(starPath(30, 27.5, 8.4), '#fff6e2', 2.4));
 }
 
@@ -106,6 +139,23 @@ export function cargoSvg(kind: Cargo): string {
 export function strapSvg(w: number, h: number): string {
   const d = `M5 ${h}V14Q5 5 14 5H${n(w - 14)}Q${n(w - 5)} 5 ${n(w - 5)} 14V${h}`;
   return svg(`0 0 ${n(w)} ${n(h)}`, stroke(d, '#2c82c4', 9.5) + stroke(d, '#52ace6', 7) + stroke(d, '#a9d8f6', 1.8, { 'stroke-dasharray': '7 7' }));
+}
+
+/** The other ways to hold a load, in the same box as the strap: a rope net, or a striped sheet. */
+export function coverSvg(kind: Cover, w: number, h: number, color: DyeColor): string {
+  if (kind === 'strap') return strapSvg(w, h);
+  const r = Math.min(16, h / 3);
+  const d = `M3 ${h}V${r + 3}Q3 3 ${r + 3} 3H${n(w - r - 3)}Q${n(w - 3)} 3 ${n(w - 3)} ${r + 3}V${h}`;
+  if (kind === 'net') {
+    let ropes = '';
+    for (let x = 24; x < w - 14; x += 24) ropes += stroke(`M${x} 4V${h}`, '#fbeed6', 3);
+    for (let y = 24; y < h - 4; y += 22) ropes += stroke(`M4 ${y}H${n(w - 4)}`, '#fbeed6', 3);
+    return svg(`0 0 ${n(w)} ${n(h)}`, stroke(d, '#cfa184', 8) + stroke(d, '#f0d3b2', 5) + ropes);
+  }
+  let stripes = '';
+  for (let x = 16; x < w - 16; x += 36) stripes += rect(x, 4, 16, h - 5, 0, DYE[color]);
+  // The sheet is short: what it covers shows below its scalloped edge.
+  return svg(`0 0 ${n(w)} ${n(h)}`, path(`${d}H3Z`, '#fffaf2', { opacity: 0.86 }) + `<g opacity="0.8">${stripes}</g>` + stroke(d, dyeDeep(color), 5));
 }
 
 /** A little market stall seen from the front: its back (goes behind the friend). viewBox 0 0 170 140, standing on y = 138. */
@@ -127,7 +177,9 @@ export const stallTableSvg = (): string =>
   svg('0 0 170 54', rect(12, 10, 146, 42, 8, '#e3bd98') + rect(12, 10, 146, 34, 8, '#f0d3b2') + [34, 64, 94, 124].map((x) => rect(x, 14, 3, 32, 1.5, '#e3bd98')).join('') + rect(2, 3, 166, 13, 6.5, '#cfa17c') + rect(2, 1, 166, 11, 5.5, '#f7e0c6'));
 
 /** How many a friend would like: a paper card with the numeral and that many dots. viewBox 0 0 60 58. */
-export function wishSvg(count: number): string {
+export function wishSvg(count: number, cargo?: Cargo): string {
+  // With something of their own on the card, the numeral makes room for its picture.
+  if (cargo) return svg('0 0 60 58', rect(3, 5, 54, 53, 14, palette.paperShade) + rect(3, 2, 54, 53, 14, palette.paper) + `<text x="18" y="40" text-anchor="middle" font-size="32" font-weight="700" fill="${palette.ink}">${count}</text>` + cargoSvg(cargo).replace('<svg', '<svg x="28" y="14" width="27" height="27"'));
   let dots = '';
   const step = 9;
   for (let i = 0; i < count; i += 1) dots += circle(30 - ((count - 1) * step) / 2 + i * step, 47, 3.4, palette.p2Deep);
@@ -195,6 +247,7 @@ const windowEyes = (x: number, y: number): string =>
 
 /** A van or a little bus in one colour: the same 120 x 100 box, wheels and class hooks as `garageCarSvg`. */
 export function garageBigCarSvg(kind: Exclude<CarKind, 'car'>, main: string): string {
+  if (kind !== 'van' && kind !== 'bus') return garageNewCarSvg(kind, main);
   const light = mix(main, '#ffffff', 0.42);
   const deep = mix(main, palette.ink, 0.2);
   const van = kind === 'van';
@@ -209,6 +262,45 @@ export function garageBigCarSvg(kind: Exclude<CarKind, 'car'>, main: string): st
     (van ? stroke('M63 34V65', deep, 1.8, { opacity: 0.45 }) : rect(12, 54, 88, 5, 2.5, '#fffaf2', { opacity: 0.8 })) + circle(98, 60, 3.6, mix(main, '#f79a8c', 0.45), { opacity: 0.8 }) + stroke('M104.5 63Q108.5 66.5 112.5 63.2', deep, 2.4) + rect(111, lamp - 4, 6.4, 8.4, 3.1, palette.lamp) + rect(4, 67, 11, 7.6, 3.8, palette.slateLight) + rect(105, 67, 14, 7.6, 3.8, palette.slateLight);
   const lights = group('rh-lights', path(`M115 ${lamp}L137 ${lamp - 9}Q143 ${lamp} 137 ${lamp + 9}Z`, palette.lampGlow, { opacity: 0.4 }) + circle(114.2, lamp, 6.4, palette.lampGlow, { opacity: 0.7 }) + rect(111, lamp - 4, 6.4, 8.4, 3.1, '#fffbe6'), { opacity: 0 });
   return svg('0 0 120 100', shadow(62, 92.5, 54, 4.4) + body + lights + carWheel(31, 79, 13, main) + carWheel(91, 79, 13, main), { className: 'rh-char' });
+}
+
+/** Pickup, camper, racing car and tram: the same box, wheels and class hooks. */
+function garageNewCarSvg(kind: 'pickup' | 'camper' | 'racer' | 'tram', main: string): string {
+  const light = mix(main, '#ffffff', 0.42);
+  const deep = mix(main, palette.ink, 0.2);
+  const face = (y: number, x = 0): string => circle(98 + x, y, 3.5, mix(main, '#f79a8c', 0.45), { opacity: 0.8 }) + stroke(`M${104.5 + x} ${y + 3}Q${108.5 + x} ${y + 6.5} ${112 + x} ${y + 3}`, deep, 2.4);
+  const bumpers = rect(3, 67, 11, 7.6, 3.8, palette.slateLight) + rect(106, 67, 13, 7.6, 3.8, palette.slateLight);
+  const arches = path('M14 78A17 17 0 0 1 48 78Z', deep) + path('M74 78A17 17 0 0 1 108 78Z', deep);
+  const lampY = { pickup: 54, camper: 56, racer: 62, tram: 58 }[kind];
+  const lampX = kind === 'racer' ? 112 : 111;
+  let body = '';
+  if (kind === 'pickup') {
+    body = path('M8 78V54Q8 49 13 49H60V31Q60 22 70 22H80Q90 22 95 31L101 46Q116 48 116 60V71Q116 78 109 78Z', main) + path('M60 32Q60 22 70 22H80Q88 22 92 28Z', light) + rect(5, 45, 54, 9, 4.5, light) + path('M8 68H116V71Q116 78 109 78H15Q8 78 8 71Z', deep) + arches + soft('M70 33H84L91 46H70Z', palette.glassLight, 6) + windowEyes(75, 40) + stroke('M66 52V65', deep, 1.8, { opacity: 0.45 }) + stroke('M22 57V65M36 57V65', deep, 2, { opacity: 0.35 });
+  } else if (kind === 'camper') {
+    body = path('M6 78V22Q6 12 17 12H86Q104 12 104 26V46Q117 48 117 60V71Q117 78 110 78Z', main) + path('M6 24Q6 12 17 12H86Q102 12 104 24Z', light) + rect(28, 5, 34, 9, 4.5, deep) + path('M6 68H117V71Q117 78 110 78H13Q6 78 6 71Z', deep) + arches + rect(16, 29, 38, 19, 6, palette.glassLight) + rect(16, 29, 7, 19, 3, '#f79ac0') + rect(47, 29, 7, 19, 3, '#f79ac0') + soft('M74 31H94L99 45H74Z', palette.glassLight, 6) + windowEyes(80, 39) + rect(58, 30, 12, 36, 4, light, { opacity: 0.8 });
+  } else if (kind === 'racer') {
+    body = path('M6 78V56Q6 50 14 50L40 48Q48 34 64 34H70Q82 36 88 50Q117 54 117 68V71Q117 78 110 78Z', main) + path('M42 47Q50 34 64 34H70Q79 36 85 46Q64 40 42 47Z', light) + rect(2, 36, 26, 8, 4, deep) + rect(12, 42, 6, 12, 2, deep) + path('M6 69H117V71Q117 78 110 78H13Q6 78 6 71Z', deep) + arches + soft('M60 40H72Q78 42 82 50H60Z', palette.glassLight, 5) + windowEyes(65, 46) + circle(42, 60, 10, '#fffaf2') + soft(starPath(42, 60, 5), palette.gold, 2);
+  } else {
+    body = path('M4 78V24Q4 14 15 14H105Q117 14 117 26V71Q117 78 110 78Z', main) + path('M4 26Q4 14 15 14H105Q117 14 117 26Z', light) + stroke('M60 14L48 3H72Z', palette.slate, 3.4) + path('M4 68H117V71Q117 78 110 78H11Q4 78 4 71Z', deep) + arches + [13, 33, 53].map((x) => rect(x, 30, 16, 20, 5, palette.glassLight) + rect(x, 42, 16, 8, 4, palette.glass)).join('') + rect(76, 28, 36, 24, 7, palette.glassLight) + windowEyes(88, 40) + rect(8, 56, 78, 5, 2.5, '#fffaf2', { opacity: 0.8 });
+  }
+  body += (kind === 'racer' ? face(63, -1) : face(60)) + rect(lampX, lampY - 4, 6.4, 8.4, 3.1, palette.lamp) + bumpers;
+  const lights = group('rh-lights', path(`M115 ${lampY}L137 ${lampY - 9}Q143 ${lampY} 137 ${lampY + 9}Z`, palette.lampGlow, { opacity: 0.4 }) + circle(114.2, lampY, 6.4, palette.lampGlow, { opacity: 0.7 }) + rect(lampX, lampY - 4, 6.4, 8.4, 3.1, '#fffbe6'), { opacity: 0 });
+  return svg('0 0 120 100', shadow(62, 92.5, 54, 4.4) + body + lights + carWheel(31, 79, 13, main) + carWheel(91, 79, 13, main), { className: 'rh-char' });
+}
+
+/** Something pretty for a car door, viewBox 0 0 60 60. */
+export function carDecoSvg(kind: CarDeco): string {
+  const flower = [0, 1, 2, 3, 4].map((i) => circle(30 + 12 * Math.cos((i * 72 * Math.PI) / 180), 30 + 12 * Math.sin((i * 72 * Math.PI) / 180), 10, '#fffaf2')).join('') + circle(30, 30, 8, palette.gold);
+  const art: Record<CarDeco, () => string> = {
+    star: () => soft(starPath(30, 31, 20), '#fff6d8', 7) + soft(starPath(30, 31, 13), palette.gold, 5),
+    heart: () => path('M30 54C2 36 6 10 21 11C26 11.500 29 15 30 18C31 15 34 11.500 39 11C54 10 58 36 30 54Z', '#ffe3ee') + path('M30 46C12 34 14 18 23 18C27 18 29 21 30 24C31 21 33 18 37 18C46 18 48 34 30 46Z', '#f79ac0'),
+    flower: () => flower,
+    stripe: () => rect(2, 17, 56, 10, 5, '#fffaf2') + rect(2, 33, 56, 10, 5, '#fffaf2'),
+    dots: () => [[14, 18], [34, 14], [50, 26], [22, 36], [42, 42], [10, 46], [28, 52]].map(([x, y]) => circle(x, y, 6, '#fffaf2')).join(''),
+    wave: () => stroke('M4 24Q14 10 24 24T44 24T58 20M4 42Q14 28 24 42T44 42T58 38', '#fffaf2', 7),
+    rainbow: () => ['red', 'orange', 'yellow', 'green', 'blue'].map((c, i) => `<path d="M${6 + i * 5} 46A${24 - i * 5} ${24 - i * 5} 0 0 1 ${54 - i * 5} 46" fill="none" stroke="${DYE[c as DyeColor]}" stroke-width="5.4"/>`).join('') + circle(10, 47, 7, '#fffaf2') + circle(50, 47, 7, '#fffaf2'),
+  };
+  return svg('0 0 60 60', art[kind]());
 }
 
 /** An open pot of paint, viewBox 0 0 84 88. */
@@ -262,6 +354,31 @@ export function bigPlateSvg(name: string, o: { filled: ReadonlySet<number>; ghos
     if (on || o.ghosts) body += cap(ch, x, h / 2 + size * 0.36, size, on ? (i < (o.lit ?? 0) ? palette.p2Deep : palette.ink) : '#b9afc4', on ? 1 : 0.6);
   });
   return svg(`0 0 ${w} ${h}`, body);
+}
+
+/** Frames for the plate, viewBox 0 0 326 105: the plate lies 13 units inside. */
+export type PlateFrame = 'rope' | 'stars' | 'checks' | 'lamps' | 'flowers' | 'rainbow';
+export const FRAME_SHELF = shelf<PlateFrame>('plate-frame', [{ id: 'rope' }, { id: 'stars' }, { id: 'checks' }, { id: 'lamps', level: 4, trips: 4 }, { id: 'flowers', level: 5, trips: 6 }, { id: 'rainbow', level: 5, trips: 8 }]);
+export function plateFrameSvg(kind: PlateFrame): string {
+  const ring = (c: string, w: number, inset: number, extra: Record<string, string | number> = {}): string => rect(inset, inset, 326 - inset * 2, 100 - inset * 2, 25 - inset * 0.6, 'none', { stroke: c, 'stroke-width': w, ...extra });
+  /** All the way round, `step` units apart. */
+  const round = (step: number, put: (x: number, y: number, i: number) => string): string => {
+    const pts: Array<[number, number]> = [];
+    const nx = Math.round(282 / step);
+    const ny = Math.round(56 / step);
+    for (let i = 0; i <= nx; i += 1) pts.push([22 + (282 * i) / nx, 7]);
+    for (let i = 1; i < ny + 1; i += 1) pts.push([319, 14 + (72 * i) / (ny + 1)]);
+    for (let i = nx; i >= 0; i -= 1) pts.push([22 + (282 * i) / nx, 93]);
+    for (let i = ny; i > 0; i -= 1) pts.push([7, 14 + (72 * i) / (ny + 1)]);
+    return pts.map(([x, y], i) => put(x, y, i)).join('');
+  };
+  const bright: readonly DyeColor[] = ['pink', 'aqua', 'yellow', 'purple', 'green'];
+  let body = '';
+  if (kind === 'rope') body = ring('#cfa184', 13, 7) + ring('#f0d3b2', 9, 7) + ring('#cfa184', 9, 7, { 'stroke-dasharray': '3 11' });
+  else if (kind === 'checks') body = ring('#fffaf2', 13, 7) + ring(DYE.blue, 13, 7, { 'stroke-dasharray': '13 13' });
+  else if (kind === 'rainbow') body = (['red', 'yellow', 'green', 'blue'] as const).map((c, i) => ring(DYE[c], 3.6, 2 + i * 3.4)).join('');
+  else body = ring({ stars: '#7a86d6', lamps: palette.slate, flowers: '#7cc48f' }[kind], 13, 7) + round(28, (x, y, i) => (kind === 'stars' ? soft(starPath(x, y, 5), palette.gold, 3) : kind === 'lamps' ? circle(x, y, 7, '#fff0a8', { opacity: 0.4 }) + circle(x, y, 4.6, ['#ffe08a', '#ffc2d6', '#bfe6f7'][i % 3]) : [0, 1, 2, 3, 4].map((k) => circle(x + 4 * Math.cos((k * 72 * Math.PI) / 180), y + 4 * Math.sin((k * 72 * Math.PI) / 180), 3.2, DYE[bright[i % 5]])).join('') + circle(x, y, 2.6, '#fffaf2')));
+  return svg('0 0 326 105', body);
 }
 
 /** A letter tile, viewBox 0 0 60 60. */
@@ -403,6 +520,24 @@ export function dirtPileSvg(): string {
   return svg('0 0 150 90', ellipse(75, 86, 72, 4.5, palette.shadow, { opacity: 0.14 }) + path('M3 86Q8 58 32 54Q46 22 78 26Q108 20 120 50Q146 58 147 86Z', palette.dirt) + path('M42 48Q54 30 76 33Q56 36 42 48Z', palette.dirtLight) + path('M96 86Q122 80 122 54Q146 60 147 86Z', palette.dirtShade, { opacity: 0.5 }) + circle(52, 66, 4, palette.dirtShade, { opacity: 0.6 }) + circle(88, 56, 3.2, palette.dirtShade, { opacity: 0.6 }) + circle(74, 74, 4.6, palette.dirtLight));
 }
 
+/** The same drawing made of something else: the three tones of soil become sand, snow, pebbles or confetti. */
+const EARTH_TONES: Record<Earth, readonly [string, string, string]> = {
+  soil: [palette.dirt, palette.dirtLight, palette.dirtShade],
+  sand: ['#f6dc9d', '#fdeec4', '#e2bf75'],
+  snow: ['#eef4fb', '#ffffff', '#cbdaec'],
+  pebbles: ['#c3bdd3', '#dfdbe9', '#a59fbb'],
+  confetti: ['#f9c3d6', '#fde1ea', '#eba1bd'],
+};
+export function inEarth(markup: string, e: Earth): string {
+  const [d, l, s] = EARTH_TONES[e];
+  // By way of placeholders, so that a new tone is never taken for an old one.
+  return markup.replaceAll(palette.dirt, '%d%').replaceAll(palette.dirtLight, '%l%').replaceAll(palette.dirtShade, '%s%').replaceAll('%d%', d).replaceAll('%l%', l).replaceAll('%s%', s);
+}
+/** Seeds in a paper bag, and a tuft of flowers that came of them. viewBox 0 0 60 60, on y = 56. */
+export const tuftSvg = (c: DyeColor): string => svg('0 0 60 60', stroke('M12 56Q14 38 10 30M30 56V20M48 56Q46 40 51 32M20 56Q22 44 21 40M40 56Q38 44 40 40', palette.leafShade, 4) + [[10, 28, 7], [30, 17, 9], [51, 30, 7]].map(([x, y, r]) => [0, 1, 2, 3, 4].map((i) => circle(x + r * 0.8 * Math.cos((i * 72 * Math.PI) / 180), y + r * 0.8 * Math.sin((i * 72 * Math.PI) / 180), r * 0.62, DYE[c])).join('') + circle(x, y, r * 0.5, c === 'yellow' ? '#fffaf2' : palette.gold)).join('') + ellipse(20, 50, 9, 4, palette.leaf, { transform: 'rotate(-24 20 50)' }) + ellipse(40, 50, 9, 4, palette.leaf, { transform: 'rotate(24 40 50)' }));
+/** A watering can, its spout to the lower left: viewBox 0 0 90 70. */
+export const canSvg = (): string => svg('0 0 90 70', stroke('M66 20Q90 12 84 44Q80 54 68 54', '#2c82c4', 7) + path('M36 40L10 22L6 30L34 60Z', '#5aa3de') + soft('M3 16L16 26L4 36Z', '#8cc8f2', 4) + path('M32 18H70L74 60Q74 66 68 66H36Q30 66 30 60Z', '#5aa3de') + path('M32 16H70L73.500 54Q74 61 68 61H36Q30 61 30.500 54Z', '#8cc8f2') + ellipse(51, 17, 19, 5, '#5aa3de') + rect(38, 28, 6, 22, 3, '#ffffff', { opacity: 0.55 }));
+
 /** The hill, viewBox 0 0 200 130, on y = 124. `lumpy` is how it lands off the truck. */
 export function hillSvg(form: HillForm | 'lumpy'): string {
   const ground = ellipse(100, 124, 96, 6, palette.shadow, { opacity: 0.14 });
@@ -416,6 +551,12 @@ export function hillSvg(form: HillForm | 'lumpy'): string {
     const teeth = (x0: number, y: number, count: number, w: number): string => Array.from({ length: count }, (_, i) => rect(x0 + i * w * 1.6, y, w, 14, 3, '#e9c79a')).join('');
     return svg('0 0 200 130', ground + rect(10, 70, 180, 54, 10, '#d9b07f') + rect(10, 66, 180, 54, 10, '#ecc99b') + teeth(16, 56, 3, 12) + teeth(134, 56, 3, 12) + rect(58, 34, 84, 88, 10, '#d9b07f') + rect(58, 30, 84, 88, 10, '#f3d6ae') + teeth(62, 20, 4, 13) + path('M84 122V100A16 16 0 0 1 116 100V122Z', '#c4976a') + [28, 164].map((x) => rect(x, 84, 10, 18, 5, '#c4976a')).join('') + rect(70, 46, 10, 18, 5, '#c4976a') + rect(120, 46, 10, 18, 5, '#c4976a') + rect(64, 34, 6, 60, 3, '#fbe8cc', { opacity: 0.7 }));
   }
+  if (form === 'steps') {
+    const step = (x: number, y: number, w: number): string => rect(x, y, w, 126 - y, 13, S) + rect(x, y, w, 120 - y, 13, D) + rect(x + 8, y + 16, w - 16, 5, 2.5, L, { opacity: 0.8 }) + rect(x - 2, y - 3, w + 4, 13, 6.5, palette.leaf) + rect(x + 6, y - 1, w - 12, 4, 2, palette.leafLight);
+    return svg('0 0 200 130', ground + step(6, 92, 188) + step(32, 61, 136) + step(64, 31, 72));
+  }
+  if (form === 'arch') return svg('0 0 200 130', ground + path('M4 124Q12 30 100 26Q188 30 196 124H138Q136 74 100 74T62 124Z', D) + path('M36 74Q52 42 92 37Q60 50 46 80Z', L) + path('M62 124Q62 76 100 76Q132 76 137 124H126Q124 88 100 88T74 124Z', S) + path('M4 124Q8 102 22 92Q44 102 60 100L62 124ZM196 124Q194 104 180 92Q158 102 140 100L138 124Z', palette.leaf) + ellipse(100, 122, 30, 4, L, { opacity: 0.7 }));
+  if (form === 'swirl') return svg('0 0 200 130', ground + path('M4 124Q40 116 62 66Q78 22 100 20Q122 22 138 66Q160 116 196 124Z', D) + path('M118 28Q150 100 196 124H130Q146 70 118 28Z', S, { opacity: 0.4 }) + stroke('M34 112Q100 128 158 102Q138 88 70 88M58 82Q104 96 134 72Q118 62 80 60M76 54Q102 62 116 46', L, 7));
   return svg('0 0 200 130', ground + path('M4 124Q12 30 100 26Q188 30 196 124Z', D) + path('M36 74Q52 42 92 37Q60 50 46 80Z', L) + path('M4 124Q8 102 22 92Q60 112 100 98Q150 114 180 92Q194 104 196 124Z', palette.leaf) + path('M22 92Q60 112 100 98Q150 114 180 92L182 96Q150 120 100 104Q60 118 19 97Z', palette.leafLight));
 }
 
@@ -425,6 +566,9 @@ export const HILL_PLACES: Record<HillForm, ReadonlyArray<readonly [number, numbe
   twin: [[34, 54], [92, 40], [152, 43]],
   mountain: [[46, 76], [100, 17], [154, 76]],
   castle: [[34, 58], [100, 23], [166, 58]],
+  steps: [[46, 58], [100, 28], [154, 58]],
+  arch: [[40, 58], [100, 28], [160, 60]],
+  swirl: [[48, 94], [100, 22], [152, 94]],
 };
 /** Bare ground to work on, covering the road; its left edge is a soft bank. viewBox -210 0 994 400. */
 export const clearingSvg = (): string =>
@@ -442,6 +586,11 @@ export function topperSvg(kind: Topper): string {
     house: () => rect(11, 27, 38, 29, 5, '#fff4df') + soft('M8 27L30 8L52 27Z', '#c2a3ee', 5) + rect(25, 38, 11, 18, 5, '#ffcf6b') + rect(39, 34, 7, 8, 2.5, palette.windowLit) + rect(14, 34, 7, 8, 2.5, palette.windowLit),
     duck: () => ellipse(29, 43, 20, 13, '#f5c23f') + ellipse(29, 41, 20, 13, '#ffd65e') + circle(41, 24, 12, '#ffd65e') + soft('M51 23L59 26L51 29Z', '#ff9f5a', 3.5) + ellipse(43, 21, 2.7, 3.4, palette.eye) + circle(44, 19.8, 1, palette.eyeShine) + ellipse(23, 40, 10, 6.5, '#ffeaa6') + soft('M10 38L5 30L15 33Z', '#ffd65e', 3) + stroke('M25 53V57M34 53V57', '#ff9f5a', 3.4),
     balloon: () => stroke('M30 34Q26 44 31 56', palette.slate, 2.2) + ellipse(30, 19.5, 15.5, 18, '#e4749f') + ellipse(30, 18, 15.5, 17.5, '#f79ac0') + ellipse(24, 11, 4.4, 6, '#ffffff', { opacity: 0.55, transform: 'rotate(24 24 11)' }) + soft('M27.5 38L30 35L32.5 38Z', '#e4749f', 2),
+    kite: () => stroke('M34 28Q18 40 24 56', palette.slate, 2.2) + soft('M38 2L54 18L36 36L22 16Z', '#e4749f', 4, { transform: 'translate(0 2)' }) + soft('M38 2L54 18L36 36L22 16Z', '#f79ac0', 4) + path('M38 2L36 36L22 16Z', '#ffd65e', { opacity: 0.85 }) + soft('M22 41L14 38V45Z', '#7fd8d6', 2) + soft('M22 41L30 38V45Z', '#7fd8d6', 2),
+    snowman: () => circle(30, 43, 14, '#cbdaec') + circle(30, 41.5, 14, '#ffffff') + circle(30, 21, 10.5, '#cbdaec') + circle(30, 20, 10.5, '#ffffff') + ellipse(26, 18, 1.8, 2.4, palette.eye) + ellipse(34, 18, 1.8, 2.4, palette.eye) + soft('M30 21L39 23L30 24.5Z', '#ff9f5a', 1.5) + stroke('M20 29Q30 34 40 29', '#f1837e', 5) + rect(20, 7, 20, 5, 2.5, '#52ace6') + rect(23, -1, 14, 10, 3, '#52ace6') + circle(30, 40, 1.8, palette.slate) + circle(30, 47, 1.8, palette.slate),
+    swing: () => stroke('M10 56L18 8M50 56L42 8', palette.woodShade, 4.4) + stroke('M12 9H48', palette.wood, 5.4) + stroke('M24 10V38M36 10V38', palette.slate, 2.2) + rect(20, 36, 20, 6, 3, '#f1837e'),
+    lighthouse: () => path('M20 56L24 20H36L40 56Z', '#fffaf2') + path('M22.4 34L23.3 26H36.7L37.6 34ZM20.600 50L21.500 42H38.500L39.400 50Z', '#f1837e') + rect(21, 14, 18, 8, 3, palette.slate) + rect(23.500, 5, 13, 11, 4, '#ffe08a') + circle(30, 11, 13, '#fff0a8', { opacity: 0.35 }) + soft('M23 6L30 0L37 6Z', '#f1837e', 3),
+    rocket: () => soft('M17 46L22 32V48ZM43 46L38 32V48Z', '#f1837e', 5) + path('M30 2Q42 14 41 32L38 50H22L19 32Q18 14 30 2Z', '#eef1fb') + path('M30 2Q38 10 40.500 20H19.500Q22 10 30 2Z', '#9fd0f1') + circle(30, 29, 6.5, '#52ace6') + circle(30, 29, 4.2, '#c1e2f8') + rect(24, 49, 12, 7, 2.5, palette.slate),
   };
   return svg('0 0 60 60', body[kind](), { className: 'two-topper' });
 }
@@ -456,15 +605,35 @@ export const spadeSvg = (): string =>
 
 /** A splat on the truck, viewBox 0 0 60 60. */
 export function splatSvg(dirt: Dirt, i: number): string {
-  const [m, l] = dirt === 'mud' ? ['#b08a6a', '#c5a184'] : dirt === 'dust' ? ['#cbbfae', '#ded5c8'] : [['#f79ac0', '#fcc5db'], ['#7fd8d6', '#b9ede7'], ['#ffd65e', '#ffeaa6'], ['#b99aee', '#dcc8f8']][i % 4];
+  if (dirt === 'leaves') {
+    const [a, b, c] = [['#f2a65a', '#f7c27e', '#d98a3e'], ['#e58a62', '#f3ad8a', '#c96f49'], ['#d9b84a', '#eed27a', '#bd9c34']][i % 3];
+    const leaf = (x: number, y: number, r: number, k: number): string => group(null, path('M0 -17C13 -10 13 8 0 17C-13 8 -13 -10 0 -17Z', a) + path('M0 -17C-13 -10 -13 8 0 17Z', b) + stroke('M0 -13V22', c, 2.4), { transform: `translate(${x} ${y}) rotate(${r}) scale(${k})` });
+    return svg('0 0 60 60', leaf(20, 24, -40 + i * 20, 1.05) + leaf(41, 34, 50 + i * 24, 1.15) + leaf(24, 46, 100 + i * 15, 0.75));
+  }
+  if (dirt === 'glitter') return svg('0 0 60 60', group(null, path('M30 6C46 6 54 18 52 32C50 48 38 55 26 53C12 51 5 40 8 26C10 14 18 6 30 6Z', '#e9ddfa', { opacity: 0.9 }) + [[18, 20, '#f79ac0'], [34, 15, '#ffd65e'], [45, 27, '#7fd8d6'], [25, 33, '#b99aee'], [39, 41, '#f79ac0'], [18, 43, '#ffd65e'], [31, 47, '#7fd8d6']].map(([x, y, c]) => soft(starPath(x as number, y as number, 4.2), c as string, 1.6)).join(''), { transform: `rotate(${(i * 67) % 360} 30 30)` }));
+  const [m, l] = dirt === 'jam' ? ['#a98bd6', '#cdb8ec'] : dirt === 'mud' ? ['#b08a6a', '#c5a184'] : dirt === 'dust' ? ['#cbbfae', '#ded5c8'] : [['#f79ac0', '#fcc5db'], ['#7fd8d6', '#b9ede7'], ['#ffd65e', '#ffeaa6'], ['#b99aee', '#dcc8f8']][i % 4];
   return svg('0 0 60 60', group(null, path('M30 5C40 3 51 11 52 23C57 29 55 42 46 46C42 54 30 57 21 52C10 53 3 42 6 31C3 21 11 10 19 10C22 7 26 5 30 5Z', m) + path('M21 16C28 11 39 13 43 20C36 17 27 17 21 16Z', l) + circle(38, 36, 4, l) + circle(23, 38, 3, l) + circle(54, 50, 3.6, m) + circle(6, 13, 2.8, m), { transform: `rotate(${(i * 67) % 360} 30 30)` }));
 }
 /** Foam, viewBox 0 0 90 70: a heap of soft bubbles in a tint. */
-export function foamSvg(c: DyeColor, i: number): string {
+export function foamSvg(c: DyeColor, i: number, kind: Foam = 'plain'): string {
+  if (kind !== 'plain') return foamSvg(c, i).replace('</svg>', `${foamBits(kind, c)}</svg>`);
   const tint = mix(DYE[c], '#ffffff', c === 'white' ? 0.2 : 0.35);
   const dots: Array<[number, number, number]> = i % 2 ? [[20, 42, 17], [42, 30, 21], [66, 40, 18], [34, 52, 15], [56, 54, 14]] : [[18, 36, 16], [38, 46, 19], [48, 25, 17], [70, 44, 17], [26, 56, 12], [58, 57, 12]];
   return svg('0 0 90 70', dots.map(([x, y, r]) => circle(x, y + 2, r, mix(tint, DYE[c], 0.5), { opacity: 0.55 })).join('') + dots.map(([x, y, r]) => circle(x, y, r, tint)).join('') + dots.map(([x, y, r]) => ellipse(x - r * 0.3, y - r * 0.4, r * 0.34, r * 0.2, '#ffffff', { opacity: 0.9, transform: `rotate(-28 ${n(x - r * 0.3)} ${n(y - r * 0.4)})` })).join(''));
 }
+function foamBits(kind: Foam, c: DyeColor): string {
+  const ink = c === 'white' ? '#cfe3f3' : mix(DYE[c], dyeDeep(c), 0.35);
+  const spots: Array<[number, number, number]> = [[24, 44, 1], [44, 28, 1.25], [66, 44, 1], [46, 54, 0.8]];
+  return spots
+    .map(([x, y, s]) => {
+      const shape = kind === 'stars' ? soft(starPath(0, 0, 6), ink, 2.4) : kind === 'hearts' ? path('M0 7C-11 -1 -8 -8 -4 -7.500C-2 -7 -0.500 -5.500 0 -4C0.500 -5.500 2 -7 4 -7.500C8 -8 11 -1 0 7Z', ink) : kind === 'curls' ? stroke('M-6 3A6.500 6.500 0 1 1 5 4A4 4 0 1 1 -1 -1', ink, 2.6) : [0, 1, 2, 3, 4].map((k) => circle(4.6 * Math.cos((k * 72 * Math.PI) / 180), 4.6 * Math.sin((k * 72 * Math.PI) / 180), 3.4, ink)).join('') + circle(0, 0, 2.8, '#ffffff');
+      return `<g transform="translate(${x} ${y}) scale(${s})">${shape}</g>`;
+    })
+    .join('');
+}
+/** The sun that dries the truck, viewBox 0 0 110 110; `two-spin` turns its rays. */
+export const drySunSvg = (): string => svg('0 0 110 110', group('two-spin', Array.from({ length: 10 }, (_, i) => rect(50, 2, 10, 20, 5, '#ffd98a', { transform: `rotate(${i * 36} 55 55)` })).join('')) + circle(55, 57, 31, '#f5b942') + circle(55, 55, 31, '#ffd65e') + ellipse(45, 52, 3.6, 4.6, palette.eye) + ellipse(65, 52, 3.6, 4.6, palette.eye) + circle(46.4, 50.4, 1.4, '#ffffff') + circle(66.4, 50.4, 1.4, '#ffffff') + stroke('M47 63Q55 70 63 63', '#c98a2e', 3) + circle(38, 61, 4, '#ff9f8a', { opacity: 0.5 }) + circle(72, 61, 4, '#ff9f8a', { opacity: 0.5 }));
+
 /** A bubble pot to choose from, viewBox 0 0 60 60. */
 export const bubbleDyeSvg = (c: DyeColor): string => svg('0 0 60 60', circle(24, 34, 19, mix(DYE[c], '#ffffff', 0.12)) + circle(43, 22, 12.5, mix(DYE[c], '#ffffff', 0.3)) + circle(46, 45, 8, mix(DYE[c], '#ffffff', 0.2)) + ellipse(17, 26, 6, 3.6, '#ffffff', { opacity: 0.85, transform: 'rotate(-30 17 26)' }) + ellipse(39, 17, 4, 2.4, '#ffffff', { opacity: 0.85, transform: 'rotate(-30 39 17)' }));
 

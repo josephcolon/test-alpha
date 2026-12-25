@@ -177,7 +177,7 @@ test('more than 30 minutes away starts fresh at the title; less resumes', async 
   await playTrip(page, { mode: 'random', seed: SEED + 1, testInfo });
   const done = await gameState(page);
   expect(done.phase).toBe('rest');
-  expect(done.starsEarned).toBe(5);
+  expect(done.starsEarned).toBe(6);
 });
 
 test('backgrounding pauses the game and coming back carries on', async ({ page }, testInfo) => {

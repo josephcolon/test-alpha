@@ -3,6 +3,7 @@
  * ActivityDef. Adding an activity is adding one file.
  */
 import type { ActivityKind } from '../core/types';
+import { SHARED_ACTIVITY } from '../engine/plan';
 import { curriculum } from '../state';
 import type { ActivityPools } from './index';
 import type { ActivityDef } from './kit';
@@ -22,7 +23,7 @@ export const allDefs = (): ActivityDef[] => [...defs.values()];
 /** The activities as the trip planner groups them, leaving out any this week's curriculum cannot fill. */
 export function pools(): ActivityPools {
   const out: ActivityPools = {
-    p1: { learning: [], delight: [] }, p2: { learning: [], delight: [] }, both: [],
+    p1: { learning: [], delight: [] }, p2: { learning: [], delight: [] }, both: [], together: [], places: {},
     favourites: { p1: [], p2: [] }, nearFavourites: { p1: [], p2: [] }, cozy: { p1: [], p2: [] },
   };
   const c = curriculum();
@@ -33,7 +34,8 @@ export function pools(): ActivityPools {
       if (def.favourite === 'near') out.nearFavourites[def.track].push(def.id);
       if (def.cozy) out.cozy[def.track].push(def.id);
     }
-    if (def.track === 'both') out.both.push(def.id);
+    if (def.places?.length) out.places[def.id] = def.places;
+    if (def.track === 'both') (def.id === SHARED_ACTIVITY ? out.both : out.together).push(def.id);
     else if (def.kind === 'learning') out[def.track].learning.push(def.id);
     else out[def.track].delight.push(def.id);
   }

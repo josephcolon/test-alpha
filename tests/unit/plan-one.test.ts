@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   alike, bridgeJobs, dyeOf, GEM_DYE, gemTargets, MIXES, MOST_ADDED, planBridgeStop, planBuildStop, planCrownStop, planGemStop, planOwnGems, planTeaStop, repeatUnit, SAME_SOUND,
 } from '../../src/activities/plan-one';
-import { PATTERN_UNITS, RAINBOW_CYCLE, SOCKETS } from '../../src/activities/draw-lina-b';
+import { GEM_KINDS, PATTERN_UNITS, RAINBOW_CYCLE, SOCKETS } from '../../src/activities/draw-lina-b';
 import { GEM_AREA, garmentSvg } from '../../src/art/wear';
 import { freeSpot, within, type Pt } from '../../src/activities/place-free';
 import { DYE } from '../../src/art/fabrics';
@@ -129,7 +129,7 @@ describe('crown pattern: two crowns and her own', () => {
   it('repeats her three gems round the crown', () => {
     expect(new Set(planOwnGems(makeRng(4))).size).toBe(3);
     expect(repeatUnit(['heart', 'star', 'star'])).toEqual(['heart', 'star', 'star', 'heart', 'star', 'star']);
-    expect(new Set(Object.values(GEM_DYE)).size).toBe(5);
+    expect(new Set(Object.values(GEM_DYE)).size).toBe(GEM_KINDS.length);
   });
 });
 

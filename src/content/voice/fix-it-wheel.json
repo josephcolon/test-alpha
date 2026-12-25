@@ -1,0 +1,12 @@
+[
+  {
+    "id": "act_fix_it_wheel_links",
+    "text": "Put the links back.",
+    "when": "Fix-it shop, the digger's track: three links go back in."
+  },
+  {
+    "id": "act_fix_it_wheel_sticker",
+    "text": "Choose a sticker.",
+    "when": "Fix-it shop, wheels, from level 4: a sticker to finish with."
+  }
+]

@@ -5,7 +5,8 @@
  * "Sound" is strict on purpose: only a state the reducer could have produced
  * may resume, so a damaged save can never leave the players stuck mid-road.
  */
-import type { GameState, PlayerId, Roll, SavedSession, TripPlan } from '../core/types';
+import { PLACE_IDS } from '../core/types';
+import type { GameState, PlaceId, PlayerId, Roll, SavedSession, TripPlan } from '../core/types';
 import { MAX_SPACES, MIN_SPACES, ROLL_VALUES, STAR_COUNT, rollAt, rollerAt } from './plan';
 import { PHASES, initialState, reduce } from './reduce';
 
@@ -40,13 +41,20 @@ function isRoll(r: unknown, roller: PlayerId): boolean {
   return Array.isArray(parts) && parts.length === 2 && parts.every((n) => isCount(n) && n >= 1) && parts[0] + parts[1] === r.value;
 }
 
+/** The roads a save may be on: today's, and the shorter one with five stars from before there were places. */
+const ROADS: readonly { stars: number; min: number; max: number }[] = [
+  { stars: STAR_COUNT, min: MIN_SPACES, max: MAX_SPACES },
+  { stars: 5, min: 22, max: 26 },
+];
+
 function isPlan(p: unknown): p is TripPlan {
   if (!isObj(p) || !isNum(p.seed) || !isPlayer(p.firstRoller) || !orNull(p.solo, isPlayer)) return false;
+  if (!PLACE_IDS.includes(p.place as PlaceId)) return false;
   if (p.start !== 'school' && p.start !== 'park') return false;
   if (p.style !== 'cozy' && p.style !== 'mixed' && p.style !== 'school') return false;
   const { spaces, stars, rolls, firstRoller } = p;
-  if (!isCount(spaces) || spaces < MIN_SPACES || spaces > MAX_SPACES) return false;
-  if (!Array.isArray(stars) || stars.length !== STAR_COUNT || !stars.every(isStar)) return false;
+  if (!isCount(spaces) || !Array.isArray(stars) || !stars.every(isStar)) return false;
+  if (!ROADS.some((r) => stars.length === r.stars && spaces >= r.min && spaces <= r.max)) return false;
   // Stars stand on the road in order, strictly between the start and home.
   if (!stars.every((s, i) => s.space > (i === 0 ? 0 : stars[i - 1].space) && s.space < spaces)) return false;
   if (!Array.isArray(rolls)) return false;
@@ -76,6 +84,11 @@ function handToRider(s: GameState & { trip: TripPlan }): GameState & { trip: Tri
   const most = rollAt(trip, s.rollIndex).value;
   const hopsLeft = Math.min(s.hopsLeft, most);
   return { ...s, trip, turn: rider, hopsLeft, hopsDone: Math.min(s.hopsDone, most - hopsLeft) };
+}
+
+/** A trip saved before there were places was in the valley. */
+function withPlace(raw: unknown): unknown {
+  return isObj(raw) && isObj(raw.trip) && raw.trip.place === undefined ? { ...raw, trip: { ...raw.trip, place: 'valley' } } : raw;
 }
 
 function isDecor(d: unknown): boolean {
@@ -159,9 +172,9 @@ function settle(state: GameState): GameState {
  */
 export function resumeOrFresh(saved: SavedSession | null, now: number, windowMs = RESUME_WINDOW_MS): GameState {
   if (!isObj(saved)) return initialState();
-  const raw: unknown = saved.state;
+  const raw = withPlace(saved.state);
   if (!hasShape(raw)) return initialState();
-  const state = handToRider({ ...raw, who: null });
+  const state = handToRider({ ...raw, who: null, place: null });
   if (!isConsistent(state)) return initialState();
   // Written this way round so a missing or broken time stamp also starts fresh.
   // A save from "the future" (the device clock was set back) still resumes.

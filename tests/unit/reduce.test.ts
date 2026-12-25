@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { other } from '../../src/core/types';
+import { PLACE_IDS, type PlaceId } from '../../src/core/types';
 import type { GameEvent, GameState, Phase, PlayerId, TripDecor, Who } from '../../src/core/types';
 import {
   PHASES,
@@ -38,6 +39,7 @@ import {
 const buckle = (player: PlayerId, at: number): GameEvent => ({ type: 'BUCKLE', player, at });
 const WHO: Who[] = ['p1', 'p2', 'both'];
 const choose = (who: Who): GameEvent => ({ type: 'CHOOSE', who });
+const goTo = (place: PlaceId): GameEvent => ({ type: 'PLACE', place });
 /** Apply events in order. */
 const run = (from: GameState, ...events: GameEvent[]): GameState => events.reduce(reduce, from);
 
@@ -45,6 +47,7 @@ describe('initial state', () => {
   it('is the title with nothing going on', () => {
     expect(initialState()).toEqual({
       who: null,
+      place: null,
       v: 1,
       phase: 'title',
       trip: null,
@@ -94,21 +97,24 @@ describe('who is playing', () => {
     }
   });
 
-  it('a change of mind goes back to a clean title, belts and all, up to the moment the trip begins', () => {
+  it('a change of mind goes back one step at a time, belts and all, up to the moment the trip begins', () => {
     const fresh = initialState();
     expect(reduce(fresh, { type: 'UNCHOOSE' })).toBe(fresh);
-    const half = run(fresh, choose('both'), buckle('p1', 5));
-    expect(reduce(half, { type: 'UNCHOOSE' })).toEqual(fresh);
+    const map = run(fresh, choose('both'));
+    expect(reduce(map, { type: 'UNCHOOSE' })).toEqual(fresh);
+    // From the belts it is one step to the map, and one more to the pictures.
+    const half = run(map, goTo('farm'), buckle('p1', 5));
+    expect(reduce(half, { type: 'UNCHOOSE' })).toEqual(map);
     const ready = run(half, buckle('p2', 9));
     expect(ready.ready).not.toBeNull();
-    expect(reduce(ready, { type: 'UNCHOOSE' })).toEqual(fresh);
+    expect(reduce(ready, { type: 'UNCHOOSE' })).toEqual(map);
     const trip = startTrip(handPlan());
     expect(reduce(trip, { type: 'UNCHOOSE' })).toBe(trip);
     expect(reduce(trip, choose('p1'))).toBe(trip);
   });
 
   it('after a change of mind any choice can be made', () => {
-    const s = run(initialState(), choose('p1'), { type: 'UNCHOOSE' }, choose('p2'), buckle('p2', 3));
+    const s = run(initialState(), choose('p1'), { type: 'UNCHOOSE' }, choose('p2'), goTo('snow'), buckle('p2', 3));
     expect(s.ready).toEqual({ solo: 'p2' });
   });
 
@@ -119,8 +125,25 @@ describe('who is playing', () => {
   });
 });
 
+describe('where to', () => {
+  it('a place is chosen once, after the players and before the belts', () => {
+    const fresh = initialState();
+    const map = reduce(fresh, choose('both'));
+    for (const place of PLACE_IDS) {
+      expect(reduce(fresh, goTo(place))).toBe(fresh);
+      const s = reduce(map, goTo(place));
+      expect(s).toEqual({ ...map, place });
+      for (const again of PLACE_IDS) expect(reduce(s, goTo(again))).toBe(s);
+      for (const p of PLAYER_IDS) expect(reduce(map, buckle(p, 1))).toBe(map);
+    }
+    for (const odd of ['moon', undefined, 3]) expect(reduce(map, goTo(odd as PlaceId))).toBe(map);
+    const trip = startTrip(handPlan());
+    expect(reduce(trip, goTo('farm'))).toBe(trip);
+  });
+});
+
 describe('buckling up', () => {
-  const two = reduce(initialState(), choose('both'));
+  const two = run(initialState(), choose('both'), goTo('valley'));
 
   it('nobody buckles up before somebody has been chosen', () => {
     const s = initialState();
@@ -155,7 +178,7 @@ describe('buckling up', () => {
 
   it('one player: one belt and the trip is ready, at once', () => {
     for (const player of PLAYER_IDS) {
-      const chosen = reduce(initialState(), choose(player));
+      const chosen = run(initialState(), choose(player), goTo('valley'));
       expect(reduce(chosen, buckle(other(player), 5))).toBe(chosen);
       const s = reduce(chosen, buckle(player, 5));
       expect(s.ready).toEqual({ solo: player });
@@ -164,7 +187,7 @@ describe('buckling up', () => {
   });
 
   it('once ready, more belts are ignored', () => {
-    const states = [run(two, buckle('p1', 0), buckle('p2', 10)), run(initialState(), choose('p1'), buckle('p1', 0))];
+    const states = [run(two, buckle('p1', 0), buckle('p2', 10)), run(initialState(), choose('p1'), goTo('valley'), buckle('p1', 0))];
     for (const s of states) for (const p of PLAYER_IDS) for (const at of [20, 99_999]) expect(reduce(s, buckle(p, at))).toBe(s);
   });
 
@@ -187,7 +210,7 @@ describe('starting a trip', () => {
     const plan = handPlan();
     const fresh = initialState();
     expect(reduce(fresh, { type: 'START', plan })).toBe(fresh);
-    for (const one of [run(fresh, choose('p1')), run(fresh, choose('both'), buckle('p1', 0))]) {
+    for (const one of [run(fresh, choose('p1')), run(fresh, choose('both'), goTo('valley'), buckle('p1', 0))]) {
       expect(reduce(one, { type: 'START', plan })).toBe(one);
     }
   });
@@ -218,7 +241,7 @@ describe('starting a trip', () => {
     s = playToPhase(s, 'rest');
     s = reduce(s, { type: 'REST_DONE' });
     expect(s).toEqual(initialState());
-    s = run(s, choose('both'), buckle('p1', 0), buckle('p2', 0), { type: 'START', plan });
+    s = run(s, choose('both'), goTo('valley'), buckle('p1', 0), buckle('p2', 0), { type: 'START', plan });
     expect(s.decor).toEqual(defaultDecor());
     expect(s).toMatchObject({ pos: 0, rollIndex: 0, starsEarned: 0, lastAssisted: null, starIndex: null });
   });
@@ -567,7 +590,7 @@ describe('mashing', () => {
       }
       expect(turns).toEqual(plan.rolls.map((r) => r.player));
       expect(s.pos).toBe(plan.spaces);
-      expect(s.starsEarned).toBe(5);
+      expect(s.starsEarned).toBe(6);
     }
   });
 
@@ -598,16 +621,16 @@ describe('mashing', () => {
 });
 
 describe('stars', () => {
-  it('are earned in order and all five before home, on every kind of trip', () => {
+  it('are earned in order and all six before home, on every kind of trip', () => {
     for (let seed = 0; seed < 60; seed++) {
       for (const [, solo] of RIDERS) {
         const plan = makePlan({ seed, solo, style: STYLES[seed % 3] });
         const { states } = playThrough(plan);
         const announced = states.filter((s) => s.phase === 'starAnnounce');
-        expect(announced.map((s) => s.starIndex)).toEqual([0, 1, 2, 3, 4]);
+        expect(announced.map((s) => s.starIndex)).toEqual([0, 1, 2, 3, 4, 5]);
         expect(announced.map((s) => s.pos)).toEqual(plan.stars.map((st) => st.space));
         const home = states.find((s) => s.phase === 'arriveGarage')!;
-        expect(home.starsEarned).toBe(5);
+        expect(home.starsEarned).toBe(6);
         expect(home.pos).toBe(plan.spaces);
         expect(home.rollIndex).toBe(plan.rolls.length - 1);
         expect(stopsOf(states)).toEqual(simulate(plan).stops);
@@ -643,9 +666,9 @@ describe('stars', () => {
   });
 
   it('starOwner before a trip: the usual order, or the rider once one player is chosen', () => {
-    expect([0, 1, 2, 3, 4].map((i) => starOwner(initialState(), i))).toEqual(['p2', 'p1', 'p2', 'p1', 'both']);
+    expect([0, 1, 2, 3, 4, 5].map((i) => starOwner(initialState(), i))).toEqual(['p2', 'p1', 'p2', 'p1', 'both', 'both']);
     const solo = run(initialState(), choose('p1'));
-    expect([0, 1, 2, 3, 4].map((i) => starOwner(solo, i))).toEqual(['p1', 'p1', 'p1', 'p1', 'p1']);
+    expect([0, 1, 2, 3, 4, 5].map((i) => starOwner(solo, i))).toEqual(['p1', 'p1', 'p1', 'p1', 'p1', 'p1']);
     expect(starOwner(initialState(), 9)).toBe('both');
   });
 });
@@ -680,7 +703,7 @@ describe('solo rides', () => {
         expect(new Set(states.map((s) => s.turn))).toEqual(new Set([rider]));
         expect(new Set(states.map((s) => s.leader))).toEqual(new Set([rider]));
         for (const ev of events) if (ev.type === 'GO' || ev.type === 'HOP') expect(ev.player).toBe(rider);
-        expect(plan.stars.map((st) => st.owner)).toEqual([rider, rider, rider, rider, rider]);
+        expect(plan.stars.map((st) => st.owner)).toEqual([rider, rider, rider, rider, rider, rider]);
       }
     }
   });

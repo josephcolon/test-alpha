@@ -155,7 +155,7 @@ export function rollerSvg(c: DyeColor): string {
 export function ruleCardSvg(order: readonly number[], stamps: readonly [Stamp, Stamp], cloth: DyeColor): string {
   // One whole repeat per line, so what repeats is plain to see.
   const n = order.length;
-  const pitch = n === 2 ? 40 : 34;
-  const marks = [0, 1].map((r) => order.map((k, i) => stampMark(stamps[k], 55 + (i - (n - 1) / 2) * pitch, 27 + r * 38, 14)).join('')).join('');
+  const pitch = n === 2 ? 40 : n === 3 ? 34 : 25;
+  const marks = [0, 1].map((r) => order.map((k, i) => stampMark(stamps[k], 55 + (i - (n - 1) / 2) * pitch, 27 + r * 38, n > 3 ? 11.5 : 14)).join('')).join('');
   return svg('0 0 110 96', rect(0, 3, 110, 92, 14, dyeDeep(cloth)) + rect(0, 0, 110, 92, 14, DYE[cloth]) + marks);
 }

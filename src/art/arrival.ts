@@ -9,18 +9,17 @@
  * Every sprite here is anchored bottom-centre.
  */
 import { uid } from '../core/dom';
-import type { CrownKind, UnicornLook } from '../core/types';
+import type { CrownKind, PlaceId, UnicornLook } from '../core/types';
 import { BLEED, FIELD, STAGE_VIEWBOX } from '../world/layout';
 import { looseCrownSvg } from './characters';
 import { palette } from './palette';
+import { placeArt } from './places';
+import type { HomeArt } from './places/contract';
 import {
   at,
-  bush,
   circle,
   ellipse,
-  fence,
   flipAbout,
-  flowers,
   halo,
   path,
   rect,
@@ -30,13 +29,14 @@ import {
   stroke,
   svg,
   tint,
-  TREES,
   windowPane,
 } from './toy';
 
 export interface ArrivalOpts {
   /** True when player one sits on the right: tower and garage swap sides. */
   mirrored: boolean;
+  /** Where the trip went: its land lies around the house. */
+  place?: PlaceId;
 }
 
 /**
@@ -64,15 +64,17 @@ export const ARRIVAL = {
   crownHook: { x: 288, y: 180 },
   /** The tree the players build in: its trunk, in the garden on player one's side. */
   tree: { x: 71, y: 252, scale: 0.76 },
-  roofStars: [
-    { x: 290, y: 96 },
-    { x: 335, y: 82 },
-    { x: 380, y: 76 },
-    { x: 425, y: 82 },
-    { x: 470, y: 96 },
-  ],
-  caption: { x: 347, y: 318 },
+  caption: { x: 347, y: 358 },
 } as const;
+
+/** Where `n` stars settle, left to right: a low arc over the roof. */
+export const roofStars = (n: number): Array<{ x: number; y: number }> => {
+  const half = n > 5 ? 102 : 90;
+  return Array.from({ length: n }, (_, i) => {
+    const t = n > 1 ? (2 * i) / (n - 1) - 1 : 0;
+    return { x: 380 + half * t, y: 76 + 20 * t * t };
+  });
+};
 
 export const mirrorX = (x: number, mirrored: boolean): number => (mirrored ? FIELD.w - x : x);
 
@@ -210,32 +212,11 @@ function garageInside(): string {
   );
 }
 
-/** Things beside and behind the house. */
-function backdrop(): string {
-  return (
-    evening(
-      // far hills behind the house
-      path(`M${L} 232Q-10 196 90 214Q170 196 250 222Q420 190 540 216Q640 196 ${R} 220V${G + 2}H${L}Z`, palette.hillFar) +
-        path('M90 214Q170 196 250 222Q170 208 120 222Z', palette.hillFarLight) +
-        at(120, 232, TREES.cone('teal'), 1.1) +
-        at(604, 230, TREES.cone('teal'), 1.2) +
-        at(-30, 236, TREES.round('leaf'), 1.2) +
-        at(730, 236, TREES.cone('teal'), 1.3),
-      'far',
-    ) +
-    evening(
-      at(L, G - 3, fence(4, 108, 0, 12.4), 1.7) +
-        at(588, G - 3, fence(0, 106, 0, 12.4), 1.7) +
-        at(662, G - 2, TREES.round('leaf'), 1.9),
-      'trees',
-    )
-  );
-}
+/** The path and the terrace: the same at home whatever lies around it. */
+const PATH = { path: '#d3cbe8', pathLip: '#aaa1d2' } as const;
 
-/** Evening lawn colours, picked by hand so the grass stays green under the pink sky. */
-const LAWN = { base: '#93c4ab', light: '#a5d1b8', deep: '#84b8a2', path: '#d3cbe8', pathLip: '#aaa1d2' } as const;
-
-function ground(): string {
+function ground(home: HomeArt): string {
+  const LAWN = { ...PATH, ...home.lawn };
   return (
     rect(L, G - 2, R - L, FIELD.h - G + 2, 0, LAWN.base) +
     path(`M${L} 330Q180 312 347 322Q520 332 ${R} 316V${FIELD.h}H${L}Z`, LAWN.deep, { opacity: 0.55 }) +
@@ -249,7 +230,7 @@ function ground(): string {
     rect(116, G - 6.4, 488, 27, 13.5, LAWN.pathLip, { opacity: 0.7 }) +
     rect(116, G - 9, 488, 26, 13, LAWN.path) +
     rect(140, G - 5.6, 110, 3.4, 1.7, '#e6e0f4', { opacity: 0.8 }) +
-    evening(flowers(-36, 320, 5, 14) + flowers(734, 330, 5, 14) + flowers(150, 378, 4, 12) + flowers(548, 376, 4, 12) + at(-46, 392, bush('teal', 16)) + at(742, 394, bush('leaf', 16)), 'trees')
+    evening(home.front(), 'trees')
   );
 }
 
@@ -285,16 +266,19 @@ function duskSky(id: string): string {
 
 /** The static dusk close-up of the house: tower and stable on player one's side, open garage on player two's side. */
 export function arrivalSvg(opts: ArrivalOpts): string {
+  const home = placeArt(opts.place ?? 'valley').home;
   const scene =
     duskSky(uid('rharr')) +
-    backdrop() +
-    ground() +
+    evening(home.far(), 'far') +
+    evening(home.near(), 'trees') +
+    ground(home) +
     shadow(354, G + 1, 222, 5, 0.12) +
     evening(mainBlock(), 'house') +
     evening(garage(), 'house') +
     garageInside() +
     at(TOWER_DX, 0, evening(tower(), 'house') + stableInside()) +
-    evening(windows(false), 'house');
+    evening(windows(false), 'house') +
+    (home.onRoofs ? evening(home.onRoofs(), 'house') : '');
   return svg(STAGE_VIEWBOX, flipAbout(FIELD.w / 2, scene, opts.mirrored), { className: 'rh-arrival', fit: 'slice' });
 }
 
@@ -303,6 +287,7 @@ export function arrivalLightsSvg(opts: ArrivalOpts): string {
   const glow = palette.glow;
   const sx = ARRIVAL.unicorn.stable.x;
   const scene =
+    (placeArt(opts.place ?? 'valley').home.farLights?.() ?? '') +
     // light pooling on the terrace
     ellipse(sx, G + 5, 44, 6, glow, { opacity: 0.3 }) +
     ellipse(DOOR_X, G + 5, 26, 4.6, glow, { opacity: 0.22 }) +

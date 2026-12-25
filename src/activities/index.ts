@@ -2,7 +2,7 @@
  * Public face of the activities lane. CONTRACT: the director only uses what
  * this file exports.
  */
-import type { ActivityKind, CreationPatch, PlayerId, TripDecor, Who } from '../core/types';
+import type { ActivityKind, CreationPatch, PlaceId, PlayerId, TripDecor, Who } from '../core/types';
 import { cancelRunning, openActivity } from './host';
 import { kindOf, pools } from './registry';
 import { TREEHOUSE_ID } from '../core/treehouse';
@@ -14,8 +14,12 @@ export interface ActivityRequest {
   owner: Who;
   /** The rider in a solo ride, otherwise null. */
   solo: PlayerId | null;
-  /** Difficulty 1..3 (already resolved from settings and progress). */
+  /** 1..5 (already resolved from settings and progress). */
   level: number;
+  /** 1..5: how rich the free making is (default: the level). A learning stop's making grows with the trips, its questions do not. */
+  making?: number;
+  /** Finished trips, for what is on the shelves (default: the saved count). */
+  trips?: number;
   seed: number;
   /** Cosmetics chosen so far this trip. */
   decor: TripDecor;
@@ -49,7 +53,12 @@ export interface ActivityResult {
 export interface ActivityPools {
   p1: { learning: string[]; delight: string[] };
   p2: { learning: string[]; delight: string[] };
+  /** The breath. */
   both: string[];
+  /** The games done together. */
+  together: string[];
+  /** Stops that belong to certain places. */
+  places: Record<string, readonly PlaceId[]>;
   favourites: Record<PlayerId, string[]>;
   nearFavourites: Record<PlayerId, string[]>;
   cozy: Record<PlayerId, string[]>;

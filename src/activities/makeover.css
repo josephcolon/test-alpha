@@ -1,0 +1,81 @@
+/*
+ * The paint and design games (hair-salon, room-maker, flower-studio).
+ * Sizes in rem (1rem = 10 design units). Only transform and opacity move.
+ */
+.mk-room {
+  z-index: 0;
+}
+/* A picture made of layers that lie exactly over each other. */
+.mk-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.mk-layer > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.mk-clip {
+  position: absolute;
+  overflow: hidden;
+}
+.mk-swatch {
+  background: #efe5fb;
+  box-shadow: 0 0.4rem 0 rgba(74, 68, 102, 0.13);
+}
+.mk-swatch.mk-tall .act-swatch-art {
+  inset: 0.9rem;
+}
+.mk-card.act-choice.rh-tile {
+  --r: 3rem;
+  background: #e9defa;
+}
+.mk-card.act-choice > svg {
+  width: 90%;
+  height: 90%;
+}
+/* The glow of a part is a soft ring on the part, not a frame round its button. */
+.mk-part.act-work.is-hint::after {
+  border-radius: 3rem;
+}
+.mk-sweep {
+  z-index: 2;
+}
+.mk-spot {
+  position: absolute;
+  pointer-events: none;
+}
+.mk-spot > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.mk-tool {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+.mk-tool svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.mk-gone {
+  opacity: 0;
+}
+.mk-night {
+  opacity: 0;
+}
+/* Things that wait to go in, on lilac paper so that pale cloth shows. */
+.mk-box:not(.is-going):not(.is-carried) {
+  background: #e9defa;
+}
+.mk-tower-room {
+  overflow: hidden;
+  border-radius: 1.8rem;
+}

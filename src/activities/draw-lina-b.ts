@@ -22,8 +22,10 @@ const n = (v: number): string => (Math.round(v * 100) / 100).toString();
  * Each gem has its own shape AND its own colour, so a pattern can be read by
  * shape alone (colour-blind friendly) or by colour alone.
  */
-export const GEM_KINDS = ['heart', 'square', 'star', 'round', 'triangle'] as const;
+export const GEM_KINDS = ['heart', 'square', 'star', 'round', 'triangle', 'drop', 'moon', 'flower'] as const;
 export type GemKind = (typeof GEM_KINDS)[number];
+/** The gems in the box from the first day; the others join as the game grows. */
+export const FIRST_GEMS: readonly GemKind[] = GEM_KINDS.slice(0, 5);
 
 export type PatternType = 'AB' | 'AAB' | 'ABB' | 'ABC';
 export const PATTERN_UNITS: Record<PatternType, number[]> = {
@@ -80,14 +82,14 @@ export function patternTypes(level: number, curriculum: readonly string[]): Patt
  * choices. Level 3: AAB, ABB or ABC, one empty socket in the middle or the
  * last two empty, three choices. Pure apart from the rng.
  */
-export function planPattern(level: number, curriculum: readonly string[], rng: Rng): PatternRound {
+export function planPattern(level: number, curriculum: readonly string[], rng: Rng, kinds: readonly GemKind[] = FIRST_GEMS): PatternRound {
   const lv = Math.min(3, Math.max(1, Math.round(level) || 1));
   const type = rng.pick(patternTypes(lv, curriculum));
   const size = new Set(PATTERN_UNITS[type]).size;
 
   let unit: GemKind[];
   if (lv === 1) unit = rng.shuffle(rng.pick(FAR_PAIRS));
-  else unit = rng.sample(GEM_KINDS, size);
+  else unit = rng.sample(kinds, size);
 
   const sequence = Array.from({ length: SOCKETS }, (_, i) => unit[PATTERN_UNITS[type][i % PATTERN_UNITS[type].length]]);
 
@@ -99,7 +101,7 @@ export function planPattern(level: number, curriculum: readonly string[], rng: R
   // Two choices at level 1, three after: the pattern's gems plus, if needed, one more.
   const offered = unit.slice();
   if (lv > 1 && offered.length < 3) {
-    const spare = GEM_KINDS.filter((g) => !offered.includes(g));
+    const spare = kinds.filter((g) => !offered.includes(g));
     offered.push(rng.pick(spare));
   }
   return { type, unit, sequence, blanks, choices: rng.shuffle(offered) };
@@ -111,6 +113,9 @@ const GEM_LOOK: Record<GemKind, { main: string; deep: string; light: string }> =
   star: { main: '#ffd65e', deep: '#f2b233', light: '#fff1c4' },
   round: { main: '#8fd3a0', deep: '#63b27a', light: '#c9edd0' },
   triangle: { main: '#b99aee', deep: '#9172d4', light: '#ded0f9' },
+  drop: { main: '#7fd3d6', deep: '#51b0b6', light: '#c6eff0' },
+  moon: { main: '#ffb57d', deep: '#e98f50', light: '#ffdcc0' },
+  flower: { main: '#f2897f', deep: '#d9655c', light: '#fbc7c0' },
 };
 
 /** The colour that stands for a gem (for sparkles). */
@@ -139,6 +144,12 @@ function gemShape(kind: GemKind, fill: string, attrs = ''): string {
       return `<circle cx="50" cy="50" r="40" fill="${fill}"${attrs}/>`;
     case 'triangle':
       return `<path d="M50 12L90 84H10Z" fill="${fill}" stroke="${fill}" stroke-width="14" stroke-linejoin="round"${attrs}/>`;
+    case 'drop':
+      return `<path d="M50 6C62 26 84 44 84 62A34 32 0 0 1 16 62C16 44 38 26 50 6Z" fill="${fill}"${attrs}/>`;
+    case 'moon':
+      return `<path d="M62 9A42 42 0 1 0 91 62A33 33 0 0 1 62 9Z" fill="${fill}" stroke="${fill}" stroke-width="6" stroke-linejoin="round"${attrs}/>`;
+    case 'flower':
+      return `<path d="${[0, 1, 2, 3, 4, 5].map((i) => { const a = (i * Math.PI) / 3; const x = n(50 + 25 * Math.sin(a)); const y = n(50 - 25 * Math.cos(a)); return `M${x} ${y}m-19 0a19 19 0 1 0 38 0a19 19 0 1 0 -38 0`; }).join('')}M26 50a24 24 0 1 0 48 0a24 24 0 1 0 -48 0" fill="${fill}"${attrs}/>`;
   }
 }
 
@@ -149,6 +160,9 @@ const FACE_AT: Record<GemKind, [number, number]> = {
   star: [50, 55],
   round: [50, 50],
   triangle: [50, 60],
+  drop: [50, 60],
+  moon: [37, 56],
+  flower: [50, 50],
 };
 
 /** A chunky cut gem: a darker lip below, the body, a pale cut face and a glint. viewBox 0 0 100 100. */

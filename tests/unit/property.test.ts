@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { makeRng, type Rng } from '../../src/core/rng';
-import { other } from '../../src/core/types';
+import { PLACE_IDS, other } from '../../src/core/types';
 import type { GameEvent, GameState, TripPlan } from '../../src/core/types';
 import { PHASES, currentRoll, initialState, progressFraction, reduce, simulate } from '../../src/engine';
 import { LEADS_TO, PLAYER_IDS, RIDERS, STYLES, everyEvent, makePlan, nextEvent, readyFor, shouldAccept, startTrip, viaJson } from './helpers';
@@ -25,7 +25,7 @@ function checkInvariants(s: GameState, plan: TripPlan, seed: number, step: numbe
   if (!Number.isInteger(s.pos) || s.pos < 0) bad('pos below the start');
   if (!Number.isInteger(s.hopsLeft) || s.hopsLeft < 0) bad('negative hopsLeft');
   if (!Number.isInteger(s.hopsDone) || s.hopsDone < 0) bad('negative hopsDone');
-  if (!Number.isInteger(s.starsEarned) || s.starsEarned < 0 || s.starsEarned > 5) bad('starsEarned out of range');
+  if (!Number.isInteger(s.starsEarned) || s.starsEarned < 0 || s.starsEarned > 6) bad('starsEarned out of range');
   if (!Number.isInteger(s.rollIndex) || s.rollIndex < 0) bad('bad rollIndex');
   if (s.phase === 'title') {
     if (s.trip !== null || s.pos !== 0 || s.starsEarned !== 0 || s.rollIndex !== 0) bad('title is not clean');
@@ -49,7 +49,7 @@ function checkInvariants(s: GameState, plan: TripPlan, seed: number, step: numbe
   if (s.hopsLeft + s.hopsDone > roll!.value) bad('more hops than the roll');
   if (s.phase === 'awaitHop' && s.hopsLeft < 1) bad('waiting for a hop with none left');
   const home = ['arriveGarage', 'arriveStable', 'arriveStars', 'keepsake', 'rest'].includes(s.phase);
-  if (home && (s.pos !== plan.spaces || s.starsEarned !== 5 || s.hopsLeft !== 0)) bad('home without everything');
+  if (home && (s.pos !== plan.spaces || s.starsEarned !== 6 || s.hopsLeft !== 0)) bad('home without everything');
   if (!home && s.phase !== 'hopping' && s.pos >= plan.spaces) bad('at home but not arriving');
   const f = progressFraction(s);
   if (!(f >= 0 && f <= 1)) bad('progress out of range');
@@ -60,6 +60,7 @@ function titleEvent(s: GameState, plan: TripPlan, clock: number): GameEvent {
   const who = plan.solo ?? 'both';
   if (s.who === null) return { type: 'CHOOSE', who };
   if (s.who !== who) return { type: 'UNCHOOSE' };
+  if (s.place === null) return { type: 'PLACE', place: plan.place };
   if (s.ready) return { type: 'START', plan };
   if (plan.solo) return { type: 'BUCKLE', player: plan.solo, at: clock };
   return { type: 'BUCKLE', player: s.buckled.p1 === null ? 'p1' : 'p2', at: clock };
@@ -85,6 +86,7 @@ describe('random play', () => {
         solo: rng.pick(RIDERS)[1],
         firstRoller: rng.pick(PLAYER_IDS),
         weekend: rng.chance(0.3),
+        place: rng.pick(PLACE_IDS),
       });
       const walk = simulate(plan);
       let s = initialState();
@@ -129,7 +131,7 @@ describe('random play', () => {
       }
 
       expect(s.pos).toBe(plan.spaces);
-      expect(s.starsEarned).toBe(5);
+      expect(s.starsEarned).toBe(6);
       expect(s.rollIndex).toBe(plan.rolls.length - 1);
       expect(rollers).toEqual(plan.rolls.map((r) => r.player));
       expect(reduce(s, { type: 'REST_DONE' })).toEqual(initialState());

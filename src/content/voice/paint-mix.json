@@ -1,0 +1,12 @@
+[
+  {
+    "id": "act_paint_mix_is_aqua",
+    "text": "Blue and green make aqua.",
+    "when": "Paint mixing, from level 4: the new color has come."
+  },
+  {
+    "id": "act_paint_mix_make_aqua",
+    "text": "Now let's make aqua.",
+    "when": "Paint mixing, from level 4: which other paint is needed?"
+  }
+]

@@ -4,6 +4,9 @@
  */
 import { applyCreations, emptyCreations, safeCreations, safeJobs } from '../core/creations';
 import { flags } from '../core/flags';
+import { cleanSeen } from '../core/supplies';
+import { playsFromRecent } from '../engine/adapt';
+import { isPlaceId } from '../world/places';
 import { clearAll, load, remove, save } from '../core/store';
 import type {
   CreationPatch,
@@ -38,6 +41,10 @@ export const DEFAULT_PROGRESS: Progress = {
   nextStarter: 'p2',
   skills: {},
   recent: { p1: [], p2: [] },
+  recentTogether: [],
+  plays: {},
+  places: [],
+  seen: [],
   tripsCompleted: 0,
   sitting: { count: 0, lastEndedAt: 0, restUntil: 0 },
   keepsakes: [],
@@ -116,7 +123,7 @@ export function resetOnReload(what: PendingReset): void {
  * or older save can hold null where an object belongs, or a number where a
  * name belongs; such a value is left out and the default stays, so start-up
  * never breaks on it. A null default takes anything (a ride, a name not set
- * yet). Under a `mixed` key (a level is 'auto' or 1-3) any plain value fits.
+ * yet). Under a `mixed` key (a level is 'auto' or 1-5) any plain value fits.
  */
 function fits(base: unknown, value: unknown, mixed: boolean): boolean {
   if (base === null) return true;
@@ -150,7 +157,21 @@ function merge<T extends object>(base: T, saved: Partial<T> | null | undefined, 
 function loadProgress(saved: Partial<Progress> | null): Progress {
   const { creations, jobs, lastWho, ...rest } = saved && typeof saved === 'object' ? saved : ({} as Partial<Progress>);
   const who: Who | null = lastWho === 'p1' || lastWho === 'p2' || lastWho === 'both' ? lastWho : null;
-  return { ...merge(DEFAULT_PROGRESS, rest), lastWho: who, creations: safeCreations(creations), jobs: safeJobs(jobs) };
+  const p = merge(DEFAULT_PROGRESS, rest);
+  const ids = (v: readonly unknown[]): string[] => v.filter((id): id is string => typeof id === 'string');
+  const recent = { p1: ids(p.recent.p1), p2: ids(p.recent.p2) };
+  return {
+    ...p,
+    recent,
+    recentTogether: ids(p.recentTogether),
+    // From before stops were counted, and before there were places: what the save still remembers.
+    plays: rest.plays === undefined ? playsFromRecent(recent) : p.plays,
+    places: rest.places === undefined && p.tripsCompleted > 0 ? ['valley'] : p.places.filter(isPlaceId),
+    seen: cleanSeen(p.seen),
+    lastWho: who,
+    creations: safeCreations(creations),
+    jobs: safeJobs(jobs),
+  };
 }
 
 type Listener = () => void;

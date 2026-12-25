@@ -1,0 +1,7 @@
+[
+  {
+    "id": "act_car_wash_wheels",
+    "text": "Now make the wheels shine.",
+    "when": "Car wash, from level 4: the wheels are polished."
+  }
+]

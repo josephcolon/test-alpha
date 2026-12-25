@@ -15,12 +15,12 @@
  * the root font size (1rem = 10 units).
  *
  * The trips' seeds are picked here, with the planner, so that each size opens
- * all thirteen activities (the breath is every trip's fifth star).
+ * every activity, and goes through every place.
  */
 import { writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import type { RideStyle } from '../../src/core/types';
-import { hooks, openGame, playTrip, tap, type Hooks } from './bot';
+import { PLACE_IDS, type PlaceId, type RideStyle } from '../../src/core/types';
+import { hooks, openGame, openPlace, playTrip, tap, type Hooks } from './bot';
 import { activityDefs, predictPlan, type TripCase } from './matrix';
 
 /* ---------- Which trips ---------- */
@@ -28,6 +28,7 @@ import { activityDefs, predictPlan, type TripCase } from './matrix';
 interface Pick {
   seed: number;
   style: RideStyle;
+  place: PlaceId;
   ids: string[];
 }
 
@@ -37,22 +38,24 @@ function coveringTrips(): Pick[] {
   const pool: Pick[] = [];
   for (const style of ['mixed', 'school', 'cozy'] as const) {
     for (let seed = 101; seed < 260; seed++) {
-      const c: TripCase = { name: '', seed, style, width: 844, height: 390, mode: 'right' };
-      pool.push({ seed, style, ids: predictPlan(c).stars.map((s) => s.activityId) });
+      const place = PLACE_IDS[seed % PLACE_IDS.length];
+      const c: TripCase = { name: '', seed, style, place, width: 844, height: 390, mode: 'right' };
+      pool.push({ seed, style, place, ids: predictPlan(c).stars.map((s) => s.activityId) });
     }
   }
   const out: Pick[] = [];
-  const left = new Set(want);
+  // Every activity, and the road, the start and the way home of every place.
+  const left = new Set([...want, ...PLACE_IDS]);
   while (left.size > 0) {
     let best: Pick | null = null;
     let gain = 0;
     for (const p of pool) {
-      const g = new Set(p.ids.filter((id) => left.has(id))).size;
+      const g = new Set([...p.ids, p.place].filter((id) => left.has(id))).size;
       if (g > gain) [best, gain] = [p, g];
     }
     if (!best) throw new Error(`no seed opens ${[...left].join(', ')}`);
     out.push(best);
-    for (const id of best.ids) left.delete(id);
+    for (const id of [...best.ids, best.place]) left.delete(id);
   }
   return out;
 }
@@ -323,6 +326,7 @@ class Audit {
         root ? `hint=${root.querySelectorAll('.is-hint, .rh-glow').length > 0}` : '',
         document.querySelector('[data-tap="ride-choice"]') ? 'picker' : '',
         `who=${document.documentElement.dataset.who}`,
+        document.querySelector('[data-tap="place"]') ? 'map' : '',
         document.querySelector('.rh-menu')?.getAttribute('data-page') ? `menu:${document.querySelector('.rh-menu')?.getAttribute('data-page')}` : '',
         document.querySelector('[data-tap="continue"]') ? 'continue' : '',
         document.querySelector('[data-tap="play-again"]') ? 'again' : '',
@@ -357,19 +361,20 @@ test.describe.configure({ mode: 'parallel' });
 
 for (const cfg of CONFIGS) {
   TRIPS.forEach((trip, i) => {
-    test(`layout ${cfg.name}: trip ${i + 1}/${TRIPS.length} ${trip.style} seed ${trip.seed} (${trip.ids.join(', ')})`, async ({ page }, testInfo) => {
+    test(`layout ${cfg.name}: trip ${i + 1}/${TRIPS.length} ${trip.style} ${trip.place} seed ${trip.seed} (${trip.ids.join(', ')})`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width: cfg.width, height: cfg.height });
       const q = query(trip.seed, trip.style, cfg.safe);
       const logs = await openGame(page, q);
       const rests = i % 2 === 0;
       // Every other trip: one trip per sitting, so the rest is followed by the resting road.
       await page.evaluate((n) => localStorage.setItem('roadhome.v1.settings', JSON.stringify({ tripsPerSitting: n })), rests ? 1 : 0);
+      await openPlace(page, trip.place);
       await openGame(page, q.replace('fresh=1&', ''), logs);
       const audit = new Audit(page, { safe: cfg.safe ?? null, mode: 'game' });
       if (process.env.RH_LAYOUT_SHOTS) audit.shotDir = testInfo.outputDir;
       let log: Awaited<ReturnType<typeof playTrip>> | null = null;
       try {
-        log = await playTrip(page, { mode: i % 2 === 0 ? 'random' : 'wrong', seed: trip.seed * 31 + cfg.width, testInfo, onPoll: audit.onPoll });
+        log = await playTrip(page, { mode: i % 2 === 0 ? 'random' : 'wrong', place: trip.place, seed: trip.seed * 31 + cfg.width, testInfo, onPoll: audit.onPoll });
 
         const look = async (name: string): Promise<void> => {
           await page.waitForTimeout(300);
@@ -400,6 +405,8 @@ for (const cfg of CONFIGS) {
           await page.waitForSelector('[data-tap="continue"]');
           await look('CONTINUE');
           await expect.poll(async () => { await tap(page, '[data-tap="who"][data-who="p1"]'); return (await hooks(page)).who; }).toBe('p1');
+          await look('MAP');
+          await expect.poll(async () => { await tap(page, '[data-tap="place"].rh-glow'); return (await hooks(page)).place; }).not.toBe('none');
           await look('ONE BELT');
         }
         if (i === 0) {
@@ -421,6 +428,7 @@ for (const cfg of CONFIGS) {
       if (rests) expect(audit.screens.some((s) => s.startsWith('title(resting) ')), 'the resting road was measured').toBe(true);
       else for (const n of ['again', 'menu:main', 'menu:sure', 'continue']) expect(audit.screens.some((s) => s.includes(` ${n} `)), `${n} was measured`).toBe(true);
       if (i === 0) expect(audit.screens.some((s) => s.includes(' picker')), 'the ride picker was measured').toBe(true);
+      expect(audit.screens.some((s) => s.includes(' map ')), 'the map was measured').toBe(true);
       expect(audit.report(), 'layout rules').toEqual([]);
       expect(logs.errors, 'no page or console errors').toEqual([]);
     });

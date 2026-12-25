@@ -1,0 +1,131 @@
+/*
+ * Tools that travel along a line, trays that never run empty, and spools:
+ * tailor, jewel-maker and winter-wardrobe. Sizes in rem (1rem = 10 design
+ * units). Only transform and opacity move.
+ */
+.wear-along {
+  --r: 3rem;
+  z-index: 3;
+}
+/* The help glows round the tool, not round the whole table. */
+.act-work.wear-along.is-hint::after,
+.act-work.wear-along.rh-glow::after {
+  display: none;
+}
+.wear-tool {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  transition: opacity 320ms var(--ease);
+}
+.wear-tool > div {
+  position: absolute;
+  inset: 0;
+}
+.wear-tool svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.wear-ring {
+  position: absolute;
+  width: 7.6rem;
+  height: 7.6rem;
+  margin: -3.8rem 0 0 -3.8rem;
+  border-radius: 50%;
+  border: 0.6rem solid var(--gold);
+  pointer-events: none;
+  opacity: 0;
+}
+.wear-along.is-hint .wear-ring {
+  opacity: 1;
+  animation: rh-glow 2400ms var(--ease) infinite;
+}
+.wear-dish {
+  --r: 50%;
+  z-index: 2;
+  background: #efe5fb;
+  box-shadow: 0 0.4rem 0 rgba(74, 68, 102, 0.13);
+}
+.wear-dish > .act-swatch-art {
+  inset: 0.9rem;
+}
+.wear-flying {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+}
+.wear-flying > svg,
+.wear-fill > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.wear-clip {
+  overflow: hidden;
+}
+.wear-clip > div {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+.wear-soft {
+  transition: opacity 300ms var(--ease);
+}
+.act-choice.rh-tile.wear-card {
+  --r: 3rem;
+  background: #e9defa;
+}
+.act-choice.wear-card > svg {
+  width: 90%;
+  height: 90%;
+}
+.act-choice.wear-bare > svg {
+  width: 108%;
+  height: 108%;
+}
+.wear-steam {
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+}
+.tailor-lower,
+.tailor-upper {
+  transform-origin: 50px 40px;
+}
+.wear-stitch {
+  z-index: 2;
+}
+.wear-stitch > svg {
+  transform-origin: 50% 50%;
+}
+.act-choice.wear-dish {
+  --r: 50%;
+}
+.act-choice.wear-dish > svg {
+  width: 82%;
+  height: 82%;
+}
+.winter-needle {
+  z-index: 3;
+  pointer-events: none;
+}
+.winter-needle > svg,
+.winter-sweater > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.winter-motif {
+  --r: 2.4rem;
+  background: #fffaf4;
+}
+.winter-flake {
+  pointer-events: none;
+  opacity: 0;
+}

@@ -4,6 +4,7 @@
  *   drive  off to an empty place
  *   tip    every tap tips the bed a little further and the dirt tumbles out
  *   shape  the spade pats the heap into a hill (another kind every time)
+ *   grow   from level 4 on: seeds, and water from the can, till it blooms
  *   top    pick what stands on it
  * Then a friend comes to see. The hill stays beside the road on the board
  * (the director decides where: see placeDecor in src/game/star.ts).
@@ -13,11 +14,11 @@ import { animate, EASE, EASE_OUT, motion } from '../../core/anim';
 import { fabric, piece } from '../../core/creations';
 import { el, sprite, U } from '../../core/dom';
 import { bounce, popIn, popOut } from '../../ui/fx';
-import { clearingSvg, DIGGER, DIGGER_ARM, diggerArmSvg, diggerSvg, dirtPileSvg, friendSvg, HILL_PLACES, hillSvg, spadeSvg, topperSvg } from '../draw-two';
+import { canSvg, clearingSvg, DIGGER, DIGGER_ARM, diggerArmSvg, diggerSvg, dirtPileSvg, dropSvg, friendSvg, HILL_PLACES, hillSvg, inEarth, spadeSvg, topperSvg, tuftSvg } from '../draw-two';
 import { DUMP_HINGE, DUMP_REAR, dirtClumpSvg, dumpLip, dumpOutcome, HILL_GROWTH, LOAD_LEFT, TIPS } from '../draw-jojo-b';
 import { fitParts, makePart, workAll } from '../hands';
 import { box, PLAY, type ActivityDef, type Point } from '../kit';
-import { FRIENDS, HILL_FORMS, planToppers, scoopsFor, TOPPER_PLACES, type Topper } from '../plan-two';
+import { BLOOM_DYES, EARTH_DYE, EARTH_SHELF, FRIENDS, HILL_SHELF, planToppers, scoopsFor, TOPPER_PLACES, TOPPER_SHELF, type Topper } from '../plan-two';
 import { project } from '../project';
 import { driveStep, gift, glad, glide, Line, makeWorld, sided, sideSign, stageTruck, stepAside, tapTool, toss } from '../two';
 
@@ -39,13 +40,19 @@ const def: ActivityDef = {
 
   async run(ctx) {
     const { root, scope, rng } = ctx;
-    const form = ctx.draw(HILL_FORMS);
-    const toppers = planToppers(rng);
+    const form = ctx.draw(ctx.supplies(HILL_SHELF));
+    const toppers = planToppers(rng, ctx.supplies(TOPPER_SHELF));
+    const earth = rng.pick(ctx.supplies(EARTH_SHELF));
+    const bloom = rng.pick(BLOOM_DYES);
+    const growing = ctx.level >= 4;
+    const second = ctx.level >= 5 ? friendSvg(rng.pick(FRIENDS)) : null;
+    /** Soil, sand, snow ...: every drawing with earth in it goes through here. */
+    const made = (markup: string): string => inEarth(markup, earth);
     const friend = friendSvg(rng.pick(FRIENDS));
     const scoops = scoopsFor(ctx.level);
     const world = makeWorld(ctx, 900);
     const back = stepAside(ctx);
-    gift(ctx, () => dirtClumpSvg(1));
+    gift(ctx, () => made(dirtClumpSvg(1)));
 
     /* ---------- The truck: big for the tipping, smaller beside the digger ---------- */
     const x = PLAY.x + PLAY.w - 120 * SCALE - 4;
@@ -55,6 +62,7 @@ const def: ActivityDef = {
     truck.el.style.transform = `translate(${U(384 + 84 - (x + 126))}, 0) scale(${SMALL})`;
     const bed = body.querySelector<SVGGElement>('.rh-bed');
     const load = body.querySelector<SVGGElement>('.rh-load');
+    if (load) load.innerHTML = made(load.innerHTML);
     if (bed) {
       bed.style.transformBox = 'view-box';
       bed.style.transformOrigin = `${DUMP_HINGE.x}px ${DUMP_HINGE.y}px`;
@@ -68,11 +76,12 @@ const def: ActivityDef = {
     loadAt(32, 46);
     if (load) load.style.transform = 'scale(0)';
 
-    const pile = box(root, { x: 268, y: GROUND_Y - 82, w: 118, h: 86 }, '', dirtPileSvg());
+    const pile = box(root, { x: 268, y: GROUND_Y - 82, w: 118, h: 86 }, '', made(dirtPileSvg()));
+    ctx.somethingNew(EARTH_SHELF, earth, pile);
     pile.style.transformOrigin = '50% 95%';
     const digger = box(root, { x: DIG_X, y: GROUND_Y - 106, w: DIGGER.w, h: DIGGER.h }, '', diggerSvg());
     const pin = { x: DIG_X + DIGGER.pin.x, y: GROUND_Y - 106 + DIGGER.pin.y };
-    const arm = box(root, { x: pin.x - DIGGER_ARM.pin.x, y: pin.y - DIGGER_ARM.pin.y, w: DIGGER_ARM.w, h: DIGGER_ARM.h }, 'two-arm', diggerArmSvg());
+    const arm = box(root, { x: pin.x - DIGGER_ARM.pin.x, y: pin.y - DIGGER_ARM.pin.y, w: DIGGER_ARM.w, h: DIGGER_ARM.h }, 'two-arm', made(diggerArmSvg()));
     const REST = -24;
     const DOWN = 4;
     const HIGH = -34;
@@ -87,12 +96,13 @@ const def: ActivityDef = {
     const onTop: Topper[] = [];
     let heap: HTMLElement | null = null;
     let hill: HTMLElement | null = null;
+    const tufts: HTMLElement[] = [];
 
     await project(ctx, [
       {
         id: 'dig',
         caption: 'dump_it_dig',
-        icon: dirtPileSvg(),
+        icon: made(dirtPileSvg()),
         async run() {
           const line = new Line(scope);
           const pad = tapTool(ctx, root, {
@@ -112,7 +122,7 @@ const def: ActivityDef = {
                 const a = (HIGH * Math.PI) / 180;
                 const mouth = { x: pin.x + 152 * Math.cos(a) + 30, y: pin.y + 152 * Math.sin(a) + 24 };
                 const drops = Array.from({ length: motion.reduced ? 1 : 3 }, (_, i) =>
-                  scope.wait(i * 60).then(() => toss(ctx, root, dirtClumpSvg(i), mouth, { x: 420 + i * 12, y: 276 }, { size: 26, duration: 380, lift: 6 })).then((c) => c.remove()),
+                  scope.wait(i * 60).then(() => toss(ctx, root, made(dirtClumpSvg(i)), mouth, { x: 420 + i * 12, y: 276 }, { size: 26, duration: 380, lift: 6 })).then((c) => c.remove()),
                 );
                 await Promise.all(drops);
                 audio.sfx('flump');
@@ -142,10 +152,10 @@ const def: ActivityDef = {
       {
         id: 'tip',
         caption: 'act_dump_it',
-        icon: dirtClumpSvg(0),
+        icon: made(dirtClumpSvg(0)),
         async run() {
           loadAt(DUMP_REAR.x + 4, DUMP_REAR.y + 4);
-          heap = box(root, { x: HEAP.x, y: GROUND_Y + 4 - HEAP.h, w: HEAP.w, h: HEAP.h }, 'two-hill', hillSvg('lumpy'));
+          heap = box(root, { x: HEAP.x, y: GROUND_Y + 4 - HEAP.h, w: HEAP.w, h: HEAP.h }, 'two-hill', made(hillSvg('lumpy')));
           heap.style.transformOrigin = '50% 95%';
           heap.style.transform = 'scale(0)';
           // The truck stands in front of the hill's foot.
@@ -160,7 +170,7 @@ const def: ActivityDef = {
             return Promise.all(
               Array.from({ length: motion.reduced ? 1 : 3 }, (_, i) => {
                 const size = 26 + rng.int(0, 10);
-                const c = sprite(dirtClumpSvg(rng.int(0, 3)), size, size * 0.84, 0.5, 0.5);
+                const c = sprite(made(dirtClumpSvg(rng.int(0, 3))), size, size * 0.84, 0.5, 0.5);
                 c.style.opacity = '0';
                 root.append(c);
                 const to = { x: HEAP.x + HEAP.w * (0.4 + rng.next() * 0.2), y: GROUND_Y - HEAP.h * 0.66 * grown };
@@ -227,7 +237,7 @@ const def: ActivityDef = {
             const to = at.x + at.w / 2 - (HEAP.x + HEAP.w / 2);
             await glide(old, to, 0, HILL.w / HEAP.w, 620, scope, EASE);
           }
-          hill = box(root, at, 'two-hill', hillSvg(form));
+          hill = box(root, at, 'two-hill', made(hillSvg(form)));
           const h = hill;
           h.style.transformOrigin = '50% 95%';
           h.style.opacity = '0';
@@ -258,6 +268,53 @@ const def: ActivityDef = {
           spade.remove();
         },
       },
+      ...(growing
+        ? [
+            {
+              id: 'grow',
+              caption: 'act_dump_it_grow',
+              icon: canSvg(),
+              async run() {
+                const at = sided(ctx, { x: HILL.x, y: GROUND_Y + 6 - HILL.h, w: HILL.w, h: HILL.h });
+                const can = box(root, { x: at.x + at.w - 30, y: at.y - 34, w: 90, h: 70 }, '', canSvg());
+                can.style.transformOrigin = '70% 60%';
+                void popIn(can.firstElementChild as SVGElement, scope, 420);
+                const xs = [0.86, 0.62, 0.38, 0.14];
+                const pad = tapTool(ctx, root, {
+                  rect: { x: at.x, y: 176, w: at.w, h: 188 },
+                  taps: xs.length,
+                  cls: 'two-pad',
+                  slide: 60,
+                  aim: () => ({ x: at.x + at.w / 2, y: at.y + at.h - 30 }),
+                  onTap(n) {
+                    const x = at.x + at.w * xs[n - 1];
+                    audio.sfx('splash', { gain: 0.5 });
+                    void glide(can, x + 26 - (at.x + at.w - 30), 26, 1, 380, scope, EASE);
+                    for (let i = 0; i < (motion.reduced ? 1 : 3); i += 1) {
+                      const d = sprite(dropSvg(), 11, 14, 0.5, 0.5);
+                      d.style.opacity = '0';
+                      root.append(d);
+                      const t = (y: number): string => `translate(${U(x + 20 - i * 9)}, ${U(y)})`;
+                      void animate(d, [{ transform: t(at.y + 40), opacity: 0 }, { transform: t(at.y + 60), opacity: 1, offset: 0.3 }, { transform: t(at.y + at.h - 26), opacity: 0 }], { duration: 640, delay: 240 + i * 110, easing: EASE }, scope).then(() => d.remove());
+                    }
+                    scope.after(620, () => {
+                      const tuft = box(root, { x: x - 21, y: at.y + at.h - 44 - (n % 2) * 5, w: 42, h: 42 }, '', tuftSvg(bloom));
+                      tufts.push(tuft);
+                      tuft.style.transformOrigin = '50% 95%';
+                      audio.sfx('pop', { step: n });
+                      void animate(tuft, motion.reduced ? [{ opacity: 0 }, { opacity: 1 }] : [{ transform: 'scale(0.1)' }, { transform: 'scale(1.1)', offset: 0.7 }, { transform: 'scale(1)' }], { duration: 560, easing: EASE_OUT }, scope);
+                    }, 'anim');
+                  },
+                });
+                await workAll(ctx, [pad]);
+                pad.el.remove();
+                await scope.wait(1200);
+                await popOut(can, scope);
+                can.remove();
+              },
+            },
+          ]
+        : []),
       {
         id: 'top',
         caption: 'dump_it_top',
@@ -282,6 +339,7 @@ const def: ActivityDef = {
             need: TOPPER_PLACES,
             // The hill is full: the one left over is not on offer any more.
             onFit: (p, n) => {
+              ctx.somethingNew(TOPPER_SHELF, toppers[parts.indexOf(p)], p.el);
               onTop.push(toppers[parts.indexOf(p)]);
               n === TOPPER_PLACES && parts.forEach((p) => p.el.dataset.done !== 'true' && (p.el.dataset.used = 'true'));
             },
@@ -306,10 +364,16 @@ const def: ActivityDef = {
     audio.sfx('sparkle');
     ctx.sparkles({ x: seat.x + 50, y: seat.y }, 6);
     const shown = hill as HTMLElement | null;
-    await Promise.all([glad(inner, scope, 3), shown?.firstElementChild ? bounce(shown.firstElementChild, scope, 0.3) : null]);
+    if (second) {
+      // And another, from round the other side of the first.
+      const at2 = sided(ctx, { x: 490, y: GROUND_Y - 102, w: 76, h: 91 });
+      const two = box(root, at2, '', second);
+      void animate(two, [{ opacity: 0 }, { opacity: 1 }], { duration: 500 }, scope).then(() => glad(two, scope, 2));
+    }
+    await Promise.all([...tufts.map((t) => bounce(t, scope, 0.6)), glad(inner, scope, 3), shown?.firstElementChild ? bounce(shown.firstElementChild, scope, 0.3) : null]);
     await back();
     await scope.wait(500);
-    return { ...dumpOutcome(), creations: { home: [{ id: 'hill', by: 'p2', ...piece(form, fabric('brown')) }, ...onTop.slice(0, TOPPER_PLACES).map((t, i) => ({ id: `hill.${i + 1}`, by: 'p2' as const, ...piece(t, fabric('green')) }))] } };
+    return { ...dumpOutcome(), creations: { home: [{ id: 'hill', by: 'p2', ...piece(form, fabric(EARTH_DYE[earth]), growing ? { kind: 'ribbon', color: bloom } : undefined) }, ...onTop.slice(0, TOPPER_PLACES).map((t, i) => ({ id: `hill.${i + 1}`, by: 'p2' as const, ...piece(t, fabric('green')) }))] } };
   },
 };
 

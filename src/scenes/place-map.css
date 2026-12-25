@@ -1,0 +1,65 @@
+/* The map of places. Only transform and opacity animate. */
+.rh-map {
+  position: absolute;
+  inset: 0;
+  z-index: calc(var(--z-hud) + 1);
+  pointer-events: none;
+}
+.rh-map--opens {
+  z-index: var(--z-top);
+}
+.rh-map__sheet {
+  position: absolute;
+}
+.rh-map__sheet svg,
+.rh-map__cloud svg,
+.rh-map__loose svg,
+.rh-map__sparkle svg,
+.rh-place svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.rh-map__place,
+.rh-map__cloud {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: none;
+  pointer-events: auto;
+}
+.rh-map.is-leaving > * {
+  pointer-events: none;
+}
+.rh-map__place {
+  border-radius: 2.2rem;
+}
+/* A photograph with a paper edge. */
+.rh-place {
+  position: relative;
+  display: block;
+  flex: none;
+  overflow: hidden;
+  border-radius: 2.2rem;
+  border: 0.5rem solid var(--paper);
+  background: var(--paper);
+  box-shadow:
+    0 0.4rem 0 #dccfb4,
+    0 0.8rem 0.3rem rgba(74, 68, 102, 0.14);
+  pointer-events: none;
+}
+.rh-map__cloud svg,
+.rh-map__loose svg {
+  overflow: visible;
+}
+.rh-map__opens {
+  position: absolute;
+}
+.rh-map__loose,
+.rh-map__sparkle {
+  position: absolute;
+  pointer-events: none;
+}
+.rh-map__sparkle {
+  opacity: 0;
+}

@@ -69,7 +69,7 @@ export function riders(who: Who, h: number, decor?: TripDecor | null): HTMLEleme
   return who === 'both' ? [one(playerAt('left'), false), one(playerAt('right'), true)] : [one(who, false)];
 }
 
-/** The five stars of a trip, the earned ones gold. */
+/** The stars of a trip, the earned ones gold. */
 export function starRow(owners: readonly Who[], earned: number): HTMLElement {
   return el(
     'span',

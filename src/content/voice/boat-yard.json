@@ -1,0 +1,10 @@
+[
+  { "id": "act_boat_yard", "text": "Let's mend the boat.", "when": "The boat yard: a boat with worn planks stands on the beach." },
+  { "id": "act_boat_yard_pull", "text": "Pull off the old planks.", "when": "The boat yard: worn planks come off; somebody looks out of a gap." },
+  { "id": "act_boat_yard_planks", "text": "Put the new planks on.", "when": "The boat yard: new planks go into the gaps." },
+  { "id": "act_boat_yard_fill", "text": "Fill the long gap.", "when": "The boat yard: white filling runs along the open seam." },
+  { "id": "act_boat_yard_scrub", "text": "Scrub the boat clean.", "when": "The boat yard: brushing mud off the hull." },
+  { "id": "act_boat_yard_propeller", "text": "Fit the propeller.", "when": "The boat yard: the propeller goes on and is bolted tight." },
+  { "id": "act_boat_yard_top", "text": "Put the top on.", "when": "The boat yard: cabin, funnel, sails or wings go on the painted boat." },
+  { "id": "act_boat_yard_launch", "text": "Push it into the water.", "when": "The boat yard: the finished boat slides into the sea and floats." }
+]

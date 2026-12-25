@@ -96,7 +96,7 @@ export function slotSvg(): string {
 /** A sign on a post showing how many: the numeral and that many dots. viewBox 0 0 70 104. */
 export function countSignSvg(n: number): string {
   let dots = '';
-  const step = 9.6;
+  const step = n > 6 ? 50 / (n - 1) : 9.6;
   const x0 = 35 - ((n - 1) * step) / 2;
   for (let i = 0; i < n; i += 1) dots += `<circle cx="${(x0 + i * step).toFixed(1)}" cy="57" r="3.6" fill="${palette.p2Deep}"/>`;
   return svg(
@@ -307,6 +307,29 @@ function gardenBackdrop(): string {
   );
 }
 
+/** The games done together: the meadow at golden hour, quiet across the middle so that two jobs read well on it. */
+function goldenBackdrop(): string {
+  const g = uid('actsky');
+  return svg(
+    STAGE_VIEWBOX,
+    `<defs><linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7d9c9"/><stop offset="1" stop-color="#fff0cf"/></linearGradient></defs>` +
+      `<rect x="${X0}" y="0" width="${W}" height="240" fill="url(#${g})"/>` +
+      `<circle cx="347" cy="150" r="46" fill="#fff6dc"/><circle cx="347" cy="150" r="34" fill="#ffe3a0"/>` +
+      cloud(560, 92, 1, 0.75) +
+      cloud(120, 88, 0.8, 0.7) +
+      `<path d="M${X0} 200Q60 150 220 186Q360 150 500 184Q640 152 ${X0 + W} 188V260H${X0}Z" fill="#e6cfe4"/>` +
+      `<path d="M${X0} 222Q140 186 330 212Q520 184 ${X0 + W} 214V396H${X0}Z" fill="#dfe3a9"/>` +
+      `<path d="M${X0} 270Q180 244 380 264Q600 284 ${X0 + W} 256V396H${X0}Z" fill="#d2dc99"/>` +
+      `<path d="M${X0} 396V346Q200 330 347 340Q520 350 ${X0 + W} 334V396Z" fill="#c3d28a"/>` +
+      flower(-44, 262, '#fffdf6', 1.5) +
+      flower(-20, 330, '#f8a8c6', 1.6) +
+      flower(718, 268, '#f8a8c6', 1.5) +
+      flower(742, 336, '#fffdf6', 1.6) +
+      flower(347, 372, '#ffd972', 1.2),
+    ' preserveAspectRatio="xMidYMid slice"',
+  );
+}
+
 /** The shared star: a dusk sky with soft hills and the first lit windows. */
 function duskBackdrop(): string {
   const g = uid('actsky');
@@ -342,6 +365,6 @@ function duskBackdrop(): string {
   );
 }
 
-export function backdropSvg(track: 'p1' | 'p2' | 'both'): string {
-  return track === 'p2' ? yardBackdrop() : track === 'p1' ? gardenBackdrop() : duskBackdrop();
+export function backdropSvg(track: 'p1' | 'p2' | 'both', together = false): string {
+  return together ? goldenBackdrop() : track === 'p2' ? yardBackdrop() : track === 'p1' ? gardenBackdrop() : duskBackdrop();
 }

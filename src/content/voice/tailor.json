@@ -1,0 +1,10 @@
+[
+  { "id": "act_tailor_measure", "text": "Measure, one by one.", "when": "The tailor's shop, step 1: the tape measure comes out beside the one who gets the clothes." },
+  { "id": "act_tailor_cloth", "text": "Which cloth do you like?", "when": "The tailor's shop, step 2: rolls of cloth to try on." },
+  { "id": "act_tailor_cut", "text": "Snip along the line.", "when": "The tailor's shop, step 3: cutting the shape out of the cloth." },
+  { "id": "act_tailor_sew", "text": "Sew it with big stitches.", "when": "The tailor's shop, step 4: sewing with needle and thread." },
+  { "id": "act_tailor_machine", "text": "Sew with the little machine.", "when": "The tailor's shop, step 4 on some visits: the sewing machine." },
+  { "id": "act_tailor_press", "text": "Press it nice and smooth.", "when": "The tailor's shop, step 5: the warm iron takes the creases out." },
+  { "id": "act_tailor_trim", "text": "How shall the edge look?", "when": "The tailor's shop, step 6: ribbons and lace on the new clothes." },
+  { "id": "act_tailor_show", "text": "You made it yourself!", "when": "The tailor's shop, the end: the new clothes are shown off." }
+]

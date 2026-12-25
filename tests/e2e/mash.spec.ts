@@ -83,7 +83,7 @@ async function touchTargets(page: Page): Promise<{ targets: Array<[number, numbe
       .map(box)
       .filter(([, , w, h]) => w > 1 && h > 1);
     // The lock, and the choices that decide which trip is played (flow.spec.ts mashes those).
-    const avoid = [...document.querySelectorAll('[data-tap="lock"], [data-tap="menu"], [data-tap^="who"], [data-tap^="play-"]')].filter((e) => e.getClientRects().length > 0).map(box);
+    const avoid = [...document.querySelectorAll('[data-tap="lock"], [data-tap="menu"], [data-tap^="who"], [data-tap="place"], [data-tap="map-back"], [data-tap^="play-"]')].filter((e) => e.getClientRects().length > 0).map(box);
     return { targets, avoid, w: innerWidth, h: innerHeight, phase: document.documentElement.dataset.phase ?? '' };
   });
 }

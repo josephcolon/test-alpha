@@ -70,7 +70,7 @@ async function start(): Promise<void> {
   if (q.get('names') === 'long') state.settings = { ...state.settings, names: { p1: 'Maximilian', p2: 'Bartholomew' } };
 
   const board = el('div', { class: 'stage-fill' });
-  board.innerHTML = boardSvg({ start: 'school', mirrored: sideOf('p1') === 'right' });
+  board.innerHTML = boardSvg({ place: 'valley', start: 'school', mirrored: sideOf('p1') === 'right' });
   stage.field.append(board);
 
   const scope = new Scope();

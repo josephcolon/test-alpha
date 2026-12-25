@@ -1,0 +1,49 @@
+/* The building and machine games. Sizes in rem (1rem = 10 design units); only transform and opacity move. */
+.mach-scene {
+  left: -9rem;
+  top: 0;
+  width: 87.4rem;
+  height: 40rem;
+}
+.mach-tool {
+  z-index: 3;
+}
+.mach-tool > svg {
+  transform-origin: 50% 40%;
+}
+.mach-card > svg {
+  width: 88%;
+  height: 88%;
+}
+.mach-fill {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.mach-fill > svg,
+.mach-bar > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+/* A bar of the digger's arm turns about its own pin. */
+.mach-bar {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  transform-origin: 0 0;
+}
+.mach-clip {
+  overflow: hidden;
+}
+/* Fill, bumps and drifts grow from the ground up. */
+.mach-ground > svg,
+.mach-ground {
+  transform-origin: 50% 100%;
+}
+.mach-friend {
+  width: 4.6rem;
+  height: 5.6rem;
+}

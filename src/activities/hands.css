@@ -185,6 +185,10 @@
     opacity 400ms var(--ease),
     transform 400ms var(--ease);
 }
+.act-steps[data-many] .act-stepmark {
+  width: 3rem;
+  height: 3rem;
+}
 .act-stepmark > .act-stepicon {
   position: absolute;
   inset: 0.4rem;
@@ -193,6 +197,8 @@
   display: block;
   width: 100%;
   height: 100%;
+  /* The line box of a letter is taller than the letter; nothing of it is cut. */
+  overflow: visible;
 }
 .act-stepmark::after {
   content: '';
@@ -226,6 +232,30 @@
   display: block;
   width: 100%;
   height: 100%;
+}
+
+/* The same small pictures for one half of a game done together: a row above the work, at that child's end. */
+.act-sidesteps {
+  position: absolute;
+  top: 5.1rem;
+  width: 10.6rem;
+  height: 6.6rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-end;
+  gap: 0.3rem;
+  pointer-events: none;
+}
+.act-sidesteps[data-side='left'] {
+  left: 1.2rem;
+}
+.act-sidesteps[data-side='right'] {
+  right: 1.2rem;
+  justify-content: flex-end;
+}
+.act-sidesteps .act-stepmark {
+  width: 3.1rem;
+  height: 3.1rem;
 }
 
 /* ---------- Done ---------- */

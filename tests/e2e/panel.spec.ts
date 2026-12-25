@@ -78,7 +78,7 @@ for (const seed of [53, 36, 101]) {
     await playTrip(page, { mode: 'right', seed });
     const end = await now(page);
     expect(end.phase).toBe('rest');
-    expect(end.stars).toBe(5);
+    expect(end.stars).toBe(6);
     expect(logs.errors, 'no page or console errors').toEqual([]);
   });
 }

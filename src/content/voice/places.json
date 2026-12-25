@@ -1,0 +1,10 @@
+[
+  { "id": "where_to", "text": "Where shall we go?", "when": "The map: five pictures of places, one of them glowing." },
+  { "id": "place_valley", "text": "The green valley.", "when": "The valley is chosen on the map." },
+  { "id": "place_farm", "text": "The farm.", "when": "The farm is chosen on the map." },
+  { "id": "place_seaside", "text": "The seaside.", "when": "The seaside is chosen on the map." },
+  { "id": "place_snow", "text": "The snowy hills.", "when": "The snowy hills are chosen on the map." },
+  { "id": "place_city", "text": "The little city.", "when": "The little city is chosen on the map." },
+  { "id": "place_opens", "text": "Look, a new place.", "when": "At the end of a trip: the clouds drift away from a new place on the map." },
+  { "id": "go_on", "text": "Shall we go on?", "when": "At home at the end: on to a new place, here again, or someone else plays." }
+]

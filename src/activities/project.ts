@@ -56,6 +56,8 @@ export async function project(ctx: ActivityCtx, steps: readonly Step[], opts: Pr
   strip.style.left = U(r.x);
   strip.style.top = U(r.y);
   strip.style.width = U(r.w);
+  // Six in a narrow row: a little smaller, so that they stay in one line.
+  if (r.h < 80 && steps.length * 41 - 4 > r.w) strip.dataset.many = 'true';
   strip.style.height = U(r.h);
   const marks = steps.map((step) => {
     const mark = el('div', { class: 'act-stepmark', 'data-state': 'todo' });

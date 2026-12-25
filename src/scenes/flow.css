@@ -129,6 +129,15 @@
   pointer-events: auto;
 }
 
+/* Over the things on the lawn at home, while the house rests. */
+.rh-show {
+  position: absolute;
+  z-index: var(--z-hud);
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
 /* ---------- The menu ---------- */
 .rh-menu {
   position: absolute;

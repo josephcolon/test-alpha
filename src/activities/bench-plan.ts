@@ -8,9 +8,12 @@
 import type { Rng } from '../core/rng';
 import type { Curriculum, DyeColor, Fabric, PatternKind } from '../core/types';
 import { fabric } from '../core/creations';
+import { shelf } from '../core/supplies';
 
-export type BenchThing = 'birdhouse' | 'boat' | 'stool' | 'wagon' | 'sign' | 'ramp';
-export const BENCH_THINGS: readonly BenchThing[] = ['birdhouse', 'boat', 'stool', 'wagon', 'sign', 'ramp'];
+export type BenchThing = 'birdhouse' | 'boat' | 'stool' | 'wagon' | 'sign' | 'ramp' | 'racer' | 'castle';
+export const BENCH_THINGS: readonly BenchThing[] = ['birdhouse', 'boat', 'stool', 'wagon', 'sign', 'ramp', 'racer', 'castle'];
+/** What there is a plan for: two more once the player knows the bench. */
+export const BENCH_SHELF = shelf<BenchThing>('bench', [{ id: 'birdhouse' }, { id: 'boat' }, { id: 'stool' }, { id: 'wagon' }, { id: 'sign' }, { id: 'ramp' }, { id: 'racer', level: 3, trips: 3 }, { id: 'castle', level: 4, trips: 6 }]);
 export type BenchShape = 'circle' | 'square' | 'triangle' | 'rectangle';
 
 export const THING = { w: 340, h: 226, ground: 216 } as const;
@@ -97,6 +100,24 @@ export const GEOMETRY: Record<BenchThing, Geometry> = {
     split: 72,
     plate: 'none',
   },
+  racer: {
+    match: 'wheel',
+    sockets: [{ x: 74, y: 170, size: 92 }, { x: 270, y: 186, size: 60 }],
+    nails: { 2: [{ x: 172, y: 124 }, { x: 286, y: 138 }], 3: [{ x: 34, y: 112 }, { x: 166, y: 124 }, { x: 290, y: 138 }] },
+    screws: [{ x: 74, y: 170 }, { x: 270, y: 186 }],
+    screwKind: 'bolt',
+    split: 100,
+    plate: 'none',
+  },
+  castle: {
+    match: 'shape',
+    sockets: [{ x: 58, y: 128, size: 50 }, { x: 282, y: 128, size: 50 }],
+    nails: { 2: [{ x: 118, y: 114 }, { x: 222, y: 114 }], 3: [{ x: 58, y: 92 }, { x: 170, y: 114 }, { x: 282, y: 92 }] },
+    screws: [{ x: 119, y: 207 }, { x: 221, y: 207 }],
+    screwKind: 'screw',
+    split: 100,
+    plate: 'hinge',
+  },
   stool: {
     match: 'post',
     sockets: [{ x: 50, y: 188, size: 56 }, { x: 298, y: 162, size: 108 }],
@@ -126,7 +147,7 @@ export type BenchStep = 'saw' | 'sand' | 'fit' | 'hammer' | 'screw' | 'paint' | 
 
 export interface BenchPlan {
   thing: BenchThing;
-  /** Five steps; the one beside fitting, hammering, painting and trying differs from visit to visit. */
+  /** Five steps (from level 4 on six, at level 5 seven); the one beside fitting, hammering, painting and trying differs from visit to visit. */
   steps: BenchStep[];
   /** Where the plank is sawn: 0 near its left end, 1 near its right, and the slant of each cut (degrees). */
   cuts: Array<{ end: 0 | 1; slant: number }>;
@@ -166,7 +187,7 @@ function shapePieces(shapes: readonly BenchShape[], level: number, size: number,
   const need = [first, second];
   const extra: BenchPiece[] = [];
   if (level >= 2) {
-    const third = others.find((s) => s !== second && (level === 3 || need.every((t) => !alike(s, t))));
+    const third = others.find((s) => s !== second && (level >= 3 || need.every((t) => !alike(s, t))));
     // Without a third shape: one of the two again, clearly too small.
     extra.push(third ? { kind: 'shape', shape: third, size } : { kind: 'shape', shape: second, size: Math.round(size * 0.6) });
   }
@@ -184,8 +205,10 @@ function sizedPieces(kind: 'wheel' | 'post', sizes: readonly [number, number], l
 }
 
 const PATTERNS: readonly PatternKind[] = ['stripes', 'dots', 'stars', 'checks', 'waves', 'zigzag'];
+/** From level 4 on there are richer papers, and one that shimmers or feels soft. */
+const RICH: readonly PatternKind[] = [...PATTERNS, 'hearts', 'flowers', 'scales'];
 
-export function planBench(c: Curriculum, level: number, rng: Rng, thing: BenchThing): BenchPlan {
+export function planBench(c: Curriculum, level: number, rng: Rng, thing: BenchThing, making: number = level): BenchPlan {
   const lv = Math.min(3, Math.max(1, Math.round(level) || 1)) as 1 | 2 | 3;
   const g = GEOMETRY[thing];
   const { need, extra } =
@@ -194,8 +217,11 @@ export function planBench(c: Curriculum, level: number, rng: Rng, thing: BenchTh
       : sizedPieces(g.match, [g.sockets[0].size, g.sockets[1].size], lv);
 
   // Always fitting, hammering, painting and trying out, and one of the other three: another every visit.
-  const extraJob = rng.pick(['saw', 'sand', 'screw'] as const);
-  const steps = (['saw', 'sand', 'fit', 'hammer', 'screw', 'paint', 'try'] as const).filter((s) => s === extraJob || !['saw', 'sand', 'screw'].includes(s));
+  const jobs = ['saw', 'sand', 'screw'] as const;
+  const first = rng.pick(jobs);
+  // From level 4 on two of them, at level 5 all three: more to do, none of it harder.
+  const extraJobs = making < 4 ? [first] : making < 5 ? [first, rng.pick(jobs.filter((j) => j !== first))] : [...jobs];
+  const steps = (['saw', 'sand', 'fit', 'hammer', 'screw', 'paint', 'try'] as const).filter((s) => extraJobs.some((j) => j === s) || !['saw', 'sand', 'screw'].includes(s));
 
   const ends: Array<0 | 1> = lv === 3 ? [0, 1] : [rng.pick([0, 1] as const)];
   const colours = rng.sample<DyeColor>(['red', 'orange', 'yellow', 'green', 'aqua', 'blue', 'purple', 'pink'], 3);
@@ -203,7 +229,7 @@ export function planBench(c: Curriculum, level: number, rng: Rng, thing: BenchTh
     thing,
     steps,
     cuts: ends.map((end) => ({ end, slant: rng.pick([-14, 0, 14]) })),
-    strokes: 4,
+    strokes: making >= 5 ? 3 : 4,
     rough: lv === 1 ? 2 : 3,
     sockets: [
       { x: g.sockets[0].x, y: g.sockets[0].y, piece: need[0] },
@@ -213,7 +239,7 @@ export function planBench(c: Curriculum, level: number, rng: Rng, thing: BenchTh
     nails: [...g.nails[lv === 1 ? 2 : 3]],
     screwTurns: 3,
     // One plain paint, two with a pattern: three easy ways to make it one's own.
-    paints: colours.map((color, i) => fabric(color, i === 0 ? {} : { pattern: rng.pick(PATTERNS), accent: color === 'yellow' || rng.chance(0.6) ? 'white' : 'yellow' })),
+    paints: colours.map((color, i) => fabric(color, i === 0 ? {} : { pattern: rng.pick(making >= 4 ? RICH : PATTERNS), ...(making >= 4 && i === 2 ? { texture: rng.pick(['sparkle', 'velvet', 'satin'] as const) } : {}), accent: color === 'yellow' || rng.chance(0.6) ? 'white' : 'yellow' })),
     friend: rng.pick(BENCH_FRIENDS),
   };
 }

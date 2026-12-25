@@ -14,6 +14,7 @@ import { PLAYERS, type PlayerId, type Side, type TripDecor, type Who } from '../
 import { nameOf, sideOf } from '../state';
 import { characterSvg, photoOf } from '../ui/character';
 import { popIn, popOut } from '../ui/fx';
+import { starOwners } from '../engine';
 import { FIELD, ZONES } from '../world/layout';
 import { once, transient } from './transient';
 
@@ -227,8 +228,9 @@ export interface StarRail {
   setVisible(on: boolean): void;
 }
 
-const RAIL_SLOTS = 5;
-const RAIL_STAR = 30;
+/** Six stars a trip; a trip saved before there were places has five, and then the sixth slot is not there. */
+const RAIL_SLOTS = 6;
+const RAIL_STAR: Record<number, number> = { 5: 30, 6: 27 };
 
 export function createStarRail(scope: Scope, layer: HTMLElement): StarRail {
   const z = ZONES.rail;
@@ -256,15 +258,20 @@ export function createStarRail(scope: Scope, layer: HTMLElement): StarRail {
     s.slot.dataset.filled = String(on);
     count();
   };
+  let shown = RAIL_SLOTS;
+  const size = (): number => RAIL_STAR[shown] ?? 27;
   const setOwners = (owners: Who[]): void => {
+    shown = Math.min(RAIL_SLOTS, Math.max(5, owners.length));
     slots.forEach((s, i) => {
+      s.slot.style.display = i < shown ? '' : 'none';
+      s.slot.style.width = s.slot.style.height = U(size());
       const owner = owners[i] ?? 'both';
       s.slot.dataset.owner = owner;
       s.empty.innerHTML = starSvg(owner, false);
       s.full.innerHTML = starSvg(owner, true);
     });
   };
-  setOwners(['p2', 'p1', 'p2', 'p1', 'both']);
+  setOwners(starOwners(null));
 
   return {
     setOwners,
@@ -300,9 +307,10 @@ export function createStarRail(scope: Scope, layer: HTMLElement): StarRail {
       count();
     },
     slotPoint(i) {
-      const gap = (z.w - RAIL_SLOTS * RAIL_STAR) / (RAIL_SLOTS - 1);
-      const k = Math.max(0, Math.min(RAIL_SLOTS - 1, i));
-      return { x: z.x + RAIL_STAR / 2 + k * (RAIL_STAR + gap), y: z.y + z.h / 2 };
+      const star = size();
+      const gap = (z.w - shown * star) / (shown - 1);
+      const k = Math.max(0, Math.min(shown - 1, i));
+      return { x: z.x + star / 2 + k * (star + gap), y: z.y + z.h / 2 };
     },
     setVisible(on) {
       root.dataset.visible = String(on);
@@ -649,6 +657,8 @@ export interface FlyPoint extends Point {
 const FLY_BASE = 40;
 
 /** A gold star flies along a soft arc between two field points. */
+/** The size a flying star has unless it is told another. */
+const FLY_REST = 30;
 export function flyStar(
   scope: Scope,
   layer: HTMLElement,
@@ -662,8 +672,8 @@ export function flyStar(
   layer.append(node);
   const s = transient(scope);
   s.add(() => node.remove());
-  const s0 = (from.size ?? RAIL_STAR) / FLY_BASE;
-  const s1 = (to.size ?? RAIL_STAR) / FLY_BASE;
+  const s0 = (from.size ?? FLY_REST) / FLY_BASE;
+  const s1 = (to.size ?? FLY_REST) / FLY_BASE;
   const end = at(to.x, to.y, s1);
   let done: Promise<void>;
   if (motion.reduced) {

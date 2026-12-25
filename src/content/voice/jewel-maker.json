@@ -1,0 +1,9 @@
+[
+  { "id": "act_jewel_maker_shape", "text": "Which shape do you like?", "when": "The beach workshop, step 1: choosing the shape of the charm." },
+  { "id": "act_jewel_maker_bend", "text": "Bend the shiny wire.", "when": "The beach workshop, step 2: the wire goes round the pegs." },
+  { "id": "act_jewel_maker_stone", "text": "What goes in the middle?", "when": "The beach workshop, a step on later visits: a sea treasure for the charm." },
+  { "id": "act_jewel_maker_string", "text": "Slide them on the string.", "when": "The beach workshop, step 3: beads and shells, in any order." },
+  { "id": "act_jewel_maker_tiara", "text": "Now a crown to match.", "when": "The beach workshop, a step on later visits: three treasures for the little crown." },
+  { "id": "act_jewel_maker_wear", "text": "Try it on!", "when": "The beach workshop, the last step: putting the jewels on." },
+  { "id": "act_jewel_maker_show", "text": "Look how it shines!", "when": "The beach workshop, the end: the jewels are shown off." }
+]

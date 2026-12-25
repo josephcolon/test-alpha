@@ -14,10 +14,11 @@
  */
 import { activityPools } from '../activities';
 import { audio } from '../audio';
+import { proposePlace } from '../world/places';
 import { flags } from '../core/flags';
 import { makeRng, randomSeed } from '../core/rng';
 import { clock, Scope } from '../core/time';
-import { PLAYERS, type GameEvent, type GameState, type Phase, type PlayerId, type SavedSession, type TripDecor, type TripPlan } from '../core/types';
+import { PLAYERS, type GameEvent, type GameState, type Phase, type PlaceId, type PlayerId, type SavedSession, type TripDecor, type TripPlan } from '../core/types';
 import {
   canStartTrip,
   isCompany,
@@ -138,15 +139,17 @@ export function createDirector(): void {
     tripSeed = null;
     plans.clear();
   };
-  const plan = (solo: PlayerId | null): TripPlan => {
+  const nextPlace = (): PlaceId => proposePlace(saved.progress.places, saved.progress.tripsCompleted);
+  const plan = (solo: PlayerId | null, place: PlaceId): TripPlan => {
     // One seed per trip: the title's road and the trip that starts on it are the same road.
     if (tripSeed === null) tripSeed = flags.seed !== null ? (flags.seed + memory.tripsPlanned) >>> 0 : randomSeed();
     const style = rideStyle();
-    const key = `${solo ?? 'both'}:${style}:${saved.progress.nextStarter}`;
+    const key = `${place}:${solo ?? 'both'}:${style}:${saved.progress.nextStarter}`;
     let made = plans.get(key);
     if (!made) {
       made = planTrip({
         seed: tripSeed,
+        place,
         weekend: weekendToday(),
         // A lone rider takes every roll; otherwise the starter alternates from trip to trip.
         firstRoller: solo ?? saved.progress.nextStarter,
@@ -154,6 +157,7 @@ export function createDirector(): void {
         style,
         pools: activityPools(),
         recent: saved.progress.recent,
+        recentTogether: saved.progress.recentTogether,
       });
       plans.set(key, made);
     }
@@ -172,6 +176,7 @@ export function createDirector(): void {
       arrivalScope = root.child();
       arrivalScene = createArrivalScene(arrivalScope, {
         decor: state.decor,
+        place: state.trip?.place,
         onBeat: (beat) => {
           try {
             onBeat?.(beat);
@@ -208,9 +213,12 @@ export function createDirector(): void {
 
   const resting = (): boolean => state.phase === 'title' && !canStartTrip(saved.progress, Date.now());
 
+  /** Behind the three pictures and the map: where the last trip went (there is no telling yet where the next one goes). */
+  const titlePlace = (): PlaceId => saved.progress.places[saved.progress.places.length - 1] ?? nextPlace();
+
   /** The whole picture from the state alone, with no animation: board, rail, decor, quiet buttons. */
   const drawCold = (): void => {
-    const trip = state.trip ?? plan(null);
+    const trip = state.trip ?? plan(null, state.place ?? titlePlace());
     hud.card.hideNow();
     hud.hand.stop();
     hud.caption.hide();
@@ -378,6 +386,7 @@ export function createDirector(): void {
     dispatch,
     reenter: () => present(true),
     plan,
+    nextPlace,
     hasArrival: () => arrivalScene !== null,
     arrival,
     leftTrip,

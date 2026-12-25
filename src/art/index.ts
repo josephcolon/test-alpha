@@ -23,6 +23,7 @@ export { garmentSvg } from './wear';
 export * from './friends';
 export { truckPartSvg } from './truck-parts';
 export * from './board';
+export { placeArt, placePictureSvg, PLACE_PICTURE } from './places';
 export * from './arrival';
 export * from './slots';
 export * from './icons';

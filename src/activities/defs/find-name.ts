@@ -5,6 +5,7 @@
  *   build   the name is put together, letter by letter
  *   bolt    a bolt at each end holds the plate on the big truck
  *   paint   the bumper gets a colour, which the truck keeps from then on
+ *   frame   from level 4 on: a frame of the player's own for the plate
  * Then the lamps come on and the name is read along, letter by letter.
  *
  * Names of any length work: letters come in trays of four (planLetters). The
@@ -19,12 +20,13 @@ import type { DyeColor, TruckKind } from '../../core/types';
 import { nameOf, rides, state } from '../../state';
 import { bounce, popIn } from '../../ui/fx';
 import { PLATE_BODIES, PLATE_CAR, plateCarSvg, plateFontSize, plateNameFor, planPlates } from '../draw-jojo-a';
-import { bigPlateSvg, letterTileSvg, PLATE, plateLetterSize, plateSlot, truckFrontSvg } from '../draw-two';
+import { bigPlateSvg, FRAME_SHELF, letterTileSvg, plateFrameSvg, PLATE, plateLetterSize, plateSlot, truckFrontSvg } from '../draw-two';
 import { fitParts, makeFastener, makePart, makeRegion, makeSwatch, paintRegions, workAll } from '../hands';
 import { TOOL_PICTURES } from '../hands-art';
 import { box, choice, chooseOne, GAP, PLAY, row, type ActivityCtx, type ActivityDef, type Point } from '../kit';
 import { planLetters } from '../plan-two';
 import { openMaking, project } from '../project';
+import { pickOneOf } from '../together-parts';
 import { gift, glide, sided, toss } from '../two';
 
 /** Vehicle width in units; the row of three fills the space between the corner portraits. */
@@ -63,12 +65,13 @@ const def: ActivityDef = {
     face.style.opacity = '0';
     rig.append(face);
     // On the bumper, in the truck's own box.
-    const onBumper = { x: plateAt.x - frontAt.x, y: 139 };
+    const onBumper = { x: plateAt.x - frontAt.x, y: ctx.making >= 4 ? 147 : 139 };
     const holder = box(rig, { ...onBumper, w: PLATE.w, h: PLATE.h });
     holder.style.opacity = '0';
     const up = plateAt.y - (frontAt.y + onBumper.y);
+    let frame = '';
     const drawPlate = (o: { now?: number | null; lit?: number; gold?: boolean } = {}): void => {
-      holder.innerHTML = bigPlateSvg(name, { filled, ghosts: ctx.level < 3, ...o });
+      holder.innerHTML = bigPlateSvg(name, { filled, ghosts: ctx.level < 3, ...o }) + (frame ? `<div class="two-frame">${frame}</div>` : '');
     };
     const bodyDye = build.body?.fabric.color ?? RIDE_DYE[rides().p2];
     const paintBody = { main: DYE[bodyDye], light: dyeLight(bodyDye), deep: dyeDeep(bodyDye) };
@@ -179,6 +182,26 @@ const def: ActivityDef = {
           await scope.wait(300);
         },
       },
+      ...(ctx.making >= 4
+        ? [
+            {
+              id: 'frame',
+              caption: 'act_find_name_frame',
+              icon: plateFrameSvg('stars'),
+              async run() {
+                const three = rng.sample(ctx.supplies(FRAME_SHELF), 3);
+                const spots = row(PLAY, 3, 118, 24, 262, 84);
+                const to = { x: plateAt.x - 13, y: plateAt.y - 13, w: PLATE.w + 26, h: PLATE.h + 31 };
+                const got = await pickOneOf(ctx, three.map((f, i) => ({ rect: spots[i], markup: plateFrameSvg(f), to })));
+                frame = plateFrameSvg(three[got.index]);
+                drawPlate();
+                ctx.somethingNew(FRAME_SHELF, three[got.index], holder);
+                void bounce(holder.firstElementChild as SVGElement, scope, 0.3);
+                await scope.wait(500);
+              },
+            },
+          ]
+        : []),
       {
         id: 'bolt',
         caption: 'tighten_bolts',

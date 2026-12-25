@@ -10,7 +10,8 @@
  *
  * Every plank gets a paint of hers, and at the end she hangs something pretty
  * over the bridge. Then everybody crosses to the place she picked, where a
- * friend waits, and the bridge is kept: it stands over the pond on the board.
+ * friend waits. Grown up, there is water below to fill with ducks and lilies
+ * first. The bridge is kept: it stands over the pond on the board.
  *
  * Sight words from level 2: the cloud shows the word for a moment and then
  * rests it (a small star in its place), after the opening sweep of the hand.
@@ -22,15 +23,19 @@ import { animate, EASE, motion } from '../../core/anim';
 import { fabric, piece } from '../../core/creations';
 import { el, U } from '../../core/dom';
 import { onTap } from '../../core/input';
-import type { DyeColor, Fabric, HomePiece, PatternKind } from '../../core/types';
-import { BRIDGE_TOPS, bridgeTopIcon, bridgeTopSvg, type BridgeTop } from '../draw-bridge';
+import { COLOURS, PATTERNS_SHELF, shelf } from '../../core/supplies';
+import type { DyeColor, Fabric, HomePiece } from '../../core/types';
+import { TOP_SHELF, bridgeTopIcon, bridgeTopSvg, type BridgeTop } from '../draw-bridge';
 import { characterSvg } from '../../ui/character';
+import { sideOf } from '../../state';
 import { bounce, popIn } from '../../ui/fx';
 import { BRIDGE, plankSvg, restingStarSvg, type WordRound } from '../draw-lina-a';
-import { cloudCardSvg, FRIENDS, friendSvg, GAP3, glyphSvg, laidPlankSvg, letterPlankSvg, PLACES, placeSvg, slotPlankSvg, slotX, streamSceneSvg } from '../draw-one';
+import { cloudCardSvg, FRIENDS, friendSvg, GAP3, glyphSvg, laidPlankSvg, letterPlankSvg, PLACE_SHELF, placeSvg, slotPlankSvg, slotX, streamSceneSvg } from '../draw-one';
+import { waterSvg, type WaterThing } from '../draw-one-more';
 import { box, choice, PLAY, progressed, row, stepAside, type ActivityCtx, type ActivityDef, type ActivityOutcome } from '../kit';
 import { flyIn, makeAsk, pickOne, pictureBox, sheet, type Sheet } from '../one';
 import { bridgeJobs, planBridgeStop, planBuildStop, type BuildRound } from '../plan-one';
+import { strew } from '../one-more';
 import { project, type Step } from '../project';
 
 const PLANK = { w: 120, h: 82, y: 282 };
@@ -46,8 +51,9 @@ const UNI_W = 78;
 const UNI_X = 146;
 const GROUND = BRIDGE.pathY + BRIDGE.pathH - 12;
 const PASSENGER = 50;
-const COLOURS: readonly DyeColor[] = ['red', 'orange', 'yellow', 'green', 'aqua', 'blue', 'purple', 'pink'];
-const PATTERNS: readonly PatternKind[] = ['stripes', 'dots', 'stars', 'hearts', 'waves', 'flowers', 'zigzag'];
+/** Plank paints: everything on the shelf but wood itself. */
+const BRIGHT: readonly DyeColor[] = ['red', 'orange', 'yellow', 'green', 'aqua', 'blue', 'purple', 'pink'];
+const WATER_SHELF = shelf<WaterThing>('water', [{ id: 'lily' }, { id: 'duck' }, { id: 'boat' }, { id: 'fish', level: 5, trips: 7 }, { id: 'swan', level: 5, trips: 9 }]);
 
 const def: ActivityDef = {
   id: 'word-bridge',
@@ -62,8 +68,9 @@ const def: ActivityDef = {
     if (jobs.length === 0) return;
     const job = ctx.draw(jobs);
     const ask = makeAsk(ctx);
-    const places = rng.sample(PLACES, 3);
+    const places = rng.sample(ctx.supplies(PLACE_SHELF), 3);
     const friend = rng.pick(FRIENDS);
+    const left = !ctx.actor || sideOf(ctx.actor) === 'left';
 
     box(root, { x: 0, y: 0, w: 694, h: 390 }, 'one-stream', streamSceneSvg());
     const slots = [0, 1, 2].map((i) => box(root, { x: slotX(i), y: LAID.y, w: LAID.w, h: LAID.h }, 'one-slot', slotPlankSvg()));
@@ -109,8 +116,8 @@ const def: ActivityDef = {
       const s = sheet(ctx);
       ctx.caption('word_bridge_paint');
       ctx.focus({ x: slotX(i) + 40, y: LAID.y + 16 });
-      const colours = rng.sample<DyeColor>(COLOURS.filter((c) => !paints.some((p) => p.color === c)), 3);
-      const offer = colours.map((c, k) => fabric(c, k === 0 ? {} : { pattern: rng.pick(PATTERNS), accent: c === 'yellow' ? 'pink' : 'white' }));
+      const colours = rng.sample<DyeColor>([...new Set([...BRIGHT, ...ctx.supplies(COLOURS).filter((c) => c === 'gold' || c === 'silver')])].filter((c) => !paints.some((p) => p.color === c)), 3);
+      const offer = colours.map((c, k) => fabric(c, k === 0 ? {} : { pattern: rng.pick(ctx.supplies(PATTERNS_SHELF).filter((p) => p !== 'plain')), accent: c === 'yellow' ? 'pink' : 'white' }));
       const wear = (f: Fabric): void => {
         paints[i] = f;
         laid[i].innerHTML = laidPlankSvg(words[i], f);
@@ -188,7 +195,7 @@ const def: ActivityDef = {
         const s = sheet(ctx);
         const over = box(root, { x: GAP3.x - 12, y: LAID.y - 58, w: GAP3.w + 24, h: 66 }, 'one-over');
         root.insertBefore(over, uni);
-        const tops = rng.shuffle(BRIDGE_TOPS);
+        const tops = rng.sample(ctx.supplies(TOP_SHELF), 3);
         const i = await pickOne(ctx, s.el, row(PLAY, 3, 104, 42, 262), tops.map(bridgeTopIcon), (k) => {
           over.innerHTML = bridgeTopSvg(tops[k]);
           void popIn(over, scope);
@@ -200,6 +207,28 @@ const def: ActivityDef = {
         await s.leave();
       },
     });
+    if (ctx.making >= 4) {
+      steps.push({
+        id: 'water',
+        caption: 'act_word_bridge_water',
+        icon: waterSvg('duck'),
+        async run() {
+          const kinds = rng.sample(ctx.supplies(WATER_SHELF), 3);
+          const layer = box(root, { x: 0, y: 0, w: 694, h: 390 }, 'one-strewn');
+          root.insertBefore(layer, uni);
+          await strew(ctx, layer, {
+            // Clear of the done button, which comes on her own side.
+            rect: { x: left ? 264 : 226, y: BRIDGE.pathY - 20, w: 204, h: 80 },
+            area: [[GAP3.x + 14, 252], [GAP3.x + GAP3.w - 14, 252], [GAP3.x + GAP3.w - 18, 262], [GAP3.x + 18, 262]],
+            things: kinds.map(waterSvg),
+            size: 38,
+            least: 3,
+            most: 6,
+            onReady: (tiles) => tiles.forEach((t, i) => ctx.somethingNew(WATER_SHELF, kinds[i], t)),
+          });
+        },
+      });
+    }
     const made = (): HomePiece[] => [
       ...[0, 1, 2].map((i): HomePiece => ({ id: `bridge.${i + 1}`, by: 'p1', ...piece('plank', paints[i] ?? fabric('pink')) })),
       { id: 'bridge.top', by: 'p1', ...piece(top, fabric('gold')) },
@@ -272,6 +301,8 @@ const def: ActivityDef = {
     await project(ctx, steps, { strip: { x: 6, y: 116, w: 210, h: 40 } });
 
     // Everybody goes over together.
+    const strip = root.querySelector('.act-steps');
+    if (strip) void animate(strip, [{ opacity: 1 }, { opacity: 0 }], { duration: 300 }, scope);
     ctx.caption('off_we_go');
     audio.sfx('go');
     await Promise.all(crossing.map((node, i) => cross(ctx, node, i)));

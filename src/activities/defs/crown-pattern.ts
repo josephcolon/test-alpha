@@ -5,14 +5,16 @@
  * all the way round, so the pattern is hers and she sees it grow. She picks
  * the crown's colour with the unicorn trying it on, and it is worn from then
  * on. Gems differ by shape as well as colour. The rounds are planned in
- * `plan-one.ts` and `draw-lina-b.ts` (pure, unit tested).
+ * `plan-one.ts` and `draw-lina-b.ts` (pure, unit tested). Grown up, there are more
+ * gems in the box, crowns of finer stuff, and something for the neck to match.
  */
 import { audio } from '../../audio';
 import { garmentSvg } from '../../art/wear';
 import { animate, EASE_OUT, motion } from '../../core/anim';
 import { fabric, piece } from '../../core/creations';
 import { U } from '../../core/dom';
-import type { DyeColor, Piece } from '../../core/types';
+import { COLOURS, PATTERNS_SHELF, TEXTURES_SHELF } from '../../core/supplies';
+import type { DyeColor, Outfit, Piece } from '../../core/types';
 import { sideOf } from '../../state';
 import { popIn, press } from '../../ui/fx';
 import { CROWN, emptySocketSvg, GEM_KINDS, patternCrownSvg, patternGemSvg, socketX, type GemKind, type PatternRound } from '../draw-lina-b';
@@ -20,7 +22,8 @@ import { ownCrownSvg } from '../draw-one';
 import { makeRegion, makeSwatch, paintRegions } from '../hands';
 import { box, choice, PLAY, progressed, row, stepAside, type ActivityCtx, type ActivityDef } from '../kit';
 import { flyIn, makeAsk, pickOne, prance, sheet, unicorn, wearInCorner } from '../one';
-import { GEM_DYE, planCrownStop, planOwnGems, repeatUnit } from '../plan-one';
+import { tryOn } from '../one-more';
+import { GEM_DYE, GEM_SHELF, planCrownStop, planOwnGems, repeatUnit } from '../plan-one';
 import { openMaking, project } from '../project';
 
 const CROWN_Y = 125;
@@ -43,8 +46,10 @@ const def: ActivityDef = {
 
   async run(ctx) {
     const { scope, rng } = ctx;
-    const rounds = planCrownStop(ctx.level, ctx.curriculum.playerOne.math.patterns, rng);
-    const offered = planOwnGems(rng);
+    const rounds = planCrownStop(ctx.level, ctx.curriculum.playerOne.math.patterns, rng, ctx.supplies(GEM_SHELF));
+    const more = ctx.making >= 4;
+    const offered = planOwnGems(rng, ctx.supplies(GEM_SHELF), more ? 4 : 3);
+    let neck: Piece | null = null;
     const ask = makeAsk(ctx);
     let unit: GemKind[] = [offered[0], offered[1], offered[0]];
     let crown: Piece = piece('crown', fabric('gold'));
@@ -152,9 +157,14 @@ const def: ActivityDef = {
               },
             };
           });
-          const x1 = left ? 262 : 140;
-          const swatches = offered.map((kind, i) => ({ el: makeSwatch(s.el, { x: x1 + i * 104, y: 280, w: 84, h: 84 }, patternGemSvg(kind)), value: kind }));
-          const making = openMaking(ctx, { ready: () => painter.full(), next: () => painter.next() });
+          const pitch = more ? 98 : 104;
+          const x1 = more ? (left ? 142 : 160) : left ? 262 : 140;
+          const swatches = offered.map((kind, i) => ({ el: makeSwatch(s.el, { x: x1 + i * pitch, y: 280, w: more ? 80 : 84, h: more ? 80 : 84 }, patternGemSvg(kind)), value: kind }));
+          swatches.forEach((w) => ctx.somethingNew(GEM_SHELF, w.value, w.el));
+          // Four gems take the whole row, so the done button comes at the side.
+          const strip = more ? ctx.root.querySelector('.act-steps') : null;
+          if (strip) void animate(strip, [{ opacity: 1 }, { opacity: 0 }], { duration: 300 }, scope);
+          const making = openMaking(ctx, { ready: () => painter.full(), next: () => painter.next(), ...(more ? { doneAt: { x: left ? 66 : 628, y: 196 } } : {}) });
           /** Until she takes a gem herself, the next one comes into her hand by itself: a pattern, not six the same. */
           let own = false;
           const painter = paintRegions<GemKind>(ctx, making.scope, making.touch, {
@@ -165,6 +175,7 @@ const def: ActivityDef = {
           });
           for (const w of swatches) making.scope.listen(w.el, 'pointerdown', () => (own = true));
           await making.finished;
+          if (strip) void animate(strip, [{ opacity: 0 }, { opacity: 1 }], { duration: 300 }, scope);
           unit = chosen.map((c, i) => c ?? offered[i % 2]);
           // Read it once together, all the way round.
           const all = [...regions.map((r) => r.el.firstElementChild), ...echoes];
@@ -183,8 +194,10 @@ const def: ActivityDef = {
         async run() {
           const s = sheet(ctx);
           const gems = repeatUnit(unit).map((g) => GEM_DYE[g]);
-          const colours = ['gold' as DyeColor, ...rng.sample<DyeColor>(['silver', 'pink', 'aqua', 'purple', 'red'], 2)];
-          const options = colours.map((c): Piece => ({ ...piece('crown', fabric(c, { texture: 'satin', accent: gems[0] })), gems }));
+          const colours = ['gold' as DyeColor, ...rng.sample<DyeColor>(['silver', 'pink', 'aqua', 'purple', 'red', ...(more ? (['blue', 'green', 'orange'] as const) : [])], 2)];
+          const patterns = rng.sample(ctx.supplies(PATTERNS_SHELF).filter((p) => p !== 'plain'), 3);
+          const textures = rng.sample(ctx.supplies(TEXTURES_SHELF).filter((t) => t !== 'cotton'), 3);
+          const options = colours.map((c, i): Piece => ({ ...piece('crown', fabric(c, { texture: more ? textures[i] : 'satin', pattern: more && i > 0 ? patterns[i] : 'plain', accent: c === gems[0] || (more && i > 0) ? 'white' : gems[0] })), gems }));
           crown = options[0];
           // She tries it on herself: the small one in the corner has gone on stage.
           void stepAside(ctx);
@@ -198,10 +211,25 @@ const def: ActivityDef = {
           ctx.caption('sound_gems_wear');
           wearInCorner(ctx, { hat: crown });
           await prance(ctx, model);
+          if (more) await s.leave();
         },
       },
+      ...(more
+        ? [{
+            id: 'match',
+            caption: 'act_sound_gems_match',
+            icon: garmentSvg('neck', piece('scarf', fabric('purple'))),
+            async run() {
+              const from = rng.sample([...new Set([crown.fabric.color, ...unit.map((g) => GEM_DYE[g]), ...ctx.supplies(COLOURS)])].filter((c) => c !== 'white').slice(0, 4), 3);
+              const styles = rng.sample(['scarf', 'bow', 'shells', 'necklace'], 3);
+              const patterns = rng.sample(ctx.supplies(PATTERNS_SHELF), 3);
+              neck = await tryOn(ctx, 'neck', styles.map((style, i) => piece(style, fabric(from[i], { pattern: patterns[i], accent: 'white' }))), { hat: crown }, undefined, true);
+            },
+          }]
+        : []),
     ]);
-    return { creations: { outfit: { hat: crown } } };
+    const outfit: Partial<Outfit> = neck ? { hat: crown, neck } : { hat: crown };
+    return { creations: { outfit } };
   },
 };
 

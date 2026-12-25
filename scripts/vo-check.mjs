@@ -2,7 +2,7 @@
  * npm run vo:check
  * Checks the voice script and the recorded clips. Plain node, no dependencies.
  *
- *  - validates src/content/voice-lines.json
+ *  - validates src/content/voice-lines.json and each lane's src/content/voice/<lane>.json
  *  - lists lines whose clip has not been recorded yet (fine: they are skipped in the game)
  *  - lists clips in public/audio/vo that match no line ("unused")
  *  - warns when VOICE_LINES.md is out of date
@@ -13,8 +13,9 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { CLIP_DIR, readLines, renderScript, SCRIPT_PATH } from './vo-script.mjs';
 
 const MIN_LINES = 45;
-const MAX_LINES = 160;
-const MAX_WORDS = 8;
+const MAX_LINES = 420;
+/** Every line is also a caption, and a caption holds six. */
+const MAX_WORDS = 6;
 const NUMBERS = ['one', 'two', 'three', 'four', 'five'];
 const NAMES = ['Lina', 'Jojo'];
 
@@ -23,7 +24,7 @@ const words = (text) => text.trim().split(/\s+/).filter(Boolean).length;
 /** Returns a list of problems; empty when the file is sound. */
 export function validate(lines) {
   const errors = [];
-  if (!Array.isArray(lines)) return ['voice-lines.json must be an array'];
+  if (!Array.isArray(lines)) return ['the voice lines must be an array'];
   if (lines.length < MIN_LINES || lines.length > MAX_LINES) {
     errors.push(`expected ${MIN_LINES}-${MAX_LINES} lines, found ${lines.length}`);
   }
@@ -54,7 +55,7 @@ function main() {
   try {
     lines = readLines();
   } catch (err) {
-    console.error(`voice-lines.json could not be read: ${err.message}`);
+    console.error(`The voice lines could not be read: ${err.message}`);
     process.exit(1);
   }
 
@@ -110,7 +111,7 @@ function main() {
     for (const f of unused) console.error(`  ${f}`);
   }
   if (errors.length > 0) {
-    console.error(`\nProblems in voice-lines.json or the clips (${errors.length}):`);
+    console.error(`\nProblems in the voice lines or the clips (${errors.length}):`);
     for (const e of errors) console.error(`  ${e}`);
   }
 

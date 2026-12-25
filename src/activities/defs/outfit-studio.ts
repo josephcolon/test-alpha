@@ -5,6 +5,7 @@
  *   paint   every part gets a colour
  *   cloth   patterns, velvet and satin and wool, and the prints she made herself
  *   trim    ribbons, lace, stars, gems, crowns and bows
+ *   stage   from level 4: where the show will be
  * Then a twirl, or a walk down the rug. Nothing is ever judged. The unicorn
  * wears its outfit on the road; a friend keeps hers for the next visit.
  */
@@ -22,11 +23,14 @@ import { popIn } from '../../ui/fx';
 import type { Rect } from '../../world/layout';
 import { stickerSvg } from '../draw';
 import { STEP_PICTURES } from '../draw-studio';
+import { starPicSvg } from '../draw-one';
+import { sceneCardSvg, sceneSvg, type SceneKind } from '../draw-one-more';
+import { shelf } from '../../core/supplies';
 import { box, choice, pickAny, PLAY, row, type ActivityCtx, type ActivityDef, type ActivityOutcome, type Point } from '../kit';
 import { project, type Step } from '../project';
 import { dressTable, FIGURE, handOver, holdMirror, mx, openStudio, parade, showRug, STRIP, twirl, type TablePart } from '../studio';
 import {
-  clothPiece, clothShelf, paintPiece, paintShelf, plainOutfit, slotOf, trimOf, trimShelf, UNICORN_PARTS, UNICORN_SETS, wearable,
+  clothPiece, clothShelf, paintPiece, paintShelf, plainOutfit, slotOf, trimOf, SET_SHELF, trimShelf, UNICORN_PARTS, wearable,
   type ClothItem, type TrimItem, type UnicornPart,
 } from '../studio-plan';
 
@@ -78,6 +82,8 @@ async function choose(ctx: ActivityCtx, pictures: readonly string[], h: number):
   for (const c of cards) c.remove();
   return Math.max(0, i);
 }
+
+const SCENES = shelf<SceneKind>('scene', [{ id: 'garden' }, { id: 'theatre' }, { id: 'seaside' }, { id: 'moonlight', level: 5, trips: 7 }, { id: 'castle', level: 5, trips: 9 }]);
 
 const def: ActivityDef = {
   id: 'outfit-studio',
@@ -152,7 +158,7 @@ const def: ActivityDef = {
         async run() {
           if (who === 'unicorn') {
             const last = kept.looks[kept.looks.length - 1];
-            const sets = rng.sample(Object.keys(UNICORN_SETS), 3).map(plainOutfit);
+            const sets = rng.sample(ctx.supplies(SET_SHELF), 3).map(plainOutfit);
             // Something she made before can be worn, and changed, again.
             if (wearable(last)) sets[rng.int(0, 2)] = last;
             outfit = sets[await choose(ctx, sets.map((o) => characterSvg('p1', { decor: tripDecor(), outfit: o })), 150)];
@@ -229,6 +235,27 @@ const def: ActivityDef = {
         },
       },
     ];
+    if (ctx.level >= 4) {
+      // Where shall the show be? The room itself turns into it.
+      const scenes = rng.sample(ctx.supplies(SCENES), 3);
+      steps.push({
+        id: 'stage',
+        caption: 'act_outfit_studio_stage',
+        icon: starPicSvg('yellow'),
+        async run() {
+          if (figure) void animate(figure, [{ opacity: 1 }, { opacity: 0 }], { duration: 320 }, scope);
+          const scene = scenes[await choose(ctx, scenes.map(sceneCardSvg), 120)];
+          const room = root.parentElement?.querySelector('.studio-room');
+          if (room) {
+            const place = el('div', { class: 'stage-fill act-backdrop studio-room one-scene' });
+            place.innerHTML = sceneSvg(scene);
+            root.before(place);
+            void animate(place, [{ opacity: 0 }, { opacity: 1 }], { duration: 600 }, scope);
+          }
+          if (figure && who !== 'unicorn') await animate(figure, [{ opacity: 0 }, { opacity: 1 }], { duration: 400 }, scope);
+        },
+      });
+    }
     await project(ctx, steps, {
       strip: mx(ctx, STRIP),
       draft: {

@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { makeRng } from '../../src/core/rng';
-import type { PlayerId, RideStyle, TripPlan } from '../../src/core/types';
+import { PLACE_IDS, type PlaceId, type PlayerId, type RideStyle, type TripPlan } from '../../src/core/types';
 import {
   MAX_ROLLS,
   MAX_SPACES,
   MIN_ROLLS,
   MIN_SPACES,
+  OVERDUE_AFTER,
   STAR_COUNT,
   drawRoll,
   isWeekend,
@@ -17,9 +18,11 @@ import {
   rollerAt,
   simulate,
   starOwners,
+  type ActivityPools,
 } from '../../src/engine';
+import { proposePlace, visit } from '../../src/world/places';
 import { activityPools } from '../e2e/matrix';
-import { PLAYER_IDS, POOLS, RIDERS, STYLES, deepFreeze, handPlan, makePlan, planInput, progress, roll, settings, viaJson } from './helpers';
+import { PLAYER_IDS, POOLS, RIDERS, STYLES, deepFreeze, handPlan, makePlan, planInput, progress, roll, settings, star, viaJson } from './helpers';
 
 const SEEDS = 2000;
 
@@ -29,18 +32,18 @@ function check(ok: boolean, what: string, plan: TripPlan): asserts ok {
 }
 
 /** Everything that must hold for any plan, whatever the style or riders. */
-function checkPlan(plan: TripPlan): void {
+function checkPlan(plan: TripPlan, pools: Required<ActivityPools> = POOLS, recent: Record<PlayerId, string[]> = { p1: [], p2: [] }): void {
   check(Number.isInteger(plan.spaces) && plan.spaces >= MIN_SPACES && plan.spaces <= MAX_SPACES, 'spaces out of range', plan);
 
-  // Stars: five, in order, clear of the start and of each other, the last close to home.
+  // Stars: six, in order, clear of the start and of each other, the last close to home.
   const at = plan.stars.map((s) => s.space);
-  check(at.length === STAR_COUNT, 'not five stars', plan);
+  check(at.length === STAR_COUNT, 'not six stars', plan);
   check(at.every(Number.isInteger), 'star off the grid', plan);
   check(at[0] >= 3, 'first star too close to the start', plan);
   for (let i = 1; i < at.length; i++) check(at[i] - at[i - 1] >= 3, 'stars crowded', plan);
-  check(at[4] === plan.spaces - 3 || at[4] === plan.spaces - 2, 'last star not close to home', plan);
+  check(at[5] === plan.spaces - 3 || at[5] === plan.spaces - 2, 'last star not close to home', plan);
   // Roughly even: no star strays more than three spaces from its even share of the road.
-  for (let i = 0; i < 4; i++) check(Math.abs(at[i] - ((i + 1) * at[4]) / 5) <= 3, 'stars unevenly spread', plan);
+  for (let i = 0; i < 5; i++) check(Math.abs(at[i] - ((i + 1) * at[5]) / 6) <= 3, 'stars unevenly spread', plan);
 
   // Rolls: the right number, legal values, alternating players (or all the rider's).
   check(plan.rolls.length >= MIN_ROLLS && plan.rolls.length <= MAX_ROLLS, `takes ${plan.rolls.length} rolls`, plan);
@@ -76,23 +79,24 @@ function checkPlan(plan: TripPlan): void {
     check(Number.isInteger(s.seed) && s.seed >= 0 && s.seed <= 0xffffffff, 'bad star seed', plan);
   });
   check(new Set(plan.stars.map((s) => s.seed)).size === STAR_COUNT, 'stars share a seed', plan);
-  check(plan.stars[4].activityId === 'breath' && plan.stars[4].kind === 'both', 'fifth star is not the shared one', plan);
+  check(plan.stars[5].activityId === 'breath' && plan.stars[5].kind === 'both', 'the last star is not the breath', plan);
+  check(pools.together.includes(plan.stars[4].activityId) && plan.stars[4].kind === 'both', 'the fifth star is not a game done together', plan);
 
   // Style mix, and activities drawn from the right pool.
   const four = plan.stars.slice(0, 4);
   for (const s of four) {
     const owner = s.owner as PlayerId;
     check(s.kind === 'learning' || s.kind === 'delight', 'bad kind', plan);
-    check(POOLS[owner][s.kind as 'learning' | 'delight'].includes(s.activityId), 'activity from the wrong pool', plan);
+    check(pools[owner][s.kind as 'learning' | 'delight'].includes(s.activityId), 'activity from the wrong pool', plan);
   }
   const kinds = four.map((s) => s.kind);
   // Cozy is delights, and the learning stops that are making first.
-  if (plan.style === 'cozy') check(four.every((s) => s.kind === 'delight' || POOLS.cozy[s.owner as PlayerId].includes(s.activityId)), 'cozy opened a questions stop', plan);
-  // Everybody finds one of the stops they look forward to.
+  if (plan.style === 'cozy') check(four.every((s) => s.kind === 'delight' || pools.cozy[s.owner as PlayerId].includes(s.activityId)), 'cozy opened a questions stop', plan);
+  // Everybody finds one of the stops they look forward to, or one that was left out for long.
   for (const p of PLAYER_IDS) {
     const mine = four.filter((s) => s.owner === p).map((s) => s.activityId);
-    const liked = [...POOLS.favourites[p], ...(plan.style === 'school' ? POOLS.nearFavourites[p] : [])];
-    check(mine.length === 0 || mine.some((id) => liked.includes(id)), `no favourite for ${p}`, plan);
+    const liked = [...pools.favourites[p], ...(plan.style === 'school' ? pools.nearFavourites[p] : [])];
+    check(mine.length === 0 || mine.some((id) => liked.includes(id) || (recent[p].length >= OVERDUE_AFTER && !recent[p].includes(id))), `no favourite for ${p}`, plan);
   }
   if (plan.style === 'school') check(kinds.every((k) => k === 'learning'), 'school is learning only', plan);
   if (plan.style === 'mixed') {
@@ -122,8 +126,8 @@ describe('planTrip: every seed, style, rider and first roller', () => {
             spaces.add(plan.spaces);
           }
           // The whole range of trip lengths and road lengths turns up.
-          expect([...spaces].sort()).toEqual([22, 23, 24, 25, 26]);
-          expect([...lengths].sort((a, b) => a - b)).toEqual([9, 10, 11, 12]);
+          expect([...spaces].sort()).toEqual([24, 25, 26, 27]);
+          expect([...lengths].sort((a, b) => a - b)).toEqual([10, 11, 12, 13]);
         });
       }
     }
@@ -166,7 +170,7 @@ describe('planTrip: determinism', () => {
   it('each star gets its own seed, different from trip to trip', () => {
     const a = makePlan({ seed: 1 }).stars.map((s) => s.seed);
     const b = makePlan({ seed: 2 }).stars.map((s) => s.seed);
-    expect(new Set([...a, ...b]).size).toBe(10);
+    expect(new Set([...a, ...b]).size).toBe(12);
   });
 });
 
@@ -193,15 +197,15 @@ describe('start place and weekend', () => {
 });
 
 describe('star owners', () => {
-  it('a normal trip goes p2, p1, p2, p1, both', () => {
-    expect(starOwners(null)).toEqual(['p2', 'p1', 'p2', 'p1', 'both']);
+  it('a normal trip goes p2, p1, p2, p1, both, both', () => {
+    expect(starOwners(null)).toEqual(['p2', 'p1', 'p2', 'p1', 'both', 'both']);
   });
-  it('a solo ride gives all five to the rider', () => {
-    expect(starOwners('p1')).toEqual(['p1', 'p1', 'p1', 'p1', 'p1']);
-    expect(starOwners('p2')).toEqual(['p2', 'p2', 'p2', 'p2', 'p2']);
+  it('a solo ride gives all six to the rider', () => {
+    expect(starOwners('p1')).toEqual(['p1', 'p1', 'p1', 'p1', 'p1', 'p1']);
+    expect(starOwners('p2')).toEqual(['p2', 'p2', 'p2', 'p2', 'p2', 'p2']);
   });
   it('the first roller does not change the owner order', () => {
-    expect(makePlan({ firstRoller: 'p1' }).stars.map((s) => s.owner)).toEqual(['p2', 'p1', 'p2', 'p1', 'both']);
+    expect(makePlan({ firstRoller: 'p1' }).stars.map((s) => s.owner)).toEqual(['p2', 'p1', 'p2', 'p1', 'both', 'both']);
   });
 });
 
@@ -212,8 +216,8 @@ describe('star placement', () => {
       for (let seed = 0; seed < 500; seed++) {
         const at = placeStars(spaces, makeRng(seed));
         expect(at[0]).toBeGreaterThanOrEqual(3);
-        for (let i = 1; i < 5; i++) expect(at[i] - at[i - 1]).toBeGreaterThanOrEqual(3);
-        expect([spaces - 3, spaces - 2]).toContain(at[4]);
+        for (let i = 1; i < 6; i++) expect(at[i] - at[i - 1]).toBeGreaterThanOrEqual(3);
+        expect([spaces - 3, spaces - 2]).toContain(at[5]);
         seen.add(at.join());
       }
       expect(seen.size).toBeGreaterThan(10); // a little jitter
@@ -238,10 +242,11 @@ describe('ride style mix', () => {
     }
   });
 
-  it('the fifth star is the shared one in every style, also alone', () => {
+  it('a game done together, then the breath, in every style, also alone', () => {
     for (const style of STYLES) {
       for (const [, solo] of RIDERS) {
-        const last = makePlan({ style, solo }).stars[4];
+        const [together, last] = makePlan({ style, solo }).stars.slice(4);
+        expect(together).toMatchObject({ activityId: 'garland', kind: 'both', owner: solo ?? 'both' });
         expect(last).toMatchObject({ activityId: 'breath', kind: 'both', owner: solo ?? 'both' });
       }
     }
@@ -328,15 +333,15 @@ describe('variety from trip to trip', () => {
     const out: string[][] = [];
     for (let t = 0; t < trips; t++) {
       const plan = makePlan({ seed: seed * 1000 + t, style, firstRoller: t % 2 ? 'p1' : 'p2', recent: p.recent });
-      checkPlan(plan);
+      checkPlan(plan, POOLS, p.recent);
       out.push(plan.stars.slice(0, 4).map((x) => x.activityId));
-      for (const x of plan.stars) for (const who of x.owner === 'both' ? PLAYER_IDS : [x.owner]) p = recordActivity(p, settings(), who, x.activityId, x.kind, false);
+      for (const x of plan.stars) p = recordActivity(p, settings(), x.owner, x.activityId, x.kind, false);
     }
     return out;
   };
   const RUNS = 200;
 
-  it.each(STYLES)('%s: a favourite for each player on every one of 2400 trips', (style) => {
+  it.each(STYLES)('%s: a favourite (or something long left out) for each player on every one of 2400 trips', (style) => {
     // checkPlan holds the promise; this plays it through real histories.
     for (let r = 0; r < RUNS; r++) run(style, r, 12);
   });
@@ -386,19 +391,19 @@ describe('pool fallbacks', () => {
     }
   });
 
-  it('with both pools empty the star is the shared activity', () => {
+  it('with both pools empty the star is a game done together', () => {
     const none = { ...POOLS, p2: { learning: [], delight: [] } };
     for (const style of STYLES) {
       const plan = makePlan({ style, pools: none });
-      for (const i of [0, 2]) expect(plan.stars[i]).toMatchObject({ owner: 'p2', activityId: 'breath', kind: 'both' });
+      for (const i of [0, 2]) expect(plan.stars[i]).toMatchObject({ owner: 'p2', activityId: 'garland', kind: 'both' });
       expect(plan.stars[1].owner).toBe('p1');
       expect(plan.stars[1].kind).not.toBe('both');
     }
   });
 
-  it('the shared activity is the first of the both pool', () => {
+  it('the last stop is the first of the both pool', () => {
     const plan = makePlan({ pools: { ...POOLS, both: ['lantern', 'breath'] } });
-    expect(plan.stars[4].activityId).toBe('lantern');
+    expect(plan.stars[5].activityId).toBe('lantern');
   });
 
   it('fallbacks still make a sound trip', () => {
@@ -464,12 +469,12 @@ describe('rolls', () => {
     }
   });
 
-  it('a one-player trip has five stops of its own with no two alike', () => {
+  it('a one-player trip has six stops with no two alike', () => {
     for (const solo of PLAYER_IDS) {
       for (const style of STYLES) {
         for (let seed = 0; seed < 60; seed++) {
           const ids = makePlan({ seed, solo, style }).stars.map((s) => s.activityId);
-          expect(new Set(ids).size).toBe(5);
+          expect(new Set(ids).size).toBe(6);
         }
       }
     }
@@ -482,7 +487,7 @@ describe('rolls', () => {
         const spaces = rng.int(MIN_SPACES, MAX_SPACES);
         const stars = placeStars(spaces, rng).map((space) => ({ space }));
         const rolls = planRolls({ spaces, stars }, firstRoller, rng, 0, solo); // no free attempts at all
-        const plan = handPlan({ spaces, rolls, firstRoller, stars: handPlan().stars.map((s, i) => ({ ...s, space: stars[i].space })) });
+        const plan = handPlan({ spaces, rolls, firstRoller, stars: stars.map((s) => star(s.space)) });
         expect(rolls.length).toBeGreaterThanOrEqual(MIN_ROLLS);
         expect(rolls.length).toBeLessThanOrEqual(MAX_ROLLS);
         expect(simulate(plan)).toMatchObject({ rollsUsed: rolls.length, finalPos: spaces });
@@ -539,8 +544,154 @@ describe('simulate', () => {
   });
 });
 
-describe('the pools these tests use', () => {
-  it('are the pools of the real game', () => {
-    expect(activityPools()).toEqual(POOLS);
+describe('places', () => {
+  /** Two games for each child and one for both that are met only at the farm, and one shared by farm and city. */
+  const FARM = {
+    ...POOLS,
+    p1: { ...POOLS.p1, delight: [...POOLS.p1.delight, 'farm-a', 'farm-b'] },
+    p2: { learning: [...POOLS.p2.learning, 'farm-c'], delight: [...POOLS.p2.delight, 'farm-city'] },
+    together: ['garland', 'farm-both'],
+    places: { 'farm-a': ['farm'], 'farm-b': ['farm'], 'farm-c': ['farm'], 'farm-city': ['farm', 'city'], 'farm-both': ['farm'] } as Record<string, PlaceId[]>,
+  };
+  const ids = (plan: TripPlan, owner: PlayerId): string[] => plan.stars.slice(0, 4).filter((s) => s.owner === owner).map((s) => s.activityId);
+
+  it("every trip gives each child one of the place's own stops, and a favourite", () => {
+    for (const style of STYLES) {
+      for (const [, solo] of RIDERS) {
+        for (let seed = 0; seed < 300; seed++) {
+          const plan = makePlan({ seed, style, solo, pools: FARM, place: 'farm' });
+          for (const p of solo ? [solo] : PLAYER_IDS) {
+            const mine = ids(plan, p);
+            expect(mine.some((id) => FARM.places[id]?.includes('farm')), `${style} ${solo} ${p} ${mine}`).toBe(true);
+            const liked = [...POOLS.favourites[p], ...(style === 'school' ? POOLS.nearFavourites[p] : [])];
+            expect(mine.some((id) => liked.includes(id)), `${style} ${solo} ${p} ${mine}`).toBe(true);
+            expect(new Set(mine).size).toBe(mine.length);
+          }
+        }
+      }
+    }
+  });
+
+  it("a place's own stops are met nowhere else", () => {
+    for (const place of PLACE_IDS) {
+      for (let seed = 0; seed < 200; seed++) {
+        const plan = makePlan({ seed, pools: FARM, place });
+        expect(plan.place).toBe(place);
+        for (const s of plan.stars) expect(FARM.places[s.activityId] ?? [place]).toContain(place);
+      }
+    }
+  });
+
+  it('the special stops of a place take turns too', () => {
+    let p = progress();
+    const met: string[] = [];
+    for (let t = 0; t < 4; t++) {
+      const plan = makePlan({ seed: t, style: 'cozy', place: 'farm', pools: FARM, recent: p.recent, recentTogether: p.recentTogether });
+      met.push(...ids(plan, 'p1').filter((id) => id.startsWith('farm')));
+      for (const s of plan.stars) p = recordActivity(p, settings(), s.owner, s.activityId, s.kind, false);
+    }
+    expect(new Set(met)).toEqual(new Set(['farm-a', 'farm-b']));
+  });
+
+  it("the game done together is not the last one again, and the place's own comes first", () => {
+    for (let seed = 0; seed < 50; seed++) {
+      expect(makePlan({ seed, pools: FARM, place: 'farm' }).stars[4].activityId).toBe('farm-both');
+      expect(makePlan({ seed, pools: FARM, place: 'farm', recentTogether: ['farm-both'] }).stars[4].activityId).toBe('garland');
+      expect(makePlan({ seed, pools: FARM, place: 'snow' }).stars[4].activityId).toBe('garland');
+    }
+  });
+
+  it('a child whose stops all belong elsewhere still has a trip', () => {
+    const pools = { ...POOLS, p1: { learning: [], delight: ['farm-a'] }, places: { 'farm-a': ['farm'] } as Record<string, PlaceId[]> };
+    expect(ids(makePlan({ pools, place: 'snow' }), 'p1')).toEqual(['farm-a', 'farm-a']);
+  });
+
+  it('chooses quickly among very many games', () => {
+    const many = Array.from({ length: 24 }, (_, i) => `g${i}`);
+    const pools = { ...POOLS, p1: { learning: many, delight: many.map((x) => `d${x}`) } };
+    const from = performance.now();
+    for (let seed = 0; seed < 50; seed++) makePlan({ seed, solo: 'p1', style: 'cozy', pools: { ...pools, cozy: { p1: many, p2: [] } } });
+    expect((performance.now() - from) / 50).toBeLessThan(60);
   });
 });
+
+/*
+ * POOLS is a fixed set, so that adding a game never changes the tests above.
+ * The real games, whatever they are today, are held to the same promises here.
+ */
+describe('the pools of the real game', () => {
+  const real = activityPools();
+
+  it('still hold every game these tests use, in its place', () => {
+    for (const p of PLAYER_IDS) {
+      expect(real[p].learning).toEqual(expect.arrayContaining(POOLS[p].learning));
+      expect(real[p].delight).toEqual(expect.arrayContaining(POOLS[p].delight));
+      expect(real.favourites[p]).toEqual(expect.arrayContaining(POOLS.favourites[p]));
+    }
+    expect(real.both).toEqual(['breath']);
+    expect(real.together).toContain('garland');
+  });
+
+  it.each(PLACE_IDS)('make sound trips in %s, with a stop of its own for each child who has one there', (place) => {
+    const special = (id: string): boolean => real.places[id]?.includes(place) ?? false;
+    for (const style of STYLES) {
+      for (const [, solo] of RIDERS) {
+        for (let seed = 0; seed < 150; seed++) {
+          const plan = makePlan({ seed, style, solo, place, pools: real });
+          for (const s of plan.stars) expect(real.places[s.activityId] ?? [place]).toContain(place);
+          for (const p of solo ? [solo] : PLAYER_IDS) {
+            if (![...real[p].learning, ...real[p].delight].some(special)) continue;
+            expect(ids4(plan, p).some(special), `${style} ${solo} ${p}`).toBe(true);
+          }
+        }
+      }
+    }
+  });
+
+  /** `trips` trips in a row, each to the place that glows (or always to `stay`). */
+  const run = (seed: number, trips: number, style: RideStyle, stay?: PlaceId): Array<{ place: PlaceId; ids: string[] }> => {
+    let p = progress();
+    return Array.from({ length: trips }, (_, t) => {
+      const place = stay ?? proposePlace(p.places, p.tripsCompleted);
+      const plan = makePlan({ seed: seed * 1000 + t * 7919, style, place, firstRoller: t % 2 ? 'p1' : 'p2', pools: real, recent: p.recent, recentTogether: p.recentTogether });
+      for (const s of plan.stars) p = recordActivity(p, settings(), s.owner, s.activityId, s.kind, false);
+      p = { ...p, places: visit(p.places, place), tripsCompleted: p.tripsCompleted + 1 };
+      return { place, ids: plan.stars.slice(0, 5).map((s) => s.activityId) };
+    });
+  };
+  const RUNS = 100;
+
+  it('no delight is crowded out: in ten trips from place to place both children meet every one of theirs', () => {
+    const missed: Record<string, number> = {};
+    for (let r = 0; r < RUNS; r++) {
+      const met = new Set(run(r, 10, 'mixed').flatMap((t) => t.ids));
+      for (const id of [...real.p1.delight, ...real.p2.delight]) if (!met.has(id)) missed[id] = (missed[id] ?? 0) + 1;
+    }
+    for (const [id, n] of Object.entries(missed)) expect(n, `${id} was missed in ${n} of ${RUNS} runs`).toBeLessThanOrEqual(RUNS / 10);
+  });
+
+  it.each(STYLES)("%s: every trip holds a stop of the place's own where there is one, and hardly anything comes back on the next", (style) => {
+    let back = 0;
+    for (const stay of [undefined, ...PLACE_IDS])
+      for (let r = 0; r < RUNS / 5; r++) {
+        const trips = run(r, 10, style, stay);
+        for (const { place, ids } of trips) {
+          if (Object.entries(real.places).some(([id, at]) => at.includes(place) && !real.together.includes(id))) expect(ids.some((id) => real.places[id]?.includes(place)), `${place} ${ids}`).toBe(true);
+        }
+        if (!stay) for (let t = 1; t < trips.length; t++) back += trips[t].ids.filter((id) => trips[t - 1].ids.includes(id)).length;
+      }
+    expect(back / (RUNS / 5) / 9).toBeLessThanOrEqual(0.05);
+  });
+
+  it('a family that stays at the farm still meets the dressing-up games', () => {
+    for (let r = 0; r < 40; r++) {
+      const met = run(r, 10, 'mixed', 'farm').flatMap((t) => t.ids);
+      expect(met.filter((id) => id === 'flower-studio').length, `run ${r}`).toBeLessThanOrEqual(5);
+      expect(new Set(met.filter((id) => real.p1.delight.includes(id))).size, `run ${r}`).toBeGreaterThanOrEqual(5);
+    }
+  });
+});
+
+function ids4(plan: TripPlan, owner: PlayerId): string[] {
+  return plan.stars.slice(0, 4).filter((s) => s.owner === owner).map((s) => s.activityId);
+}

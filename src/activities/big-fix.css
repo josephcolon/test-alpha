@@ -1,0 +1,134 @@
+/* Three big machines: tractor, boat, engine room. Sizes in rem (1rem = 10 units). Only transform and opacity move. */
+.bf-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.bf-figure {
+  will-change: transform;
+}
+.bf-sad,
+.bf-glad {
+  transition: opacity 400ms var(--ease);
+}
+.is-glad .bf-sad {
+  opacity: 0;
+}
+.is-glad .bf-glad {
+  opacity: 1;
+}
+
+/* The close-up that grows out of the machine. */
+.bf-card {
+  border-radius: 3rem;
+  background: var(--paper);
+  box-shadow:
+    0 0 0 0.6rem var(--paper),
+    0 1rem 0 0.4rem rgba(74, 68, 102, 0.14);
+  overflow: hidden;
+  isolation: isolate;
+}
+.act-box.bf-in > svg {
+  overflow: visible;
+}
+.bf-face {
+  border-radius: 50%;
+  background: #d5ebfb;
+  box-shadow:
+    0 0 0 0.5rem var(--paper),
+    0 0.8rem 0 0.3rem rgba(74, 68, 102, 0.14);
+  overflow: hidden;
+}
+
+/* Something to work on: its picture lives inside the button. */
+.bf-art {
+  position: absolute;
+  pointer-events: none;
+}
+.bf-art > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.bf-window {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+}
+.bf-tile .bf-art {
+  inset: 0.8rem;
+}
+
+/* Turning for as long as the machine runs. `--t` is one turn. */
+.bf-turn > svg {
+  animation: bf-turn var(--t, 3s) linear infinite;
+  animation-delay: var(--at, 0s);
+}
+.bf-turn--back > svg {
+  animation-direction: reverse;
+}
+@keyframes bf-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.bf-hum {
+  animation: bf-hum 460ms var(--ease) infinite alternate;
+}
+@keyframes bf-hum {
+  from {
+    transform: translateY(0.1rem);
+  }
+  to {
+    transform: translateY(-0.1rem);
+  }
+}
+.bf-bob {
+  animation: bf-bob 1900ms var(--ease) infinite alternate;
+}
+@keyframes bf-bob {
+  from {
+    transform: translateY(0.25rem) rotate(-1deg);
+  }
+  to {
+    transform: translateY(-0.25rem) rotate(1deg);
+  }
+}
+.bf-puff {
+  position: absolute;
+  opacity: 0;
+  animation: bf-puff 2200ms ease-out infinite;
+}
+.bf-puff > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+@keyframes bf-puff {
+  0% {
+    transform: translate(0, 0) scale(0.4);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(-1.4rem, -4rem) scale(1.1);
+    opacity: 0;
+  }
+}
+.reduce-motion .bf-turn > svg,
+.reduce-motion .bf-hum,
+.reduce-motion .bf-bob,
+.reduce-motion .bf-puff {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bf-turn > svg,
+  .bf-hum,
+  .bf-bob,
+  .bf-puff {
+    animation: none;
+  }
+}

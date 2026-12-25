@@ -7,6 +7,8 @@
 import { audio } from '../audio';
 import { animate, fade } from '../core/anim';
 import { el } from '../core/dom';
+import { TREEHOUSE_ID } from '../core/treehouse';
+import { SHARED_ACTIVITY } from '../engine/plan';
 import { makeRng } from '../core/rng';
 import { stage } from '../core/stage';
 import { Scope } from '../core/time';
@@ -20,6 +22,18 @@ import { findDef } from './registry';
 
 interface Running {
   cancel(): void;
+}
+
+/** What is said at the end of a stop: effort and working together, never being clever. */
+const ALONE = ['praise_stay', 'praise_care', 'praise_work'] as const;
+const TEAM = ['teamwork', 'praise_helped', 'praise_together'] as const;
+let lastPraise = '';
+function praiseFor(req: ActivityRequest, track: string, assisted: boolean): string {
+  // A stop that took some help: that is what is worth a word.
+  const all: readonly string[] = req.solo ? ALONE : track === 'both' ? TEAM : assisted ? ['kept_trying'] : [...TEAM.slice(0, 2), ...ALONE];
+  const id = req.solo && assisted ? 'kept_trying' : makeRng(req.seed + 7).pick(all.length > 1 ? all.filter((l) => l !== lastPraise) : all);
+  lastPraise = id;
+  return id;
 }
 
 let running: Running | null = null;
@@ -43,7 +57,7 @@ export function openActivity(req: ActivityRequest, given?: ActivityDef): Promise
     const track = def.track;
     const scene = el('div', { class: 'act-scene', 'data-activity': def.id, 'data-track': track, 'data-state': 'opening' });
     const backdrop = el('div', { class: 'stage-fill act-backdrop' });
-    backdrop.innerHTML = backdropSvg(track);
+    backdrop.innerHTML = backdropSvg(track, track === 'both' && ![SHARED_ACTIVITY, TREEHOUSE_ID].includes(def.id));
     const root = el('div', { class: 'act-root' });
     const fx = el('div', { class: 'act-fx' });
     const captionEl = el('div', { class: 'rh-caption rh-caption--big rh-caption--top act-caption' });
@@ -101,7 +115,7 @@ export function openActivity(req: ActivityRequest, given?: ActivityDef): Promise
 
       // One small, slow celebration: praise for effort and teamwork, never for being clever.
       scene.dataset.state = 'celebrate';
-      ctx.caption(track !== 'both' && (assisted || req.solo) ? 'kept_trying' : 'teamwork');
+      ctx.caption(praiseFor(req, track, assisted));
       audio.sfx('sparkle');
       await ctx.cheer();
       await scope.wait(1250);

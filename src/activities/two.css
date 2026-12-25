@@ -107,3 +107,25 @@
 .two-splat {
   position: absolute;
 }
+
+/* ---------- Things that come with the higher levels ---------- */
+.two-sun .two-spin {
+  transform-origin: 55px 55px;
+}
+.two-deco {
+  width: 100%;
+  height: 100%;
+  border-radius: 2.2rem;
+  padding: 12%;
+}
+.two-deco > svg {
+  width: 100%;
+  height: 100%;
+}
+.two-frame {
+  position: absolute;
+  left: -1.3rem;
+  top: -1.3rem;
+  width: 32.6rem;
+  height: 10.5rem;
+}

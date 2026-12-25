@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { makeRng } from '../../src/core/rng';
 import type { GameState, Phase, PlayerId, SavedSession, TripPlan } from '../../src/core/types';
-import { LEFT_WINDOW_MS, PHASES, RESUME_WINDOW_MS, initialState, reduce, resumeOrFresh } from '../../src/engine';
-import { PLAYER_IDS, RIDERS, STYLES, deepFreeze, everyEvent, handPlan, makePlan, nextEvent, playThrough, playToPhase, readyFor, startTrip, viaJson } from './helpers';
+import { LEFT_WINDOW_MS, PHASES, RESUME_WINDOW_MS, initialState, planRolls, reduce, resumeOrFresh } from '../../src/engine';
+import { PLAYER_IDS, RIDERS, STYLES, deepFreeze, everyEvent, handPlan, makePlan, nextEvent, playThrough, playToPhase, readyFor, star, startTrip, viaJson } from './helpers';
 
 const NOW = 1_800_000_000_000;
 const save = (state: GameState, savedAt = NOW): SavedSession => ({ state, savedAt });
@@ -212,7 +213,7 @@ describe('resume: one-player trips saved before the rider took every turn', () =
             expect(back.starsEarned).toBe(s.phase === 'starAward' ? s.starsEarned + 1 : s.starsEarned);
             // It is a sound save itself, and it gets everybody home.
             expect(resumeOrFresh(viaJson(save(back)), NOW)).toEqual(back);
-            expect(playToPhase(back, 'rest')).toMatchObject({ pos: p.spaces, starsEarned: 5 });
+            expect(playToPhase(back, 'rest')).toMatchObject({ pos: p.spaces, starsEarned: 6 });
           }
         }
       }
@@ -224,6 +225,42 @@ describe('resume: one-player trips saved before the rider took every turn', () =
     const s = oldStates(p)[1];
     const rolls = p.rolls.map((r, i) => (i === 3 ? { player: 'p2' as const, value: 3 } : r));
     expect(resumeOrFresh(save({ ...s, trip: { ...p, rolls } }), NOW)).toEqual(initialState());
+  });
+});
+
+describe('resume: trips saved when there were five stops and one road', () => {
+  /** Such a trip as it lies in an old save: five stars, a shorter road, no word of a place. */
+  const oldPlan = (solo: PlayerId | null): TripPlan => {
+    const at = [4, 8, 13, 17, 20];
+    const owners = solo ? [solo, solo, solo, solo, solo] : (['p2', 'p1', 'p2', 'p1', 'both'] as const);
+    const ids = ['car-wash', 'print-shop', 'workbench', 'sound-gems', 'breath'];
+    const stars = at.map((space, i) => star(space, owners[i], ids[i], i === 4 ? 'both' : 'delight'));
+    const rolls = planRolls({ spaces: 22, stars }, solo ?? 'p2', makeRng(8), 200, solo);
+    return handPlan({ spaces: 22, stars, rolls, solo, firstRoller: solo ?? 'p2' });
+  };
+  const asSaved = (s: GameState): SavedSession => {
+    const old = viaJson(save(s)) as unknown as { state: { trip: Record<string, unknown>; place?: unknown } };
+    delete old.state.trip.place;
+    delete old.state.place;
+    return old as unknown as SavedSession;
+  };
+
+  it('load at every moment, in the valley, and finish with their five stars', () => {
+    for (const [, solo] of RIDERS) {
+      const p = oldPlan(solo);
+      for (const s of playThrough(p).states) {
+        const back = resumeOrFresh(asSaved(s), NOW);
+        expect(back).toEqual(settled(s));
+        expect(back.trip!.place).toBe('valley');
+        expect(playToPhase(back, 'rest')).toMatchObject({ pos: 22, starsEarned: 5 });
+      }
+    }
+  });
+
+  it('a road that never was one of ours does not', () => {
+    const p = oldPlan(null);
+    const s = playToPhase(startTrip(p), 'awaitGo');
+    for (const trip of [{ ...p, spaces: 27 }, { ...p, stars: p.stars.slice(0, 4) }]) expect(resumeOrFresh(save({ ...s, trip }), NOW)).toEqual(initialState());
   });
 });
 
@@ -268,7 +305,7 @@ describe('resume: damaged saves give a fresh title', () => {
     fresh({ ...good, trip: { ...plan, stars: plan.stars.slice(0, 4) } });
     fresh({ ...good, trip: { ...plan, stars: [...plan.stars].reverse() } });
     fresh({ ...good, trip: { ...plan, stars: plan.stars.map((s) => ({ ...s, space: 'x' })) } });
-    fresh({ ...good, trip: { ...plan, stars: plan.stars.map((s, i) => (i === 4 ? { ...s, space: plan.spaces } : s)) } });
+    fresh({ ...good, trip: { ...plan, stars: plan.stars.map((s, i) => (i === 5 ? { ...s, space: plan.spaces } : s)) } });
     fresh({ ...good, trip: { ...plan, rolls: 'none' } });
     fresh({ ...good, trip: { ...plan, rolls: plan.rolls.map((r) => ({ ...r, value: 9 })) } });
     fresh({ ...good, trip: { ...plan, rolls: plan.rolls.map((r) => ({ ...r, player: 'p1' })) } });
@@ -277,13 +314,14 @@ describe('resume: damaged saves give a fresh title', () => {
     fresh({ ...good, trip: { ...plan, firstRoller: 'p3' } });
     fresh({ ...good, trip: { ...plan, solo: 'nobody' } });
     fresh({ ...good, trip: { ...plan, start: 'moon' } });
+    fresh({ ...good, trip: { ...plan, place: 'moon' } });
     fresh({ ...good, trip: { ...plan, style: 'wild' } });
     fresh({ ...good, trip: { ...plan, seed: 'abc' } });
   });
 
   it('each field missing in turn', () => {
-    // `who` came later: older saves do not have it.
-    for (const key of Object.keys(good).filter((k) => k !== 'who')) {
+    // `who` and `place` came later: older saves do not have them.
+    for (const key of Object.keys(good).filter((k) => k !== 'who' && k !== 'place')) {
       const copy: Record<string, unknown> = { ...good };
       delete copy[key];
       fresh(copy);
@@ -298,7 +336,7 @@ describe('resume: damaged saves give a fresh title', () => {
     fresh({ ...good, hopsLeft: -1 });
     fresh({ ...good, hopsDone: NaN });
     fresh({ ...good, rollIndex: -1 });
-    fresh({ ...good, starsEarned: 6 });
+    fresh({ ...good, starsEarned: 7 });
     fresh({ ...good, turn: 'p3' });
     fresh({ ...good, leader: null });
     fresh({ ...good, starIndex: 'x' });

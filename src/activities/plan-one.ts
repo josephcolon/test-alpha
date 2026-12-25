@@ -6,12 +6,13 @@
  * short list gives a shorter stop, never an empty or a broken one.
  */
 import { DYE } from '../art/fabrics';
+import { shelf } from '../core/supplies';
 import { pictureSvg } from '../art/pictures';
 import { cvcTargets, knownLetters, soundTargets } from '../content/curriculum';
 import type { Rng } from '../core/rng';
 import type { Curriculum, DyeColor, PictureRef } from '../core/types';
 import { cvcPictureTargets, planAddRound, planWordRound, type AddRound, type WordRound } from './draw-lina-a';
-import { GEM_KINDS, planPattern, SOCKETS, type GemKind, type PatternRound } from './draw-lina-b';
+import { FIRST_GEMS, planPattern, SOCKETS, type GemKind, type PatternRound } from './draw-lina-b';
 
 const clampLevel = (level: number): 1 | 2 | 3 => Math.min(3, Math.max(1, Math.round(level) || 1)) as 1 | 2 | 3;
 
@@ -184,22 +185,25 @@ export function planTeaStop(c: Curriculum, level: number, rng: Rng, rounds = ORD
  * ===================================================================== */
 
 /** Two crowns to finish. The second has other gems (or another pattern) and always two gaps to fill. */
-export function planCrownStop(level: number, patterns: readonly string[], rng: Rng): PatternRound[] {
-  const first = planPattern(level, patterns, rng);
+export function planCrownStop(level: number, patterns: readonly string[], rng: Rng, kinds: readonly GemKind[] = FIRST_GEMS): PatternRound[] {
+  const first = planPattern(level, patterns, rng, kinds);
   const key = (r: PatternRound): string => `${r.type}:${[...r.unit].sort().join()}`;
-  let second = planPattern(level, patterns, rng);
-  for (let i = 0; i < 60 && key(second) === key(first); i += 1) second = planPattern(level, patterns, rng);
+  let second = planPattern(level, patterns, rng, kinds);
+  for (let i = 0; i < 60 && key(second) === key(first); i += 1) second = planPattern(level, patterns, rng, kinds);
   return [first, { ...second, blanks: [SOCKETS - 2, SOCKETS - 1] }];
 }
 
 /** The gems on offer for her own pattern, all different. */
-export const planOwnGems = (rng: Rng): GemKind[] => rng.sample(GEM_KINDS, 3);
+export const planOwnGems = (rng: Rng, kinds: readonly GemKind[] = FIRST_GEMS, count = 3): GemKind[] => rng.sample(kinds, count);
 
 /** Her three gems, repeated all the way round the crown. */
 export const repeatUnit = <T>(unit: readonly T[], length = SOCKETS): T[] => Array.from({ length }, (_, i) => unit[i % unit.length]);
 
+/** New gems come into the box as the game grows. */
+export const GEM_SHELF = shelf<GemKind>('gem', [...FIRST_GEMS.map((id) => ({ id })), { id: 'drop', level: 3, trips: 3 }, { id: 'moon', level: 4, trips: 5 }, { id: 'flower', level: 5, trips: 8 }]);
+
 /** The dye each gem is kept as (a worn gem is drawn back in its own shape). */
-export const GEM_DYE: Record<GemKind, DyeColor> = { heart: 'pink', square: 'blue', star: 'yellow', round: 'green', triangle: 'purple' };
+export const GEM_DYE: Record<GemKind, DyeColor> = { heart: 'pink', square: 'blue', star: 'yellow', round: 'green', triangle: 'purple', drop: 'aqua', moon: 'orange', flower: 'red' };
 
 /* =====================================================================
  * Paint the rainbow: two colours to mix first

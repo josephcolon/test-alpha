@@ -24,6 +24,8 @@ export const VISITOR_TONE: Record<Exclude<Visitor, 'truck'>, Tone> = {
   tractor: tone('#8fd3a0'),
   train: tone('#f29488'),
   cart: tone('#cbb0f3'),
+  icevan: tone('#f7b3cf'),
+  plane: tone('#7fd0cf'),
 };
 
 /* ---------- Small shapes ---------- */
@@ -161,11 +163,13 @@ export const LOOKS: Record<Visitor, VisitorLook> = {
   tractor: { w: 240, h: 150, ground: 138, wheel: { x: 68, y: 96, r: 42 }, panel: { x: 148, y: 78, r: 24 }, lamp: { x: 210, y: 76, r: 14 }, bumper: { x: 210, y: 96, r: 16 }, face: { x: 142, y: 32, w: 90, h: 90 } },
   train: { w: 240, h: 150, ground: 138, wheel: { x: 88, y: 116, r: 30 }, panel: { x: 116, y: 74, r: 24 }, lamp: { x: 196, y: 42, r: 14 }, bumper: { x: 212, y: 112, r: 18 }, face: { x: 142, y: 32, w: 90, h: 90 } },
   cart: { w: 240, h: 150, ground: 138, wheel: { x: 126, y: 110, r: 28 }, panel: { x: 92, y: 80, r: 24 }, lamp: { x: 212, y: 66, r: 14 }, bumper: { x: 200, y: 100, r: 16 }, face: { x: 132, y: 42, w: 90, h: 90 } },
+  icevan: { w: 240, h: 150, ground: 138, wheel: { x: 62, y: 116, r: 22 }, panel: { x: 84, y: 98, r: 20 }, lamp: { x: 224, y: 96, r: 14 }, bumper: { x: 216, y: 112, r: 18 }, face: { x: 140, y: 30, w: 98, h: 98 } },
+  plane: { w: 240, h: 150, ground: 138, wheel: { x: 154, y: 122, r: 17 }, panel: { x: 92, y: 74, r: 21 }, lamp: { x: 206, y: 92, r: 14 }, bumper: { x: 208, y: 84, r: 16 }, face: { x: 132, y: 30, w: 90, h: 90 } },
 };
 
 /** A visitor, facing right. State classes on the holder: is-asleep, is-glad, is-lit, is-rolling, is-testing. */
-export function visitorSvg(v: Exclude<Visitor, 'truck'>, opts: { viewBox?: Rect; flower?: DyeColor; flat?: boolean } = {}): string {
-  const { viewBox, flower, flat } = opts;
+export function visitorSvg(v: Exclude<Visitor, 'truck'>, opts: { viewBox?: Rect; flower?: DyeColor; flat?: boolean; track?: boolean } = {}): string {
+  const { viewBox, flower, flat, track } = opts;
   // A flat tyre sits squashed on the ground.
   const low = (x: number, wheel: string): string => (flat ? `<g transform="translate(${n(x - x * 1.07)} ${n(138 - 138 * 0.8)}) scale(1.07 0.8)">${wheel}</g>` : wheel);
   const t = VISITOR_TONE[v];
@@ -186,7 +190,10 @@ export function visitorSvg(v: Exclude<Visitor, 'truck'>, opts: { viewBox?: Rect;
         path('M80 34V32Q80 18 94 18H132Q146 18 150 30L151 34Z', t.light) +
         soft('M94 36H138L144 62H94Z', palette.glassLight, 8) + soft('M94 52H142L144 62H94Z', palette.glass, 8) +
         face(116, 50, 1.15, { mouth: [128, 80], ink, blush: BLUSH }) + lamp(150, 74) + beam(154, 74) +
-        wheelAt(52, 112, 26, t.main) + wheelAt(132, 112, 26, t.main);
+        (track
+          ? rect(18, 88, 148, 50, 25, palette.tyre) + rect(18, 88, 148, 12, 6, palette.tyreLight, { opacity: 0.7 }) + rect(27, 97, 130, 32, 16, palette.slate) + [34, 56, 78, 100, 122, 144].map((x) => rect(x, 133, 12, 7, 3, palette.tyre)).join('') +
+            [43, 92, 141].map((x, i) => circle(x, 113, i === 1 ? 10 : 14, palette.slateLight) + circle(x, 113, i === 1 ? 6 : 9, t.main) + circle(x, 113, 3, '#fffaf0')).join('')
+          : wheelAt(52, 112, 26, t.main) + wheelAt(132, 112, 26, t.main));
       break;
     case 'bus':
       body =
@@ -237,6 +244,35 @@ export function visitorSvg(v: Exclude<Visitor, 'truck'>, opts: { viewBox?: Rect;
         woodWheel(56, 110, 25, flower) + woodWheel(126, 110, 25, flower);
       break;
   }
+  if (v === 'icevan')
+    body =
+      // a big soft cone on the roof
+      path('M58 30L74 2L90 30Z', '#e6b980', { transform: 'rotate(180 74 16)' }) + circle(63, 0, 10, '#fff3f8') + circle(85, 0, 10, '#ffd9e8') + circle(74, -8, 12, '#f79ac0') + circle(78, -13, 3.4, '#ffffff', { opacity: 0.7 }) +
+      // the van
+      rect(14, 32, 148, 88, 20, t.deep) + rect(14, 28, 148, 88, 20, t.main) + rect(24, 31, 126, 8, 4, t.light) +
+      path('M140 50H188Q204 50 211 64L224 88Q230 92 230 102V112Q230 120 220 120H140Z', t.deep) + path('M140 46H188Q204 46 211 60L224 84Q230 88 230 98V108Q230 116 220 116H140Z', t.main) +
+      path('M158 54H186Q197 54 203 65L211 82H158Z', palette.glassLight) + path('M158 68H204.500L211 82H158Z', palette.glass) +
+      // the hatch with its striped blind and a counter
+      rect(34, 50, 92, 34, 8, '#fff7ec') + rect(34, 50, 92, 12, 6, '#f0dcc3', { opacity: 0.7 }) + [48, 68, 88, 108].map((x, i) => path(`M${x - 6} 74H${x + 6}L${x} 84Z`, '#e6b980') + circle(x, 71, 7, ['#f79ac0', '#fff3f8', '#a9e0dc', '#ffe08a'][i])).join('') +
+      [28, 46, 64, 82, 100, 118].map((x, i) => path(`M${x} 44H${x + 18}V52A9 9 0 0 1 ${x} 52Z`, i % 2 ? '#fffaf0' : '#7fd8d6')).join('') + rect(28, 82, 106, 8, 4, '#fffaf0') +
+      rect(14, 104, 216, 12, 6, t.deep, { opacity: 0.5 }) + face(184, 66, 1.1, { mouth: [208, 92], ink, blush: '#f57fb0' }) + lamp(224, 98) + beam(228, 98) +
+      path('M36 117A26 26 0 0 1 88 117Z', t.deep) + path('M154 117A26 26 0 0 1 206 117Z', t.deep) + low(62, wheelAt(62, 116, 22, '#fffaf0')) + wheelAt(180, 116, 22, '#fffaf0');
+  if (v === 'plane')
+    body =
+      // tail, far wing
+      path('M20 34Q18 24 30 24H40Q48 24 52 34L62 62H30Z', t.deep) + path('M24 34Q22 26 32 26H40Q47 26 50 34L58 58H32Z', '#ffd65e') + rect(8, 60, 46, 12, 6, '#ffbf5a') +
+      path('M96 60L78 30Q76 24 84 24H100Q106 24 110 30L132 60Z', t.deep, { opacity: 0.8 }) +
+      // body
+      path('M30 60Q60 46 120 44H176Q216 44 216 80Q216 112 176 112H128Q60 108 30 76Q22 66 30 60Z', t.deep, { transform: 'translate(0 4)' }) + path('M30 60Q60 46 120 44H176Q216 44 216 80Q216 112 176 112H128Q60 108 30 76Q22 66 30 60Z', t.main) + path('M52 58Q92 48 130 49H170Q190 49 198 56Q150 54 110 57T52 62Z', t.light) +
+      // cockpit
+      path('M112 46Q116 22 140 22Q162 22 168 46Z', palette.glassLight) + path('M113 40H167L168 47H112Z', palette.glass) +
+      // near wing
+      path('M78 88H142Q152 88 146 97L128 116Q124 121 116 121H76Q66 121 68 112Z', t.deep) + path('M78 84H142Q152 84 146 93L128 112Q124 117 116 117H76Q66 117 68 108Z', '#ffd65e') + rect(82, 88, 52, 6, 3, '#fff0b0') +
+      face(176, 72, 1.2, { ball: true, mouth: [190, 92], ink, blush: BLUSH }) +
+      // nose and propeller
+      group('fix-prop', ellipse(222, 80, 7, 40, '#ffffff', { opacity: 0.55 }) + rect(218, 44, 8, 72, 4, '#d9b48f')) + ellipse(220, 80, 9, 12, '#f1837e') + circle(218, 76, 3, '#ffffff', { opacity: 0.6 }) + lamp(204, 98) + beam(208, 98) +
+      // legs
+      stroke('M150 108L154 122M44 78L46 124', palette.slate, 7) + wheelAt(154, 122, 17, '#ffd65e') + wheelAt(46, 128, 10, '#ffd65e');
   const box = viewBox ? `${viewBox.x} ${viewBox.y} ${viewBox.w} ${viewBox.h}` : '0 0 240 150';
   return svg(box, group('rh-shadow', shadow(122, 139, 106, 6)) + group('rh-body', body), { className: `rh-char fix-visitor fix-visitor-${v}` });
 }
@@ -451,7 +487,7 @@ export const LAMP_HOLES: Record<2 | 3 | 4, ReadonlyArray<readonly [number, numbe
   3: [[-90, -12], [90, -12], [0, 94]],
   4: [[-84, -13], [84, -13], [-50, 88], [50, 88]],
 };
-export const BULB_COLOR: Record<Bulb, DyeColor> = { circle: 'yellow', star: 'aqua', heart: 'pink', square: 'green' };
+export const BULB_COLOR: Record<Bulb, DyeColor> = { circle: 'yellow', star: 'aqua', heart: 'pink', square: 'green', triangle: 'orange' };
 export function lampBack(holes: 2 | 3 | 4): string {
   return (
     circle(0, 4, LAMP.r, palette.slateDeep) + circle(0, 0, LAMP.r, palette.slateLight) + path(crescent(0, 0, LAMP.r, 175, 285, 1.4), '#ffffff', { opacity: 0.6 }) +
@@ -505,4 +541,38 @@ export const emblems: Record<'gears' | 'engine', string> = {
   gears: circle(0, 0, 25, '#fffaf0') + at(-6, 3, gearMarkup('small'), 0.62) + at(11, -9, gearMarkup('small'), 0.4),
   engine: circle(0, 0, 25, '#fffaf0') + path('M5 -19L-13 3H-1L-5 19L13 -3H1Z', '#ffc44f', { stroke: '#ffc44f', 'stroke-width': 3, 'stroke-linejoin': 'round' }),
 };
+/* ---------- Loose wires ---------- */
+
+/** Where the sockets are, by how many. Their lamps sit to the left, on the same line. */
+export const socketAt = (i: number, n: number): { x: number; y: number } => ({ x: 262, y: 244 + (i - (n - 1) / 2) * (n > 3 ? 52 : 66) });
+export const socketSvg = (c: DyeColor): string => svg('0 0 100 46', rect(4, 18, 60, 10, 5, '#8d83ad') + circle(18, 23, 15, dyeDeep(c)) + circle(18, 23, 11, '#efeaf8') + rect(56, 3, 40, 40, 13, dyeDeep(c)) + rect(56, 1, 40, 40, 13, DYE[c]) + rect(66, 11, 20, 20, 8, '#6f6694'));
+export const lampOn = (c: DyeColor): string => svg('0 0 46 46', circle(23, 23, 22, dyeLight(c), { opacity: 0.6 }) + circle(23, 23, 15, DYE[c]) + circle(18, 17, 4.6, '#ffffff', { opacity: 0.9 }));
+/** A plug with the end of its wire, pointing left. viewBox 0 0 88 88. */
+export const plugSvg = (c: DyeColor): string => svg('0 0 88 88', stroke('M54 46Q74 46 76 62T86 78', dyeDeep(c), 11) + stroke('M54 44Q74 44 76 60T86 76', DYE[c], 9) + rect(6, 32, 22, 7, 3.5, '#b7b0d8') + rect(6, 49, 22, 7, 3.5, '#b7b0d8') + rect(20, 22, 42, 46, 14, dyeDeep(c)) + rect(20, 20, 42, 46, 14, DYE[c]) + rect(27, 25, 22, 7, 3.5, '#ffffff', { opacity: 0.55 }));
+/** The wire once it is in, from its socket to the edge of the box, in root units. */
+export const wireSvg = (i: number, n: number, c: DyeColor): string => {
+  const { x, y } = socketAt(i, n);
+  const end = 200 + i * (88 / Math.max(1, n - 1));
+  const d = (o: number): string => `M${x + 34} ${y + o}C${x + 96} ${y + o} 380 ${end + o} 534 ${end + o}`;
+  return svg(`${LID.x} ${LID.y} ${LID.w} ${LID.h}`, stroke(d(3), dyeDeep(c), 11) + stroke(d(0), DYE[c], 9) + stroke(d(-2), '#ffffff', 2.4, { opacity: 0.45 }) + rect(x + 2, y - 16, 38, 34, 11, dyeDeep(c)) + rect(x + 2, y - 18, 38, 34, 11, DYE[c]) + rect(x + 9, y - 13, 18, 6, 3, '#ffffff', { opacity: 0.55 }));
+};
+
+/* ---------- The digger's track ---------- */
+
+/** The loop of links round its rollers: middle, and the places at the top that have come open. */
+export const TRACK = { x: 347, y: 268, half: 118, r: 58 } as const;
+export const LINK_AT: readonly number[] = [-84, 0, 84];
+export const linkSvg = (lit = true): string => svg('-40 -20 80 40', rect(-37, -13, 74, 30, 10, palette.tyre) + rect(-37, -16, 74, 29, 10, lit ? '#8a84ad' : palette.tyreLight) + rect(-28, -11, 40, 6, 3, '#ffffff', { opacity: 0.35 }) + circle(-24, 1, 4.6, palette.tyre) + circle(24, 1, 4.6, palette.tyre));
+export function trackSvg(t: Tone, gaps: readonly number[] = LINK_AT): string {
+  const { half, r } = TRACK;
+  const run = (y: number, skip: readonly number[]): string => [-84, 0, 84].filter((x) => !skip.includes(x)).map((x) => at(x, y, linkSvg(false).replace(/^<svg[^>]*>|<\/svg>$/g, ''))).join('');
+  const roller = (x: number, rr: number): string => circle(x, 2, rr, palette.slateDeep) + circle(x, 0, rr, palette.slateLight) + circle(x, 0, rr * 0.66, t.main) + circle(x, 0, rr * 0.24, '#fffaf0');
+  let ends = '';
+  for (const s of [-1, 1]) for (const a of [-62, 0, 62]) ends += `<g transform="translate(${n(s * half + s * r * Math.cos((a * Math.PI) / 180))} ${n(r * Math.sin((a * Math.PI) / 180))}) rotate(${n(s * a + 90)})">${rect(-28, -13, 56, 28, 10, palette.tyre) + rect(-28, -15, 56, 27, 10, palette.tyreLight)}</g>`;
+  return (
+    rect(-half, -30, half * 2, 60, 26, palette.slate) + ends + run(r, []) + run(-r, gaps) +
+    gaps.map((x) => rect(x - 36, -r - 15, 72, 30, 10, '#ffffff', { opacity: 0.35 })).join('') + roller(-half, 40) + roller(0, 28) + roller(half, 40)
+  );
+}
+
 export const twinkle = (): string => svg('0 0 24 24', sparkle(12, 12, 11, '#ffffff'));

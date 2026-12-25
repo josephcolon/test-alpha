@@ -8,7 +8,8 @@ import { openGame, playTrip } from './bot';
 const KEY = 'roadhome.v1.progress';
 const saved = (page: Page): Promise<{ creations?: { home?: { pieces: Array<{ id: string }> } }; keepsakes?: unknown[] }> =>
   page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? '{}'), KEY);
-const pieces = async (page: Page): Promise<string[]> => ((await saved(page)).creations?.home?.pieces ?? []).map((p) => p.id);
+/** The pieces of the treehouse alone: the stops may leave things of their own at home. */
+const pieces = async (page: Page): Promise<string[]> => ((await saved(page)).creations?.home?.pieces ?? []).map((p) => p.id).filter((id) => id.startsWith('treehouse.'));
 
 test('a trip adds one piece, a reload while lighting it adds no second one, and old keepsakes stay @quick', async ({ page }) => {
   await openGame(page, '?fast=1&seed=101');

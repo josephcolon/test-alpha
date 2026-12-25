@@ -12,10 +12,10 @@ import { dyeSvg, fabricPaint, garmentSvg } from '../../art';
 import { rect, svg } from '../../art/toy';
 import { audio } from '../../audio';
 import { animate, EASE, EASE_OUT, motion } from '../../core/anim';
-import { fabric, NO_TRIM, piece, safeFabric } from '../../core/creations';
+import { fabric, NO_TRIM, OUTFIT_SLOTS, piece, safeFabric, safeOutfit } from '../../core/creations';
 import { sprite, U } from '../../core/dom';
 import { onTap } from '../../core/input';
-import type { DyeColor, Fabric, Outfit, Stamp, StampShape } from '../../core/types';
+import type { DyeColor, Fabric, Outfit, OutfitSlot, Stamp, StampShape } from '../../core/types';
 import { state } from '../../state';
 import { popIn, wobble } from '../../ui/fx';
 import type { Rect } from '../../world/layout';
@@ -23,8 +23,9 @@ import { clothSvg, markSvg, rollerSvg, ruleCardSvg, spotSvg, stampSvg, STEP_PICT
 import { FINGER_SETTLE, helpLadder, smooth, tapButton, workAll, type Handy } from '../hands';
 import { box, choice, goLive, pickAny, PLAY, progressed, row, tapEach, type ActivityCtx, type ActivityDef, type ActivityOutcome } from '../kit';
 import { project, type Step } from '../project';
+import { edges } from '../one-more';
 import { dressTable, openStudio, parade, mx } from '../studio';
-import { blanksFor, firstInks, makePrint, makings, paintShelf, rowFor, RULES, rulesFor, showsOn, SPOTS, stampTray, type Rule } from '../studio-plan';
+import { blanksFor, firstInks, MAKE_SHELF, makePrint, makings, paintShelf, rowFor, RULES, rulesFor, showsOn, SPOTS, stampTray, type Rule } from '../studio-plan';
 
 /** The printing table: a long strip of cloth across the top. */
 const TABLE: Rect = { x: 137, y: 124, w: 420, h: 84 };
@@ -163,6 +164,8 @@ const def: ActivityDef = {
     const seen = (): [Stamp, Stamp] => stamps().map((x) => ({ ...x, color: showsOn(x.color, cloth) })) as [Stamp, Stamp];
     let made: Fabric = fabric(cloth);
     let outfit: Outfit = state.progress.creations.wardrobe.outfit;
+    /** What the cloth became. */
+    let sewn: OutfitSlot = 'cape';
 
     const steps: Step[] = [
       {
@@ -263,7 +266,7 @@ const def: ActivityDef = {
         async run() {
           const strip = box(root, TABLE, '', clothSvg(TABLE.w, TABLE.h, cloth));
           void popIn(strip, scope);
-          const marks = await stampRow(ctx, rowFor(rule), SPOTS - blanksFor(ctx.level), stamps(), cloth);
+          const marks = await stampRow(ctx, rowFor(rule), SPOTS - blanksFor(ctx.level, rule), stamps(), cloth);
           await fadeOut(ctx, [strip, ...marks]);
         },
       },
@@ -327,21 +330,33 @@ const def: ActivityDef = {
         caption: 'print_shop_make',
         icon: STEP_PICTURES.shape(),
         async run() {
-          const things = makings(rng);
+          const things = makings(rng, ctx.supplies(MAKE_SHELF));
           const cards = row(PLAY, things.length, 126, 18, 144, 130).map((r, i) => choice(root, r, true, 'rh-tile studio-card', garmentSvg(things[i][0], piece(things[i][1], made))));
           const i = Math.max(0, await pickAny(ctx, cards, { settleMs: 1100, onPick: () => audio.sfx('pick') }));
           for (const c of cards) c.dataset.used = 'true';
           await fadeOut(ctx, cards);
           const [slot, style] = things[i];
-          outfit = { ...outfit, ...(slot === 'cape' ? { saddle: null } : {}), [slot]: piece(style, made, outfit[slot]?.trim ?? NO_TRIM) };
+          sewn = slot;
+          outfit = { ...outfit, ...(slot === 'cape' ? { saddle: null } : slot === 'saddle' ? { cape: null } : {}), [slot]: piece(style, made, outfit[slot]?.trim ?? NO_TRIM) };
         },
       },
     ];
+    if (ctx.level >= 4) {
+      steps.push({
+        id: 'edge',
+        caption: 'outfit_trim',
+        icon: STEP_PICTURES.trim(),
+        async run() {
+          const p = outfit[sewn];
+          if (p) outfit = { ...outfit, [sewn]: await edges(ctx, sewn, p, outfit) };
+        },
+      });
+    }
     await project(ctx, steps, {
       draft: {
-        save: () => ({ stamps: stamps(), cloth, rule, made }),
-        load(data) {
-          const d = (data ?? {}) as { stamps?: unknown; cloth?: unknown; rule?: unknown; made?: unknown };
+        save: () => ({ stamps: stamps(), cloth, rule, made, outfit, sewn }),
+        load(data, done) {
+          const d = (data ?? {}) as { stamps?: unknown; cloth?: unknown; rule?: unknown; made?: unknown; outfit?: unknown; sewn?: unknown };
           const f = safeFabric({ color: d.cloth, print: { unit: d.stamps } });
           if (f?.print?.unit.length !== 2 || !Object.hasOwn(RULES, String(d.rule))) return false;
           const [a, b] = f.print.unit;
@@ -350,6 +365,10 @@ const def: ActivityDef = {
           cloth = f.color;
           rule = d.rule as Rule;
           made = safeFabric(d.made) ?? made;
+          if (done > 5) {
+            outfit = safeOutfit(d.outfit);
+            sewn = OUTFIT_SLOTS.find((x) => x === d.sewn) ?? sewn;
+          }
           return true;
         },
       },

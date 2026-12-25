@@ -1,0 +1,8 @@
+[
+  { "id": "act_parade_float", "text": "Let's build a parade float.", "when": "The parade float, done together: looks at one end, wheels at the other." },
+  { "id": "act_parade_float_dress", "text": "Make it beautiful.", "when": "The parade float, one child alone: figure, flowers, cloth." },
+  { "id": "act_parade_float_build", "text": "Make it roll.", "when": "The parade float, one child alone: wheels, horn, lamps, balloons." },
+  { "id": "act_parade_float_go", "text": "Here comes the parade.", "when": "The float rolls out between the two of them." },
+  { "id": "act_parade_float_play", "text": "Petals and the horn!", "when": "One end throws petals, the other plays the horn." },
+  { "id": "act_parade_float_wave", "text": "Everybody waves.", "when": "Friends by the road wave to the parade." }
+]

@@ -6,7 +6,7 @@
  *
  *   npm run build
  *   node scripts/screens.mjs [--port 4173] [--outDir dist] [--out docs/screens]
- *                            [--base http://127.0.0.1:4173/road-home/] [--only main,acts1,acts2,acts3,portrait]
+ *                            [--base http://127.0.0.1:4173/road-home/] [--only main,places,acts,portrait] [--ids rainbow,tailor]
  *
  * Without --base the script starts `vite preview` on --port itself (serving
  * --outDir) and stops it at the end. It never builds.
@@ -34,7 +34,9 @@ const opt = (name, fallback) => {
 const PORT = Number(opt('port', 4173));
 const OUTDIR = opt('outDir', 'dist');
 const OUT = resolve(ROOT, opt('out', 'docs/screens'));
-const ONLY = opt('only', 'main,acts1,acts2,acts3,portrait').split(',');
+const ONLY = opt('only', 'main,places,acts,portrait').split(',');
+/** With --only acts: shoot just these stops. */
+const IDS = opt('ids', '').split(',').filter(Boolean);
 let BASE = opt('base', '');
 
 const W = 844;
@@ -46,7 +48,7 @@ let server = null;
 async function startServer() {
   if (BASE) return;
   BASE = `http://127.0.0.1:${PORT}/road-home/`;
-  server = spawn(process.execPath, [resolve(ROOT, 'node_modules/vite/bin/vite.js'), 'preview', '--port', String(PORT), '--strictPort', '--outDir', OUTDIR], {
+  server = spawn(process.execPath, [resolve(ROOT, 'node_modules/vite/bin/vite.js'), 'preview', '--port', String(PORT), '--strictPort', '--bypass-lock', '--outDir', OUTDIR], {
     cwd: ROOT,
     stdio: 'ignore',
   });
@@ -64,6 +66,9 @@ async function startServer() {
 function stopServer() {
   if (server && server.exitCode === null) server.kill('SIGTERM');
 }
+
+/** The activities shot so far. */
+const shotActs = new Set();
 
 /* ---------- page helpers ---------- */
 
@@ -131,6 +136,10 @@ async function act(page) {
       if (h.resting === 'true') return;
       if (await page.$('[data-tap="who"]')) {
         await tap(page, '[data-tap="who"][data-who="both"]');
+        return;
+      }
+      if (await page.$('[data-tap="place"]')) {
+        await tap(page, '[data-tap="place"].rh-glow');
         return;
       }
       for (const p of ['p1', 'p2']) {
@@ -261,6 +270,7 @@ const stepOf = (page) =>
 async function shootActivity(page, shot, prefix, { wrongFirst = false } = {}) {
   await waitPhase(page, 'activity');
   const id = await page.evaluate(() => document.querySelector('[data-activity]')?.getAttribute('data-activity'));
+  shotActs.add(id);
   const t0 = Date.now();
   const at = async (ms) => page.waitForTimeout(Math.max(0, ms - (Date.now() - t0)));
   const still = async () => (await hooks(page)).phase === 'activity';
@@ -318,7 +328,6 @@ async function fastThenSlow(page, q, pred) {
 }
 
 async function mainTrip(browser) {
-  // Mixed seed 1: workbench, paint-mix, car-wash, rainbow, breath.
   const q = 'seed=1&style=mixed&day=weekday';
   const { context, page, errors } = await newPage(browser);
   const shot = shooter(page, 'trip');
@@ -329,11 +338,18 @@ async function mainTrip(browser) {
   await shot('02-title-hand', 'the hand shows the picture of both');
   await tap(page, '[data-tap="who"][data-who="p1"]');
   await page.waitForTimeout(1400);
+  await tap(page, '[data-tap="place"].rh-glow');
+  await page.waitForTimeout(1400);
   await shot('02b-title-one-player', 'one player: one belt, and the way back');
+  await tap(page, '[data-tap="map-back"]');
+  await page.waitForTimeout(1000);
   await tap(page, '[data-tap="who-back"]');
   await page.waitForTimeout(1000);
   await tap(page, '[data-tap="who"][data-who="both"]');
-  await page.waitForTimeout(1200);
+  await page.waitForTimeout(1600);
+  await shot('02c-map', 'where to: one place glows, two are still under clouds');
+  await tap(page, '[data-tap="place"].rh-glow');
+  await page.waitForTimeout(1400);
   await tap(page, '[data-tap="go"][data-player="p2"]');
   await page.waitForTimeout(1200);
   await page.waitForTimeout(4600);
@@ -393,14 +409,14 @@ async function mainTrip(browser) {
   await page.waitForTimeout(1200);
   await shot('19-star-earned', 'star landed, caption');
 
-  // Stars two to five: fast-forward to each stop, shoot the activity at real speed.
-  for (let n = 1; n <= 4; n++) {
+  // Stars two to six: fast-forward to each stop, shoot the activity at real speed.
+  for (let n = 1; n <= 5; n++) {
     await fastThenSlow(page, q, (h) => h.phase === 'starAnnounce' && h.stars === String(n));
     await shootActivity(page, shot, String(30 + n), { wrongFirst: false });
-    if (n === 3) {
+    if (n === 4) {
       await playUntil(page, (h) => h.phase === 'turnPass' || h.phase === 'awaitGo', { every: 60 });
       await page.waitForTimeout(300);
-      await shot('20-almost-home', 'after the fourth star: almost home');
+      await shot('20-almost-home', 'after the fifth star: almost home');
     }
     if (n === 2) {
       await playUntil(page, (h) => h.phase === 'awaitGo', { every: 300 });
@@ -410,7 +426,7 @@ async function mainTrip(browser) {
   }
   // Last stretch to home, then the arrival at real speed.
   await fastThenSlow(page, q, async (h) => {
-    if (h.stars !== '5' || h.phase !== 'awaitGo') return false;
+    if (h.stars !== '6' || h.phase !== 'awaitGo') return false;
     const s = await page.evaluate(() => window.__rh.getState());
     return s.trip.spaces - s.pos <= 3;
   });
@@ -447,7 +463,7 @@ async function mainTrip(browser) {
   await shot('48-rest', 'all done, see you next time');
   await page.waitForSelector('[data-tap="play-again"]');
   await page.waitForTimeout(1200);
-  await shot('48b-rest-play-again', 'play again, or change who is playing');
+  await shot('48b-rest-play-again', 'on to another place, here again, or a change of players; a new place comes out of its clouds');
   await tap(page, '[data-tap="play-change"]');
   await waitPhase(page, 'title');
   // With a limit of one trip a sitting, another trip at fast speed ends with the resting road.
@@ -461,17 +477,59 @@ async function mainTrip(browser) {
   await context.close();
 }
 
-/** Activities not in the main trip, from the start of each stop. */
-async function activityTrip(browser, q, stars, label) {
-  const { context, page, errors } = await newPage(browser);
-  const shot = shooter(page, 'activity');
-  await go(page, `?fresh=1&fast=1&${q}`);
-  for (const [n, opts] of stars) {
-    await fastThenSlow(page, q, (h) => h.phase === 'starAnnounce' && h.stars === String(n));
-    await shootActivity(page, shot, `${label}${n}`, opts);
+/** Every stop the main trip did not open: trips through every place until each def on disk has been shot. */
+async function activityTrips(browser, done) {
+  const defs = readdirSync(resolve(ROOT, 'src/activities/defs')).filter((f) => f.endsWith('.ts')).map((f) => f.slice(0, -3));
+  const left = new Set(defs.filter((id) => !done.has(id) && (IDS.length === 0 || IDS.includes(id))));
+  for (let seed = 1; left.size > 0 && seed <= 120; seed += 1) {
+    const { context, page, errors } = await newPage(browser);
+    const shot = shooter(page, 'activity');
+    const q = `seed=${seed}&style=${seed % 3 === 0 ? 'school' : seed > 20 ? 'cozy' : 'mixed'}&day=weekday`;
+    await startIn(page, q, PLACES[seed % PLACES.length]);
+    const stars = await page.evaluate(() => window.__rh.getState().trip.stars.map((s) => s.activityId));
+    for (const [n, id] of stars.entries()) {
+      if (!left.has(id)) continue;
+      await fastThenSlow(page, q, (h) => h.phase === 'starAnnounce' && h.stars === String(n));
+      await shootActivity(page, shot, `5${seed}`);
+      left.delete(id);
+    }
+    if (errors.length) console.log('page errors:', errors);
+    await context.close();
   }
-  if (errors.length) console.log('page errors:', errors);
-  await context.close();
+  if (left.size) console.log('never opened:', [...left].join(', '));
+}
+
+const PLACES = ['valley', 'farm', 'seaside', 'snow', 'city'];
+
+/** A fresh device that has finished two trips (so every place is open), on the road through `place`, at ?fast=1. */
+async function startIn(page, q, place) {
+  await go(page, `?fresh=1&fast=1&${q}`);
+  await page.evaluate(() => localStorage.setItem('roadhome.v1.progress', JSON.stringify({ tripsCompleted: 2 })));
+  await go(page, `?fast=1&${q}`);
+  for (let i = 0; i < 200 && (await hooks(page)).phase === 'title'; i += 1) {
+    if (await page.$('[data-tap="place"]')) await tap(page, `[data-tap="place"][data-place="${place}"]`);
+    else await act(page);
+    await page.waitForTimeout(150);
+  }
+}
+
+/** The road through each place in the afternoon, at golden hour, at dusk, and home. */
+async function placeTrips(browser) {
+  for (const place of PLACES) {
+    const { context, page, errors } = await newPage(browser);
+    const shot = shooter(page, 'place');
+    const q = 'seed=4&style=mixed&day=weekday';
+    await startIn(page, q, place);
+    for (const [stars, when] of [['0', '1-day'], ['3', '2-golden'], ['6', '3-dusk']]) {
+      await playUntil(page, (h) => h.phase === 'awaitGo' && h.stars === stars, { every: 80 });
+      await page.waitForTimeout(700);
+      await shot(`03-${place}-${when}`, `${place}, ${when.slice(2)}`);
+    }
+    await playUntil(page, (h) => h.phase === 'arriveStable', { every: 80 });
+    await shot(`03-${place}-4-home`, `${place}: the same house`);
+    if (errors.length) console.log('page errors:', errors);
+    await context.close();
+  }
 }
 
 async function portraitShot(browser) {
@@ -486,24 +544,15 @@ async function portraitShot(browser) {
 
 mkdirSync(OUT, { recursive: true });
 // A full run starts clean; a partial run (--only) replaces just its own screens.
-const FULL = ['main', 'acts1', 'acts2', 'acts3', 'portrait'].every((g) => ONLY.includes(g));
+const FULL = ['main', 'places', 'acts', 'portrait'].every((g) => ONLY.includes(g));
 if (FULL) for (const f of readdirSync(OUT)) if (f.endsWith('.png')) rmSync(resolve(OUT, f));
 const previous = !FULL && existsSync(resolve(OUT, 'screens.json')) ? JSON.parse(readFileSync(resolve(OUT, 'screens.json'), 'utf8')) : [];
 await startServer();
 const browser = await webkit.launch();
 try {
   if (ONLY.includes('main')) await mainTrip(browser);
-  // Between them these trips and the main one open every activity on a fresh device (tests/e2e/matrix.ts predicts them).
-  // Mixed seed 5: fix-it-wheel, sound-gems (after one wrong tap), truck-shop, print-shop.
-  if (ONLY.includes('acts1')) await activityTrip(browser, 'seed=5&style=mixed&day=weekday', [[0, {}], [1, { wrongFirst: true }], [2, {}], [3, {}]], '5');
-  // Mixed seed 65: find-name, word-bridge, fix-it-panel, outfit-studio.
-  if (ONLY.includes('acts2')) await activityTrip(browser, 'seed=65&style=mixed&day=weekday', [[0, {}], [1, {}], [2, {}], [3, {}]], '6');
-  // School seed 25: load-truck, royal-add-up, fix-truck, crown-pattern. Then dump-it and color-garage.
-  if (ONLY.includes('acts3')) {
-    await activityTrip(browser, 'seed=25&style=school&day=weekday', [[0, {}], [1, {}], [2, {}], [3, {}]], '7');
-    await activityTrip(browser, 'seed=8&style=mixed&day=weekday', [[2, {}]], '8');
-    await activityTrip(browser, 'seed=15&style=mixed&day=weekday', [[0, {}]], '8');
-  }
+  if (ONLY.includes('places')) await placeTrips(browser);
+  if (ONLY.includes('acts')) await activityTrips(browser, shotActs);
   if (ONLY.includes('portrait')) await portraitShot(browser);
 } finally {
   await browser.close();

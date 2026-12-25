@@ -31,6 +31,28 @@ afterEach(() => {
   vi.resetModules();
 });
 
+describe('a save from before there were places and five levels', () => {
+  it('counts its finished trips for the map, its last stops as plays, and has met nothing new yet', async () => {
+    store.set(P + 'progress', JSON.stringify({ tripsCompleted: 6, recent: { p1: ['rainbow', 'print-shop', 'rainbow'], p2: ['car-wash'] }, skills: { p1: { rainbow: 3 } } }));
+    const { state } = await loadState();
+    expect(state.progress.places).toEqual(['valley']);
+    expect(state.progress.plays).toEqual({ 'p1:rainbow': 2, 'p1:print-shop': 1, 'p2:car-wash': 1 });
+    expect([state.progress.seen, state.progress.recentTogether]).toEqual([[], []]);
+  });
+
+  it('a new one has been nowhere', async () => {
+    expect((await loadState()).state.progress.places).toEqual([]);
+  });
+
+  it('odd values in the new fields are left out', async () => {
+    store.set(P + 'progress', JSON.stringify({ tripsCompleted: 2, places: ['farm', 'moon', 4], seen: ['pattern.waves', 7], plays: 'many' }));
+    const { state } = await loadState();
+    expect(state.progress.places).toEqual(['farm']);
+    expect(state.progress.seen).toEqual(['pattern.waves']);
+    expect(state.progress.plays).toEqual({});
+  });
+});
+
 describe('loading a damaged save', () => {
   it('keeps the default for null objects and wrongly typed names', async () => {
     store.set(P + 'settings', JSON.stringify({ names: null, tripsPerSitting: 'lots', level: { p1: 2, p2: 'auto' } }));

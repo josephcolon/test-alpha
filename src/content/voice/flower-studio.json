@@ -1,0 +1,11 @@
+[
+  { "id": "act_flower_studio_plant", "text": "Plant seeds in every pot.", "when": "The flower studio: packets of seeds above, empty pots below." },
+  { "id": "act_flower_studio_water", "text": "Water them and watch.", "when": "Every drink makes a plant grow." },
+  { "id": "act_flower_studio_pick", "text": "Pick your flowers.", "when": "Each flower is picked and counted." },
+  { "id": "act_flower_studio_form", "text": "What will you make?", "when": "A bouquet, a basket, a ring: any is right." },
+  { "id": "act_flower_studio_arrange", "text": "Put flowers where you like.", "when": "Flowers go exactly where they are tapped." },
+  { "id": "act_flower_studio_buds", "text": "Wake up the little buds.", "when": "A spray bottle: every bud that gets a little rain opens (from the fourth level)." },
+  { "id": "act_flower_studio_wrap", "text": "Choose the paper and bow.", "when": "Paper, basket or ring, and the ribbon." },
+  { "id": "act_flower_studio_give", "text": "Who gets the flowers?", "when": "Three friends who would love them." },
+  { "id": "act_flower_studio_thanks", "text": "What a lovely surprise!", "when": "The friend holds the flowers and is delighted." }
+]

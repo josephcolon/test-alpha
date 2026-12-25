@@ -19,12 +19,13 @@ import { piece, randomFabric } from '../../core/creations';
 import { el, U } from '../../core/dom';
 import { onTap } from '../../core/input';
 import { ms } from '../../core/time';
-import type { Piece } from '../../core/types';
+import { shelf } from '../../core/supplies';
+import type { DyeColor, Piece, StickerKind } from '../../core/types';
 import { sideOf, state } from '../../state';
 import { bounce, popIn, press } from '../../ui/fx';
 import { stickerSvg } from '../draw';
 import { cushionSvg, JEWEL_TINTS, jewelSize, jewelSpots, jewelSvg, numeralTileSvg, type AddRound } from '../draw-lina-a';
-import { basketSvg, CAKE, CAKE_ICING, CAKE_TOP, cakeSvg, FRIENDS, friendSvg, partyTableSvg, standSvg, TEA_THEMES, treatSvg, type TeaTheme } from '../draw-one';
+import { basketSvg, CAKE, CAKE_SHELF, cakeArea, cakeSvg, FRIENDS, friendSvg, ICING_SHELF, partyTableSvg, standSvg, TEA_SHELF, treatSvg, type CakeShape, type TeaTheme } from '../draw-one';
 import { carrySwatch, makeRegion, makeSwatch, tapButton, workAll } from '../hands';
 import { box, choice, PLAY, progressed, row, stepAside, type ActivityCtx, type ActivityDef, type Point } from '../kit';
 import { flyIn, makeAsk, pickOne, prance, sheet, unicorn, wearInCorner } from '../one';
@@ -42,6 +43,7 @@ const CAKE_MOST = 16;
 const CAKE_BIT = 32;
 /** One thing counted every so often (design ms): the hint, and the count together after the answer. */
 const COUNT_STEP = 460;
+const TOPPINGS = shelf<StickerKind>('topping', [{ id: 'heart' }, { id: 'star' }, { id: 'flower', level: 2, trips: 2 }, { id: 'moon', level: 4, trips: 4 }]);
 const payoffStep = (total: number): number => (total <= 4 ? 420 : total <= 7 ? 330 : 270);
 
 const def: ActivityDef = {
@@ -52,7 +54,7 @@ const def: ActivityDef = {
 
   async run(ctx) {
     const { scope, rng } = ctx;
-    const theme = ctx.draw<TeaTheme>(TEA_THEMES);
+    const theme = ctx.draw<TeaTheme>(ctx.supplies(TEA_SHELF));
     const rounds = planTeaStop(ctx.curriculum, ctx.level, rng.fork('sums'));
     const friends = rng.sample(FRIENDS, 2);
     const scarves = rng.sample(['aqua', 'yellow', 'purple', 'red', 'blue'] as const, 2);
@@ -235,15 +237,42 @@ const def: ActivityDef = {
       run: () => order(round, i),
     }));
     /* The cake: what the guests counted, and two more things to put on it, anywhere. */
-    const icing = rng.pick(CAKE_ICING);
-    const toppings = [thing(0), thing(1), stickerSvg('heart'), stickerSvg('star')];
+    let icing: DyeColor = rng.pick(ctx.supplies(ICING_SHELF));
+    let cakeShape: CakeShape = ctx.making < 4 ? rng.pick(ctx.supplies(CAKE_SHELF)) : 'two';
+    const toppings = [thing(0), thing(1), ...rng.sample(ctx.supplies(TOPPINGS), 2).map(stickerSvg)];
     /** What is on it, in the cake's own units. */
     const onCake: Array<{ at: Pt; what: number }> = [];
     const cakeWithTreats = (): string => {
       const S = CAKE_BIT;
       const bits = onCake.map(({ at: [x, y], what }) => toppings[what].replace('<svg', `<svg x="${(x - S / 2).toFixed(1)}" y="${(y - S / 2).toFixed(1)}" width="${S}" height="${S}" overflow="visible"`)).join('');
-      return cakeSvg(icing).replace(/<\/svg>$/, `${bits}</svg>`);
+      return cakeSvg(icing, cakeShape).replace(/<\/svg>$/, `${bits}</svg>`);
     };
+    if (ctx.making >= 4) {
+      // Which cake shall it be? Three, each another shape and another colour.
+      const shapes = rng.sample(ctx.supplies(CAKE_SHELF), 3);
+      const icings = rng.sample(ctx.supplies(ICING_SHELF), 3);
+      steps.push({
+        id: 'which',
+        caption: 'act_royal_add_up_cake',
+        icon: cakeSvg(icings[1], shapes[1]),
+        async run() {
+          const s = sheet(ctx);
+          const show = box(s.el, { x: 347 - 100, y: 118, w: 200, h: 128 }, '', cakeSvg(icings[0], shapes[0]));
+          const pick = (i: number): void => {
+            [icing, cakeShape] = [icings[i], shapes[i]];
+            show.innerHTML = cakeSvg(icing, cakeShape);
+          };
+          const picked = pickOne(ctx, s.el, row(PLAY, 3, 112, 34, 258, 100), shapes.map((shape, i) => cakeSvg(icings[i], shape)), (i) => {
+            pick(i);
+            void popIn(show, scope);
+            ctx.sparkles({ x: 347, y: 170 }, 5);
+          });
+          s.el.querySelectorAll('button').forEach((b, i) => ctx.somethingNew(CAKE_SHELF, shapes[i], b));
+          pick(await picked);
+          await s.leave();
+        },
+      });
+    }
     steps.push({
       id: 'cake',
       caption: 'royal_add_cake',
@@ -251,7 +280,7 @@ const def: ActivityDef = {
       async run() {
         const s = sheet(ctx);
         const r = { x: 347 - 117, y: 116, w: 234, h: 149.8 };
-        const cake = box(s.el, r, 'one-cake', cakeSvg(icing));
+        const cake = box(s.el, r, 'one-cake', cakeSvg(icing, cakeShape));
         void popIn(cake, scope);
         const x0 = left ? 142 : 160;
         const swatches = toppings.map((t, i) => makeSwatch(s.el, { x: x0 + i * 98, y: 284, w: 80, h: 80 }, t));
@@ -266,7 +295,7 @@ const def: ActivityDef = {
         const region = makeRegion(s.el, r, 'one-cake-top');
         const k = CAKE.w / r.w;
         const put = (at: Point): void => {
-          const spot = freeSpot([(at.x - r.x) * k, (at.y - r.y) * k], onCake.map((o) => o.at), CAKE_TOP, CAKE_BIT * 0.8);
+          const spot = freeSpot([(at.x - r.x) * k, (at.y - r.y) * k], onCake.map((o) => o.at), cakeArea(cakeShape), CAKE_BIT * 0.8);
           if (onCake.length >= CAKE_MOST) onCake.shift();
           onCake.push({ at: spot, what: hand });
           cake.innerHTML = cakeWithTreats();

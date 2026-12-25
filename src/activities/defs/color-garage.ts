@@ -4,6 +4,7 @@
  *            own colour (two cars at level 1, three above it)
  *   mix      the last car has no colour yet: any two pots make a new one
  *   paint    every tap brushes it on; the empty door takes the same colour
+ *   deco     from level 4 on, something pretty for its doors, once or twice
  * Then all the doors roll up once more, and everyone is home.
  *
  * Which colours stand side by side is planGarage's call (../draw-jojo-a.ts).
@@ -15,11 +16,12 @@ import { el, U } from '../../core/dom';
 import type { DyeColor } from '../../core/types';
 import { popIn } from '../../ui/fx';
 import { doorPanelSvg, doorPlaqueSvg, GARAGE, garageCarSvg, garageInsideSvg, garagePaint, garageWallSvg, planGarage } from '../draw-jojo-a';
-import { dripSvg, garageBigCarSvg, paintBrushSvg, potSvg, swirlSvg, tubPaintSvg, tubSvg } from '../draw-two';
+import { carDecoSvg, dripSvg, garageBigCarSvg, paintBrushSvg, potSvg, swirlSvg, tubPaintSvg, tubSvg } from '../draw-two';
 import { workAll } from '../hands';
 import { box, choice, chooseOne, GAP, PLAY, tapEach, type ActivityDef } from '../kit';
-import { planArrivals, POTS, type CarKind } from '../plan-two';
+import { CAR_SHELF, DECO_SHELF, decoRounds, planArrivals, POTS, SOFT_POTS, type CarDeco, type CarKind } from '../plan-two';
 import { project, type Step } from '../project';
+import { pickOneOf } from '../together-parts';
 import { gift, glide, sided, tapTool, toss } from '../two';
 
 /** The doors' bottom edge: the garage floor, clear of the corner portraits. */
@@ -43,8 +45,16 @@ const def: ActivityDef = {
   async run(ctx) {
     const { root, scope, rng } = ctx;
     const round = planGarage(ctx.curriculum, ctx.level, rng);
-    const arrivals = planArrivals(round.doors, rng);
-    const lastKind = rng.pick((['car', 'van', 'bus'] as const).filter((k) => k !== arrivals[arrivals.length - 1].kind));
+    const kinds = ctx.supplies(CAR_SHELF);
+    const arrivals = planArrivals(round.doors, rng, kinds);
+    const lastKind = rng.pick(kinds.filter((k) => k !== arrivals[arrivals.length - 1].kind));
+    const potSet = ctx.level >= 3 && rng.chance(0.5) ? SOFT_POTS : POTS;
+    const decos = decoRounds(ctx.making);
+    const decoPairs: Array<[CarDeco, CarDeco]> = [];
+    if (decos > 0) {
+      const all = rng.shuffle(ctx.supplies(DECO_SHELF));
+      for (let i = 0; i < decos; i += 1) decoPairs.push([all[i * 2], all[i * 2 + 1]]);
+    }
     gift(ctx, () => paintBrushSvg('#b99aee'));
 
     /* ---------- The garage: one door for each car, and one still without a colour ---------- */
@@ -164,6 +174,7 @@ const def: ActivityDef = {
           d.el.dataset.correct = String(d.color === color);
         }
         const car = await arrive(carSvg(kind, garagePaint(color)));
+        ctx.somethingNew(CAR_SHELF, kind, car);
         ctx.focus(car);
         await chooseOne(ctx, choices.map((d) => ({ el: d.el as HTMLButtonElement, correct: d.color === color })));
         for (const d of choices) d.el.dataset.used = 'true';
@@ -174,6 +185,8 @@ const def: ActivityDef = {
 
     /* ---------- The last car: a colour nobody had yet ---------- */
     let mixed: DyeColor = 'green';
+    let lastCar: HTMLElement | null = null;
+    let finish: (() => Promise<void>) | null = null;
     const tubAt = { x: 432, y: 276, w: 122, h: 86 };
 
     await project(ctx, [
@@ -183,7 +196,7 @@ const def: ActivityDef = {
         caption: 'color_garage_mix',
         icon: potSvg('yellow'),
         async run() {
-          const pots = rng.shuffle(POTS);
+          const pots = rng.shuffle(potSet);
           const tubRect = sided(ctx, tubAt);
           const tub = box(root, tubRect, '', tubSvg());
           const paint = box(tub, { x: 11, y: 11, w: 100, h: 28 });
@@ -255,7 +268,13 @@ const def: ActivityDef = {
           pad.el.remove();
           audio.sfx('sparkle');
           ctx.sparkles({ x: cx, y: carY + 40 }, 6);
-          // The door that had no colour takes the same one.
+          const ready = car;
+          const clearTub = (): void => {
+            for (const t of root.querySelectorAll('[data-tub]')) void animate(t, [{ opacity: 1 }, { opacity: 0 }], { duration: 320 }, scope).then(() => t.remove());
+          };
+          // The door that had no colour takes the same one, and the car goes in.
+          const home = async (): Promise<void> => {
+          brush.style.opacity = '1';
           const at = { x: doorXs[bare] + doorW / 2 - cx, y: doorTop + 40 - carY };
           await glide(brush, at.x - 24, at.y, 1, 520, scope);
           audio.sfx('brush', { step: 5 });
@@ -266,24 +285,53 @@ const def: ActivityDef = {
           doors[bare].el.remove();
           doors[bare].panel = panel;
           void animate(brush, [{ opacity: 1 }, { opacity: 0 }], { duration: 300 }, scope).then(() => brush.remove());
-          for (const t of root.querySelectorAll('[data-tub]')) void animate(t, [{ opacity: 1 }, { opacity: 0 }], { duration: 320 }, scope).then(() => t.remove());
-          await park(car, bare, true);
+          clearTub();
+          await park(ready, bare, true);
+          };
+          if (!decos) return home();
+          void animate(brush, [{ opacity: 1 }, { opacity: 0 }], { duration: 300 }, scope);
+          clearTub();
+          lastCar = car;
+          finish = home;
         },
       },
+      ...(decos
+        ? [
+            {
+              id: 'deco',
+              caption: 'act_color_garage_deco',
+              icon: carDecoSvg(decoPairs[0][0]).replace('<svg', '<svg style="background:#b99aee;border-radius:30%"'),
+              async run() {
+                const car = lastCar;
+                if (!car) return;
+                // One on each side of the car: whichever is taken goes on its door.
+                const spots = decos === 1 ? [{ x: 40, y: 56, s: 24 }] : [{ x: 28, y: 57, s: 21 }, { x: 60, y: 57, s: 21 }];
+                const k = CAR_W / CHAR.w;
+                for (const [i, pair] of decoPairs.entries()) {
+                  const s = spots[i];
+                  const to = { x: cx - CAR_W / 2 + (s.x - s.s / 2) * k, y: carY + (s.y - s.s / 2) * k, w: s.s * k, h: s.s * k };
+                  const got = await pickOneOf(ctx, pair.map((d, j) => ({ rect: { x: j ? 440 : 170, y: 276, w: 84, h: 84 }, markup: `<div class="two-deco" style="background:${DYE[mixed]}">${carDecoSvg(d)}</div>`, to })));
+                  const on = box(car, { x: to.x - (cx - CAR_W / 2), y: to.y - carY, w: to.w, h: to.h }, '', carDecoSvg(pair[got.index]));
+                  void popIn(on.firstElementChild as SVGElement, scope, 360);
+                  ctx.sparkles({ x: to.x + to.w / 2, y: to.y }, 4);
+                }
+                await scope.wait(500);
+                await finish?.();
+              },
+            },
+          ]
+        : []),
     ]);
 
-    // Good night, little cars: every door goes up once more and the lamps come on.
+    // Good night, little cars: every door goes up again and the lamps come on.
     ctx.caption('color_garage_home');
     audio.sfx('door');
     const cars = [...street.querySelectorAll<HTMLElement>('.act-garage-car')];
     await Promise.all(doors.map((d) => animate(d.panel, [{ transform: 'scaleY(1)' }, { transform: 'scaleY(0.1)' }], { duration: 700, easing: EASE }, scope)));
     audio.sfx('chime2');
     for (const c of cars) c.classList.add('is-lit');
-    await scope.wait(1100);
-    for (const c of cars) c.classList.remove('is-lit');
-    audio.sfx('door');
-    await Promise.all(doors.map((d) => animate(d.panel, [{ transform: 'scaleY(0.1)' }, { transform: 'scaleY(1)' }], { duration: 700, easing: EASE }, scope)));
-    await scope.wait(500);
+    // The doors stay up, so the praise is said over the cars and not over shut doors.
+    await scope.wait(900);
   },
 };
 

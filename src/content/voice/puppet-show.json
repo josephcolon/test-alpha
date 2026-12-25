@@ -1,0 +1,8 @@
+[
+  { "id": "act_puppet_show", "text": "Let's make a puppet show.", "when": "The puppet show, done together: puppets at one end, the stage at the other." },
+  { "id": "act_puppet_show_dress", "text": "Dress the puppets.", "when": "The puppet show, one child alone: scenery, puppets, hats and cloth." },
+  { "id": "act_puppet_show_build", "text": "Build the stage.", "when": "The puppet show, one child alone: bolts, sign, lamps and the curtain." },
+  { "id": "act_puppet_show_open", "text": "The show begins.", "when": "The curtain opens and the puppets come up." },
+  { "id": "act_puppet_show_play", "text": "Music and lights!", "when": "One end plays the music, the other changes the light." },
+  { "id": "act_puppet_show_bow", "text": "Everybody takes a bow.", "when": "The end of the puppet show." }
+]
