@@ -87,7 +87,7 @@ export class Character {
   /** Stand somewhere at once (start, bubble). */
   put(x: number, z: number, heading = this.heading): void { this.pos.set(x, this.ground.height(x, z), z); this.heading = heading; this.speed = this.vy = this.vx = this.vz = 0; this.air = false; this.halt(); }
   /** Direct steering for this frame: a direction in the world and how strongly, 0..1. */
-  steer(dx: number, dz: number, mag: number): void { this.sx = dx; this.sz = dz; this.smag = clamp(mag, 0, 1); if (this.mount) { if (mag > 0.25) this.pushed = true; return; } this.steered = true; if (this.routeN) this.halt(); }
+  steer(dx: number, dz: number, mag: number): void { this.far = Math.hypot(dx, dz); this.sx = dx; this.sz = dz; this.smag = clamp(mag, 0, 1); if (this.mount) { if (mag > 0.25) this.pushed = true; return; } this.steered = true; if (this.routeN) this.halt(); }
   /** Go somewhere by itself, round obstacles. `then` runs on arrival (also when only the nearest reachable spot was possible). */
   goTo(x: number, z: number, o: { stop?: number; then?: () => void } = {}): void {
     this.goalX = x; this.goalZ = z; this.stop = o.stop ?? 0.4; this.then = o.then ?? null; this.routeT = 0; this.stuckT = this.stay = 0;
@@ -158,8 +158,8 @@ export class Character {
 
   private want(dt: number): void {
     if (this.busy) { this.smag = 0; this.steered = false; return; }
-    if (this.steered) { this.steered = false; this.routeT = 0; this.rail(); return; }
-    this.smag = 0;
+    if (this.steered) { this.steered = false; this.routeT = 0; if (!this.around(dt)) this.rail(); return; }
+    this.smag = 0; this.wayN = 0; this.slowT = 0; this.gain = 9;
     if (!this.routeN) return;
     // Walk the route, always aiming at the farthest corner in plain sight.
     const p = this.pos, R = this.route; this.routeT += dt;
@@ -174,10 +174,36 @@ export class Character {
     if (gd <= this.stop || (last && d < Math.max(0.35, this.stop * 0.5)) || this.stuckT > 1.4 || this.routeT > 25) { this.routeN = 0; const f = this.then; this.then = null; if (f) f(); return; }
     const q = d || 1; dx /= q; dz /= q; this.sx = dx; this.sz = dz; this.smag = last ? clamp((Math.min(d, gd - this.stop * 0.7) + 0.5) / 2.6, 0.25, 1) : 1;
   }
+  /** How far away the finger points; the way round being followed; how fast it really gets nearer to where it is led. */
+  private far = 12; private readonly way = new Float32Array(ROUTE); private wayN = 0; private wayI = 0; private wayT = 0; private wayA = 0; private endX = 0; private endZ = 0; private slowT = 0; private gain = 9; private lastX = 0; private lastZ = 0; private wayStuck = 0;
+  /**
+   * A finger leads somewhere and nothing much happens: water, a wall, a corner.
+   * Then look for a real way to where it points and follow that, until it is
+   * there or the finger points elsewhere. So a held finger always gets on, as
+   * long as there is any way at all.
+   */
+  private around(dt: number): boolean {
+    const p = this.pos, l = Math.hypot(this.sx, this.sz) || 1, ux = this.sx / l, uz = this.sz / l, mx = p.x - this.lastX, mz = p.z - this.lastZ; this.lastX = p.x; this.lastZ = p.z;
+    if (this.smag < 0.3 || this.air || Math.abs(mx) + Math.abs(mz) > 1) return this.wayN > 0;
+    const a = Math.atan2(ux, uz);
+    if (!this.wayN) {
+      this.gain = damp(this.gain, (mx * ux + mz * uz) / dt, 5, dt); this.slowT = this.gain < 0.9 ? this.slowT + dt : Math.min(0, this.slowT + dt); if (this.slowT < 0.3) return false;
+      const d = clamp(this.far, 2, 14), gx = clamp(p.x + ux * d, -46, 46), gz = clamp(p.z + uz * d, -34, 34), n = this.ground.path(p.x, p.z, gx, gz, this.way); this.slowT = -0.7; if (n < 2) return false;
+      const ex = this.way[n * 2 - 2]!, ez = this.way[n * 2 - 1]!, won = Math.hypot(gx - p.x, gz - p.z) - Math.hypot(gx - ex, gz - ez); if (won < 1.2 || n > won * 3 + 8) return false;
+      this.wayN = n; this.wayI = 1; this.wayT = this.wayStuck = 0; this.wayA = a; this.endX = ex; this.endZ = ez;
+    }
+    this.wayT += dt; const R = this.way, tx = p.x + ux * this.far - this.endX, tz = p.z + uz * this.far - this.endZ;
+    let i = this.wayI; if (((this.wayT * 60) | 0) % 5 === 0) { let j = Math.min(this.wayN - 1, i + 9); while (j > i && !this.ground.clear(p.x, p.z, R[j * 2]!, R[j * 2 + 1]!, p.y, this.feel.r)) j--; i = Math.max(i, j); }
+    let dx = R[i * 2]! - p.x, dz = R[i * 2 + 1]! - p.z; const d = Math.hypot(dx, dz), last = i === this.wayN - 1; if (!last && d < 0.9) i++; this.wayI = i;
+    if (Math.hypot(mx, mz) / dt < 0.4) this.wayStuck += dt; else this.wayStuck = 0;
+    if ((last && d < 0.7) || this.wayT > 12 || (Math.abs(turn(this.wayA, a)) > 1.1 && Math.hypot(tx, tz) > 4)) { this.wayN = 0; this.slowT = 0; this.gain = 9; return false; }
+    if (this.wayStuck > 0.6) { this.wayN = 0; this.slowT = 0.2; this.gain = 0; this.wriggle = -this.wriggle; this.shove((-dz / (d || 1)) * 5 * this.wriggle - (dx / (d || 1)) * 2.5, (dx / (d || 1)) * 5 * this.wriggle - (dz / (d || 1)) * 2.5); return false; }
+    if (d > 0.01) { dx /= d; dz /= d; } this.sx = dx; this.sz = dz; this.smag = Math.max(this.smag, 0.7); return true;
+  }
   private wx = 0; private wz = 0; private stay = 0; private wriggle = 1;
   /** Bend the wish round water and obstacles. Returns 0 when there is no way. */
   private bend(dir: number): number {
-    const p = this.pos, r = this.feel.r * 0.9, g = this.ground, near = 0.95, far = 1.5 + Math.abs(this.speed) * 0.16, low = this.who === 'unicorn' && !this.routeN && this.speed > 3.6 ? LOW : 0;
+    const p = this.pos, r = this.feel.r * 0.9, g = this.ground, near = 0.95, far = 1.5 + Math.abs(this.speed) * 0.16, low = this.who === 'unicorn' && !this.routeN && !this.wayN && this.speed > 3.6 ? LOW : 0;
     const list = this.side === 0 ? PROBE : KEEP, sea = g.depth(p.x + Math.sin(dir) * near, p.z + Math.cos(dir) * near, p.y) > WADE; this.atSea = sea;
     for (let i = 0; i < list.length; i++) {
       let o = list[i]!; if (this.side < 0) o = -o;

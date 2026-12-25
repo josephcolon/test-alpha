@@ -62,6 +62,7 @@ const ui = new Ui(document.getElementById('ui')!, camera, faces, {
   swap() { sound.play('pop'); input.clear(); party.swap(); heroes[party.lead].cheer(); hello(party.lead); },
   start(count, lead) { sound.unlock(); camera.shot = null; input.count = count; input.lead = lead; party.set(count, lead); party.on = true; heroes.truck.idle = heroes.unicorn.idle = 0; ui.showTitle(false); if (count === 2) { heroes.truck.cheer(); heroes.unicorn.cheer(); } else heroes[lead].cheer(); sound.play('chime'); },
   menu(open) { paused = open; input.on = !open; input.clear(); interact.release('truck'); interact.release('unicorn'); save.flush(); },
+  finger(kind, id, x, y) { const r = canvas.getBoundingClientRect(); if (!input.on) return; if (kind === 'down') input.down(id, x - r.left, y - r.top); else if (kind === 'move') input.move(id, x - r.left, y - r.top); else input.up(id, true); },
   mute() { sound.unlock(); sound.setMuted(!sound.muted); return sound.muted; },
   dusk() { evening = !(day.t > 0.6); day.to(evening ? 1 : 0, reduced ? 4 : 9); return evening; },
   fresh() { save.clear(); location.reload(); },

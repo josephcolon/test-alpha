@@ -10,10 +10,12 @@ import type { Character } from './character.ts';
 interface Finger {
   id: number; x: number; y: number; sx: number; sy: number; t: number; far: number; who: Who;
   /** Seconds since it last moved. */ quiet: number;
-  /** A palm, a thumb holding the phone, or a finger a newer one took over from: ignored until it really moves. */ rest: boolean; rx: number; ry: number;
+  /** A palm, a thumb holding the phone, or a finger a newer one took over from: ignored until it really moves. */ rest: boolean; rx: number; ry: number; /** It has slid, and steers like a stick now. */ stick: boolean;
 }
 /** Contacts wider than this (CSS px) are palms. A finger this quiet for so long has probably been lost by the browser. */
 const PALM = 64, LOST = 14, WAKE = 22;
+/** With two players: how far (px) a finger slides before it is a stick, and how far the stick leans at most. */
+const SLIDE = 20, REACH = 56;
 /** kind says how the child did it; amount 1 is about three taps, one good swipe or a second of holding. */
 export type WorkFn = (amount: number, kind: 'tap' | 'swipe' | 'hold') => void;
 const g = { x: 0, z: 0 }, s = { x: 0, y: 0, z: 0 };
@@ -54,7 +56,7 @@ export class Input {
   down(id: number, x: number, y: number, size = 0): void {
     this.up(id, true); if (this.fingers.length > 9) return; const who = this.owner(x, y), palm = size > PALM;
     if (!palm) for (let i = 0; i < this.fingers.length; i++) { const f = this.fingers[i]!; if (f.who === who) { f.rest = true; f.rx = f.x; f.ry = f.y; } }
-    this.fingers.push({ id, x, y, sx: x, sy: y, t: 0, far: 0, who, quiet: 0, rest: palm, rx: x, ry: y }); if (palm) return; this.heroes[who].idle = 0;
+    this.fingers.push({ id, x, y, sx: x, sy: y, t: 0, far: 0, who, quiet: 0, rest: palm, rx: x, ry: y, stick: false }); if (palm) return; this.heroes[who].idle = 0;
     this.cam.release(); this.calm = 0; const w = this.work.get(who); if (w) w(0.34, 'tap');
   }
   move(id: number, x: number, y: number): void {
@@ -72,9 +74,13 @@ export class Input {
     for (let i = 0; i < this.fingers.length; i++) {
       const f = this.fingers[i]!, own = this.heroes[f.who], h = this.count === 1 && own.mount ? own.mount : own; f.t += dt; f.quiet += dt; if (f.quiet > LOST) { f.rest = true; f.rx = f.x; f.ry = f.y; } if (f.rest) continue; this.calm = 0; this.used[f.who] = true; own.idle = h.idle = 0;
       const w = this.work.get(f.who); if (w) { if (f.t > 0.25) w(dt * 0.9, 'hold'); continue; }
-      if (f.t < 0.1) continue;
-      // Towards the finger. With two players a drag also reaches past the middle of the screen.
-      const boost = this.count === 2 ? 2 : 0.25; if (!this.cam.toGround(f.x + (f.x - f.sx) * boost, f.y + (f.y - f.sy) * boost, h.pos.y + 0.5, g)) continue;
+      if (f.t < 0.1) continue; this.cam.release(); // A look elsewhere never pulls the world away under a finger that leads.
+      // Two players: once the finger slides, it is a little stick. Where it slides is where they go, however far, also past the middle of the screen.
+      if (this.count === 2) { const mx = f.x - f.sx, my = f.y - f.sy, m = Math.hypot(mx, my); if (m > SLIDE) f.stick = true; if (f.stick) {
+        if (m > REACH) { f.sx = f.x - (mx / m) * REACH; f.sy = f.y - (my / m) * REACH; }
+        if (m < 7) continue; const ux = mx / m, uz = my / m; this.onLead(f.who, h.pos.x + ux * 5, h.pos.z + uz * 5); h.steer(ux * 12, uz * 12, Math.min(1, 0.35 + (m - 7) / 30)); continue; } }
+      // Else towards the finger.
+      if (!this.cam.toGround(f.x, f.y, h.pos.y + 0.5, g)) continue;
       const dx = g.x - h.pos.x, dz = g.z - h.pos.z, d = Math.hypot(dx, dz); this.onLead(f.who, d > 9 ? h.pos.x + (dx / d) * 9 : g.x, d > 9 ? h.pos.z + (dz / d) * 9 : g.z); if (d < 0.75) { h.steer(dx, dz, 0); continue; }
       h.steer(dx, dz, Math.min(1, 0.3 + (d - 0.75) / 3.2));
     }

@@ -7,7 +7,6 @@ import { Group, Mesh } from 'three';
 import { easeOutBack } from '../core/math.ts';
 import { WHO, other, type Who } from '../core/types.ts';
 import type { InstallToy } from '../island.ts';
-import type { Thing } from '../play/interact.ts';
 import { PAL } from '../render/palette.ts';
 import { Builder, toyMat } from '../render/toy.ts';
 import { POND, ducks } from '../toys/build/pond.ts';
@@ -80,14 +79,8 @@ export const installResidents: InstallToy = (is) => {
 
   // ---- The puffin wants to go home to the lighthouse, and see it shine ----
   const L = PLACES.lighthouse; const lift = { icon: 'paw', can: (w: Who): boolean => !puffin.on && !is.heroes[w].mount, run: (w: Who): void => { puffin.board(is.heroes[w]); is.heroes[w].jolt(0, 0, 1.2); is.sound.play('pop'); } };
-  /** The way to the little island: over the bridge, or first to the plank or the gap that mends it. */
-  const home = (w: Who, o: Goal): void => { const gap = is.interact.things.find((k) => k.id === 'bridge'); if (!gap?.on || is.heroes[w].pos.x > PLACES.bridgeEast.x) { to(o, L.x - 1, L.z + 4.6, 0.8, 2); return; }
-    // Bolts first, then the next plank, then the gap it belongs in.
-    let best: Thing | null = null, bd = 1e9; for (const t of is.interact.things) { const bolt = t.id.startsWith('bolt'), plank = /^plank\d/.test(t.id), a = t.acts[w]; if (!t.on || !a || !(bolt || plank) || (a.can && !a.can(w))) continue; const d = Math.hypot(t.x - is.heroes[w].pos.x, t.z - is.heroes[w].pos.z) - (bolt ? 500 : 0); if (d < bd) { bd = d; best = t; } }
-    if (best) { const t = best; to(o, t.x, t.z, t.reach - 0.2, 0.8); o.then = (v) => { const a = t.acts[v]; if (t.on && a && (!a.can || a.can(v))) a.run(v); const h = is.heroes[v];
-        // With the plank on board, on to the gap.
-        if (t.id[0] === 'p') is.tasks.after(0.9, () => { if (!h.going && !h.busy && h.idle > 1) h.goTo(gap.x, gap.z, { stop: gap.reach - 0.4, then: () => { const q = gap.acts[v]; if (gap.on && q && (!q.can || q.can(v))) q.run(v); } }); }); }; return; }
-    to(o, gap.x, gap.z, gap.reach - 0.4, 1); o.then = (v) => { const a = gap.acts[v]; if (gap.on && a && (!a.can || a.can(v))) a.run(v); }; };
+  /** The way to the little island: over the bridge, which is always open. */
+  const home = (_w: Who, o: Goal): void => to(o, L.x - 1, L.z + 4.6, 0.8, 2);
   const pick = is.interact.add({ id: 'puffin', x: puffin.x, y: puffin.y + 1, z: puffin.z, size: 1.1, reach: 2.6, rank: 1.1, acts: { truck: lift, unicorn: lift } });
   is.wishes.add({ id: 'puffin', icon: 'puffinride|lighthouse', at: over(puffin), goal: (w, o) => { if (!puffin.on) { to(o, puffin.x, puffin.z, 2.6, puffin.y + 1); o.then = (v) => { if (!puffin.on && !is.heroes[v].mount) lift.run(v); }; return; } home(w, o); }, done: () => Math.hypot(puffin.x - L.x, puffin.z - L.z) < 8, grant: (again) => {
     pick.on = false; if (again) puffin.put(L.x - 1.6, L.z + 4.2, 0); else { const h = puffin.on; if (h) puffin.leave(h.pos.x + h.fz * 2, h.pos.z - h.fx * 2); puffin.joy(3); } puffin.home(L.x - 1.6, L.z + 4.2);

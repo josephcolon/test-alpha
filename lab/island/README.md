@@ -10,6 +10,8 @@ A separate experiment: Road Home as a small 3D island. Nothing here is used by t
 | `npm run unit` | sand, water, paths, floating (no browser) |
 | `node tests/toys.mjs [webkit]`, `node tests/mash.mjs [webkit]` | plays every toy; four minutes of ten-finger mashing, three times |
 | `npm run smoke` / `node tests/smoke.mjs webkit` | plays the build with real touches (`PORT=` to use another port) |
+| `node tests/reach.mjs [webkit]` | a held finger gets everywhere: over the bridge from all sides, 72 drives across the island |
+| `node tests/play.mjs truck\|unicorn\|two` | live, real time, real touches from the title over the bridge and home; nobody is placed |
 | `node tests/frame.mjs` | strict sandbox, budgets at 13 places by day and at dusk (two players far apart too), step time (uses port 6012) |
 | `node tests/story.mjs [webkit]` | title to lanterns with taps only, one and two players, in a sandboxed frame with a strict policy and no storage (port 6013, `STORY_PORT=`) |
 | `node tests/shot.mjs <dir> <query> '<steps>'` | pictures; steps are `[{"name":"a","js":"I.start(2);I.step(3)"}]` with `I = __island`, `is = I.island` |
@@ -20,6 +22,7 @@ A separate experiment: Road Home as a small 3D island. Nothing here is used by t
 - No network, no `Math.random` (use `is.rng`), no `setTimeout` (use `is.tasks`), no storage except `is.save`.
 - Nothing is allocated in `update` or `draw`: keep scratch objects at module level.
 - Everything answers a touch at once, with movement **and** a sound; it must be clear on mute.
+- **Nobody is ever stuck.** Nothing may block a road until a job is done, and a held finger always gets on (`around()` in `character.ts` finds the way). Test with fingers held in real time, not only by placing heroes.
 - No timers, scores, failure, insects, storms, scary things. No names of people.
 - Budgets, whole picture with shadows: at most 100 draw calls and about 150k triangles. Now 46 to 94 calls and 65k to 154k triangles; the most is two heroes far apart at dusk, so **anything you add near the square needs something else trimmed**. Small things get a stand-in for their shadow (`props.stand`, `shadeMesh`, `Builder.crate`), and grass, flowers and far sand thin out as the camera rises (`draw()` in `main.ts`).
 
@@ -28,7 +31,7 @@ A separate experiment: Road Home as a small 3D island. Nothing here is used by t
 | Owner | Files | Now |
 |---|---|---|
 | core | everything not listed here | done |
-| build | `src/toys/dig.ts`, `src/toys/bridge.ts`, new files in `src/toys/build/` | built. dig: shovel, duck pond, castles, see-saw. bridge: planks and bolts, boats |
+| build | `src/toys/dig.ts`, `src/toys/bridge.ts`, new files in `src/toys/build/` | built. dig: shovel, duck pond, castles, see-saw. bridge: always open, boards hop up ahead of you, bolts are a treat; boats |
 | paint | `src/toys/paint.ts`, `src/toys/dress.ts`, new files in `src/toys/paint/` | built. paint: dye puddles, mixing, brush, seeds. dress: hats and capes, in `src/toys/dress/` |
 | life | `src/life/residents.ts`, `src/life/ending.ts`, new files in `src/life/` (not `wishes.ts`) | built. Friends with wishes (`friends.ts`), the evening and its lanterns |
 

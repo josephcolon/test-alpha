@@ -15,7 +15,7 @@ export interface Bubble {
 const BUB = 74, LIFT = 50;
 const s = { x: 0, y: 0, z: 0 };
 const el = (cls: string, html = '', tag = 'div'): HTMLElement => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; };
-export interface UiHooks { act(who: Who, down: boolean): void; swap(): void; start(count: 1 | 2, lead: Who): void; menu(open: boolean): void; mute(): boolean; dusk(): boolean; fresh(): void }
+export interface UiHooks { act(who: Who, down: boolean): void; swap(): void; start(count: 1 | 2, lead: Who): void; menu(open: boolean): void; /** A finger on the menu button also steers, in case it was never meant for the button. */ finger(kind: 'down' | 'move' | 'up', id: number, x: number, y: number): void; mute(): boolean; dusk(): boolean; fresh(): void }
 const HAND = '<span><i></i><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M24 34V12a6 6 0 0 1 12 0v16l12 3c5 1 7 4 6 9l-2 12c-1 5-4 8-9 8H32c-4 0-7-2-9-5l-9-14c-3-5 3-10 7-6z" fill="#fffaf0" stroke="#e9d9c8" stroke-width="2" stroke-linejoin="round"/></svg></span>';
 export class Ui {
   readonly root: HTMLElement; private readonly cam: CameraRig; private readonly hooks: UiHooks;
@@ -33,7 +33,9 @@ export class Ui {
       b.addEventListener('click', (e) => { if (e.detail === 0) { down(); if (up) up(); } }); return b;
     };
     this.acts = { truck: button('act truck', '', 'truck does it', () => hooks.act('truck', true), () => hooks.act('truck', false)), unicorn: button('act unicorn', '', 'unicorn does it', () => hooks.act('unicorn', true), () => hooks.act('unicorn', false)) };
-    this.swapB = button('swap', '', 'be the friend', () => hooks.swap()); this.menuB = button('menu', icon('menu'), 'menu', () => this.openMenu(true)); root.append(this.acts.truck, this.acts.unicorn, this.swapB, this.menuB);
+    this.swapB = button('swap', '', 'be the friend', () => hooks.swap()); let since = 0; // The menu opens on letting go of a short press, so a hand that rests or steers into the corner never stops the game.
+    this.menuB = button('menu', icon('menu'), 'menu', () => { since = performance.now(); }, () => { if (performance.now() - since < 600) this.openMenu(true); }); root.append(this.acts.truck, this.acts.unicorn, this.swapB, this.menuB);
+    for (const [ev, kind] of [['pointerdown', 'down'], ['pointermove', 'move'], ['pointerup', 'up'], ['pointercancel', 'up']] as const) this.menuB.addEventListener(ev, (e) => hooks.finger(kind, e.pointerId, e.clientX, e.clientY));
     this.title = el('title', '<h1>Road Home Island</h1><div class="rock" aria-hidden="true"><svg viewBox="0 0 64 64"><rect x="19" y="6" width="26" height="52" rx="7" fill="#fffaf0"/><rect x="23" y="12" width="18" height="38" rx="3" fill="#8fd2f5"/><circle cx="32" cy="54" r="2" fill="#b99aee"/></svg></div>'); const row = el('cards');
     const card = (list: Who[], count: 1 | 2, lead: Who, label: string): void => { const b = button('card ' + (count === 2 ? 'both' : lead), '', label, () => hooks.start(count, lead)); void list; row.append(b); };
     card(['unicorn'], 1, 'unicorn', 'play as the unicorn'); card(['unicorn', 'truck'], 2, 'truck', 'play together'); card(['truck'], 1, 'truck', 'play as the truck'); this.title.append(row); root.append(this.title);
