@@ -42,6 +42,27 @@
 .act-work.is-held {
   z-index: 3;
 }
+/* Filled step by step round the button, for as long as a finger covers the work. */
+.act-ring {
+  opacity: 0;
+  transform: scale(1);
+  transition: opacity 260ms var(--ease);
+}
+.is-worked > .act-ring {
+  opacity: 1;
+}
+.act-ring > svg {
+  fill: none;
+  stroke: rgba(255, 250, 240, 0.9);
+  stroke-width: 8;
+  stroke-linecap: round;
+}
+.act-ring-on {
+  stroke: var(--gold);
+  stroke-width: 8;
+  opacity: 0;
+  transition: opacity 300ms var(--ease);
+}
 .act-hammer {
   transform-origin: 96% 34%;
 }
@@ -72,6 +93,7 @@
   position: absolute;
   inset: 0.8rem;
   pointer-events: none;
+  transition: transform 300ms var(--ease);
 }
 .act-part--bare .act-part-art,
 .act-part[data-done='true'] .act-part-art {
@@ -89,6 +111,17 @@
 }
 .act-part.is-lifted .act-part-art {
   transform: scale(1.08);
+}
+/* Carried, it floats above the finger. */
+.act-part.is-carried .act-part-art {
+  transform: translateY(-4.4rem) scale(1.08);
+}
+.act-part.is-carried {
+  background: none;
+  box-shadow: none;
+}
+.act-carry {
+  z-index: 6;
 }
 /* On its way and in its place it is just the part, without its tile. */
 .act-part.is-going {

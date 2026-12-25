@@ -32,6 +32,8 @@ export const ZONES = {
   /** Grown-up lock (centre point) and the star rail below it. */
   lock: { x: 347, y: 15 },
   rail: { x: 252, y: 28, w: 190, h: 30 } as Rect,
+  /** The menu button of a trip: between the star rail and the right-hand banner. 46 units is 44 px on the smallest screen. */
+  menu: { x: 448, y: 8, w: 46, h: 46 } as Rect,
   /** The sky band holds the HUD; the hillside starts below it. */
   horizonY: 62,
   /** Footprint of the start building (school or park) at the far top left. */

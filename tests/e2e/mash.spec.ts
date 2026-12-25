@@ -2,7 +2,7 @@
  * Mashing, resting palms and ten fingers at once must never break state or
  * skip a turn (CLAUDE.md, Platform). While the bot plays a trip, storms of
  * pointer downs land everywhere in every phase; the in-page watcher checks on
- * every frame that turns alternate as planned, no roll is hopped past and the
+ * every frame that turns go as planned, no roll is hopped past and the
  * convoy only ever moves forward, and the trip must still finish.
  *
  * WebKit: storms are PointerEvents dispatched in the page from many pointer
@@ -11,7 +11,7 @@
  * palms plus taps), in every phase.
  */
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
-import { botRng, expectTripShape, gameState, hooks, openGame, playTrip, tap, type GameLogs, type TripLog } from './bot';
+import { botRng, expectTripShape, hooks, openGame, playTrip, type GameLogs, type TripLog } from './bot';
 import { installWatch, startStorm, stopStorm, watchReport, type WatchReport } from './lifecycle';
 
 /** Phases every trip passes through and that wait long enough to be stormed from outside the page. */
@@ -23,7 +23,7 @@ async function checkTrip(page: Page, w: WatchReport, logs: GameLogs, style: stri
   const plan = s.trip!;
   // Every planned roll was made, once, by the planned player, in order.
   expect(w.turns.map((t) => t.rollIndex), 'no turn skipped or repeated').toEqual(plan.rolls.map((_, i) => i));
-  expect(w.turns.map((t) => t.turn), 'turns alternate as planned').toEqual(plan.rolls.map((r) => r.player));
+  expect(w.turns.map((t) => t.turn), 'turns go as planned').toEqual(plan.rolls.map((r) => r.player));
   for (const t of w.turns) expect(t.endPos - t.startPos, `roll ${t.rollIndex} moved no further than its ${t.value}`).toBeLessThanOrEqual(t.value);
   expect(w.turns[w.turns.length - 1].endPos).toBe(plan.spaces);
   expect(logs.errors, 'no page or console errors').toEqual([]);
@@ -52,30 +52,9 @@ test('webkit: pointer storms in every phase never skip a turn or hop past a roll
   await checkTrip(page, w, logs, 'mixed');
 });
 
-test('webkit: a single child starts a solo ride by tapping their buckle twice, 6 s apart, then mashes', async ({ page }, testInfo) => {
+test('webkit: a one-player ride through pointer storms: every turn is the rider\'s', async ({ page }, testInfo) => {
   const logs = await openGame(page, '?fresh=1&fast=1&seed=31&style=mixed&day=weekday');
   await installWatch(page);
-  const go = '[data-tap="go"][data-player="p1"]';
-  // First tap buckles (repeated until the title is ready for it, as a child would).
-  await expect
-    .poll(async () => {
-      if ((await page.getAttribute(go, 'data-state')) === 'buckle') await tap(page, go);
-      return page.getAttribute(go, 'data-state');
-    }, { timeout: 10_000, intervals: [300] })
-    .toBe('buckled');
-  // Tapping again straight away does not start a ride alone.
-  await page.waitForTimeout(150);
-  await tap(page, go);
-  await page.waitForTimeout(150);
-  expect((await gameState(page)).ready, 'an early second tap does nothing').toBeNull();
-  // No sign of the other player for over six seconds: the ride alone is offered.
-  await page.waitForTimeout(6_500);
-  expect((await hooks(page)).phase, 'nothing starts by itself').toBe('title');
-  expect((await gameState(page)).buckled.p2).toBeNull();
-  expect((await tap(page, go)).ok, 'second tap').toBe(true);
-  await page.waitForFunction(() => document.documentElement.dataset.phase !== 'title', null, { timeout: 5_000 });
-  expect((await hooks(page)).solo, 'a solo ride for player one').toBe('p1');
-
   await startStorm(page, { everyMs: 90, perStorm: 8, seed: 31 });
   const trip = await playTrip(page, { mode: 'random', solo: 'p1', seed: 31, testInfo });
   const storm = await stopStorm(page);
@@ -92,8 +71,8 @@ interface Pt {
   id: number;
 }
 
-/** Where fingers can land right now: centres of the live targets, the lock to avoid, the viewport. */
-async function touchTargets(page: Page): Promise<{ targets: Array<[number, number, number, number]>; lock: [number, number, number, number] | null; w: number; h: number; phase: string }> {
+/** Where fingers can land right now: centres of the live targets, what to keep clear of, the viewport. */
+async function touchTargets(page: Page): Promise<{ targets: Array<[number, number, number, number]>; avoid: Array<[number, number, number, number]>; w: number; h: number; phase: string }> {
   return page.evaluate(() => {
     const box = (e: Element): [number, number, number, number] => {
       const r = e.getBoundingClientRect();
@@ -103,8 +82,9 @@ async function touchTargets(page: Page): Promise<{ targets: Array<[number, numbe
       .filter((e) => e.getClientRects().length > 0)
       .map(box)
       .filter(([, , w, h]) => w > 1 && h > 1);
-    const lock = document.querySelector('[data-tap="lock"]');
-    return { targets, lock: lock ? box(lock) : null, w: innerWidth, h: innerHeight, phase: document.documentElement.dataset.phase ?? '' };
+    // The lock, and the choices that decide which trip is played (flow.spec.ts mashes those).
+    const avoid = [...document.querySelectorAll('[data-tap="lock"], [data-tap="menu"], [data-tap^="who"], [data-tap^="play-"]')].filter((e) => e.getClientRects().length > 0).map(box);
+    return { targets, avoid, w: innerWidth, h: innerHeight, phase: document.documentElement.dataset.phase ?? '' };
   });
 }
 
@@ -142,11 +122,8 @@ function cdpStorm(page: Page, cdp: CDPSession, seed: number): { phases: string[]
       } catch {
         break;
       }
-      const near = (x: number, y: number): boolean => {
-        if (!t.lock) return false;
-        const [lx, ly, lw, lh] = t.lock;
-        return x > lx - 40 && x < lx + lw + 40 && y > ly - 40 && y < ly + lh + 40;
-      };
+      const near = (x: number, y: number): boolean =>
+        t.avoid.some(([ax, ay, aw, ah]) => x > ax - 20 && x < ax + aw + 20 && y > ay - 20 && y < ay + ah + 20);
       const point = (onTarget: boolean): Pt | null => {
         for (let i = 0; i < 8; i++) {
           let x: number;

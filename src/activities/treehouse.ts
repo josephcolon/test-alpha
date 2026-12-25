@@ -199,10 +199,9 @@ export function treehouseDef(hooks: TreehouseHooks = {}): ActivityDef {
       await part('fix', builder, TOOL_CAPTION[tool], async (c, s) => {
         await fixing;
         if (tool !== 'nail') c.onHelp((m) => void m.send(tool === 'bolt' ? TOOL_PICTURES.bolt() : TOOL_PICTURES.screw()));
-        const turns = spot.fix.length > 1 ? 3 : 5;
         const things: Handy[] = spot.fix.map(([x, y]) => {
           const p = onScreen(x, y);
-          return tool === 'nail' ? makeNail(c, root, { x: p.x, y: p.y - 24, taps: turns }) : makeFastener(c, root, { x: p.x, y: p.y - 14, kind: tool, turns });
+          return tool === 'nail' ? makeNail(c, root, { x: p.x, y: p.y - 24, taps: 3 }) : makeFastener(c, root, { x: p.x, y: p.y - 14, kind: tool, turns: 3 });
         });
         for (const t of things) {
           mine(t.el);

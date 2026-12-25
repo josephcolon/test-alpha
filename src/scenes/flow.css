@@ -1,0 +1,187 @@
+/*
+ * The pictures that lead into and out of a trip: who is riding, the menu,
+ * and "play again". Only transform and opacity animate.
+ */
+
+/* ---------- One picture button: a big picture and a few words under it ---------- */
+.rh-flow-tile {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-evenly;
+  padding: 0.6rem 0.8rem 0.8rem;
+}
+.rh-flow-tile[data-player='p1'] {
+  background: var(--p1-soft);
+  box-shadow:
+    0 0.5rem 0 var(--p1),
+    0 0.9rem 0.3rem rgba(74, 68, 102, 0.14);
+}
+.rh-flow-tile[data-player='p2'] {
+  background: var(--p2-soft);
+  box-shadow:
+    0 0.5rem 0 var(--p2),
+    0 0.9rem 0.3rem rgba(74, 68, 102, 0.14);
+}
+.rh-flow-tile[data-player='both'] {
+  background: var(--gold-soft);
+  box-shadow:
+    0 0.5rem 0 var(--gold),
+    0 0.9rem 0.3rem rgba(74, 68, 102, 0.14);
+}
+.rh-flow-tile[data-lie='flat'] {
+  flex-direction: row;
+  justify-content: center;
+  gap: 1.4rem;
+  padding: 0.4rem 1.6rem 0.6rem;
+}
+.rh-flow-label {
+  display: block;
+  max-width: 100%;
+  font-size: 1.9rem;
+  line-height: 1.15;
+  text-align: center;
+  pointer-events: none;
+}
+.rh-flow-pic {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.rh-flow-pic svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.rh-flow-char {
+  display: block;
+  flex: none;
+  /* The characters are drawn in a 120 x 100 box. */
+  width: calc(var(--h) * 1.2);
+  height: var(--h);
+}
+.rh-flow-char[data-flip='true'] > svg {
+  transform: scaleX(-1);
+}
+.rh-flow-char + .rh-flow-char {
+  margin-left: calc(var(--h) * -0.12);
+}
+.rh-flow-disc {
+  display: block;
+  flex: none;
+  width: var(--h);
+  height: var(--h);
+  padding: calc(var(--h) * 0.2);
+  border-radius: 50%;
+  background: var(--gold);
+  color: var(--ink);
+}
+.rh-flow-disc[data-quiet='true'] {
+  background: var(--gold-soft);
+}
+.rh-flow-stars {
+  display: flex;
+  gap: 0.3rem;
+}
+.rh-flow-stars > span {
+  display: block;
+  width: 2.4rem;
+  height: 2.4rem;
+}
+
+/* ---------- The title: who is riding? ---------- */
+.rh-who {
+  position: absolute;
+  inset: 0;
+  z-index: calc(var(--z-hud) + 1);
+  pointer-events: none;
+}
+.rh-who > button {
+  pointer-events: auto;
+}
+.rh-who.is-leaving > button {
+  pointer-events: none;
+}
+
+/* A plain line for grown-ups while the road rests. */
+.rh-wake-note {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 11.8rem;
+  margin: 0 auto;
+  z-index: var(--z-hud);
+  font-size: 2rem;
+}
+
+/* ---------- The resting house ---------- */
+.rh-again {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-top);
+  pointer-events: none;
+}
+.rh-again > button {
+  pointer-events: auto;
+}
+
+/* ---------- The menu ---------- */
+.rh-menu {
+  position: absolute;
+  /* Over the scenery beside the field too: a tap anywhere outside the card closes it. */
+  inset: 0 -7.6rem;
+  z-index: calc(var(--z-top) + 5);
+}
+.rh-menu__out {
+  position: absolute;
+  inset: 0;
+  background: rgba(74, 68, 102, 0.42);
+}
+.rh-menu__card {
+  position: absolute;
+  pointer-events: auto;
+  background: var(--paper);
+}
+.rh-menu__ask {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 1.4rem;
+  text-align: center;
+  font-size: 2.6rem;
+  font-weight: 700;
+}
+.rh-menu__hold {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  color: var(--ink-soft);
+  font-size: 1.6rem;
+}
+.rh-menu__ring {
+  position: relative;
+  display: block;
+  width: 3.2rem;
+  height: 3.2rem;
+  border-radius: 50%;
+  background: var(--gold-soft);
+}
+.rh-menu__fill {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--gold);
+  transform: scale(0);
+}
+.rh-menu__ring > svg {
+  position: absolute;
+  inset: 0.7rem;
+  width: 1.8rem;
+  height: 1.8rem;
+}

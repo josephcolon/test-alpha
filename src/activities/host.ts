@@ -101,7 +101,7 @@ export function openActivity(req: ActivityRequest, given?: ActivityDef): Promise
 
       // One small, slow celebration: praise for effort and teamwork, never for being clever.
       scene.dataset.state = 'celebrate';
-      ctx.caption(track !== 'both' && assisted ? 'kept_trying' : 'teamwork');
+      ctx.caption(track !== 'both' && (assisted || req.solo) ? 'kept_trying' : 'teamwork');
       audio.sfx('sparkle');
       await ctx.cheer();
       await scope.wait(1250);

@@ -42,10 +42,10 @@ function checkPlan(plan: TripPlan): void {
   // Roughly even: no star strays more than three spaces from its even share of the road.
   for (let i = 0; i < 4; i++) check(Math.abs(at[i] - ((i + 1) * at[4]) / 5) <= 3, 'stars unevenly spread', plan);
 
-  // Rolls: the right number, legal values, alternating players.
+  // Rolls: the right number, legal values, alternating players (or all the rider's).
   check(plan.rolls.length >= MIN_ROLLS && plan.rolls.length <= MAX_ROLLS, `takes ${plan.rolls.length} rolls`, plan);
   plan.rolls.forEach((r, i) => {
-    check(r.player === (i % 2 === 0 ? plan.firstRoller : plan.firstRoller === 'p1' ? 'p2' : 'p1'), 'players do not alternate', plan);
+    check(r.player === (plan.solo ?? (i % 2 === 0 ? plan.firstRoller : plan.firstRoller === 'p1' ? 'p2' : 'p1')), 'wrong roller', plan);
     if (r.player === 'p2') {
       check([1, 2, 3].includes(r.value) && r.parts === undefined, 'bad p2 roll', plan);
     } else {
@@ -117,7 +117,7 @@ describe('planTrip: every seed, style, rider and first roller', () => {
           for (let seed = 0; seed < SEEDS; seed++) {
             const plan = planTrip(planInput({ seed, style, solo, firstRoller }));
             checkPlan(plan);
-            expect(plan.firstRoller).toBe(firstRoller);
+            expect(plan.firstRoller).toBe(solo ?? firstRoller);
             lengths.add(plan.rolls.length);
             spaces.add(plan.spaces);
           }
@@ -447,25 +447,46 @@ describe('rolls', () => {
   it('rollerAt alternates from the first roller', () => {
     expect([0, 1, 2, 3].map((i) => rollerAt('p2', i))).toEqual(['p2', 'p1', 'p2', 'p1']);
     expect([0, 1, 2, 3].map((i) => rollerAt('p1', i))).toEqual(['p1', 'p2', 'p1', 'p2']);
+    for (const p of PLAYER_IDS) for (const first of PLAYER_IDS) expect([0, 1, 2, 3].map((i) => rollerAt(first, i, p))).toEqual([p, p, p, p]);
   });
 
-  it('in a solo ride the absent player still takes turns', () => {
-    const plan = makePlan({ solo: 'p1', firstRoller: 'p2' });
-    expect(plan.rolls.slice(0, 4).map((r) => r.player)).toEqual(['p2', 'p1', 'p2', 'p1']);
+  it('on a one-player trip the rider makes every roll, and there are no more of them than for two', () => {
+    for (const solo of PLAYER_IDS) {
+      for (const firstRoller of PLAYER_IDS) {
+        for (let seed = 0; seed < 200; seed++) {
+          const plan = makePlan({ seed, solo, firstRoller });
+          expect(plan.firstRoller).toBe(solo);
+          expect(plan.rolls.every((r) => r.player === solo)).toBe(true);
+          expect(plan.rolls.length).toBeGreaterThanOrEqual(MIN_ROLLS);
+          expect(plan.rolls.length).toBeLessThanOrEqual(MAX_ROLLS);
+        }
+      }
+    }
+  });
+
+  it('a one-player trip has five stops of its own with no two alike', () => {
+    for (const solo of PLAYER_IDS) {
+      for (const style of STYLES) {
+        for (let seed = 0; seed < 60; seed++) {
+          const ids = makePlan({ seed, solo, style }).stars.map((s) => s.activityId);
+          expect(new Set(ids).size).toBe(5);
+        }
+      }
+    }
   });
 
   it('the guided draw alone always finds a trip of the right length', () => {
     for (let seed = 0; seed < 300; seed++) {
-      for (const firstRoller of PLAYER_IDS) {
+      for (const [firstRoller, solo] of [['p1', null], ['p2', null], ['p1', 'p1'], ['p2', 'p2']] as const) {
         const rng = makeRng(seed);
         const spaces = rng.int(MIN_SPACES, MAX_SPACES);
         const stars = placeStars(spaces, rng).map((space) => ({ space }));
-        const rolls = planRolls({ spaces, stars }, firstRoller, rng, 0); // no free attempts at all
+        const rolls = planRolls({ spaces, stars }, firstRoller, rng, 0, solo); // no free attempts at all
         const plan = handPlan({ spaces, rolls, firstRoller, stars: handPlan().stars.map((s, i) => ({ ...s, space: stars[i].space })) });
         expect(rolls.length).toBeGreaterThanOrEqual(MIN_ROLLS);
         expect(rolls.length).toBeLessThanOrEqual(MAX_ROLLS);
         expect(simulate(plan)).toMatchObject({ rollsUsed: rolls.length, finalPos: spaces });
-        rolls.forEach((r, i) => expect(r.player).toBe(rollerAt(firstRoller, i)));
+        rolls.forEach((r, i) => expect(r.player).toBe(rollerAt(firstRoller, i, solo)));
       }
     }
   });

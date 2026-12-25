@@ -145,5 +145,5 @@ export function restStatus(progress: Progress, now: number): { resting: boolean;
   return { resting: !canStartTrip(progress, now), until };
 }
 
-/** Trips per sitting the panel offers. */
-export const TRIP_CHOICES = [1, 2, 3, 4] as const;
+/** Trips in a row the panel offers. 0 is no limit, the way the game comes. */
+export const TRIP_CHOICES = [0, 1, 2, 3, 4] as const;

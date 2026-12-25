@@ -208,6 +208,8 @@ export interface Progress {
   sitting: { count: number; lastEndedAt: number; restUntil: number };
   keepsakes: Keepsake[];
   nextKeepsakePicker: PlayerId;
+  /** Who rode last (one player or both): the title offers it first. null before the first trip. */
+  lastWho: Who | null;
   creations: Creations;
   /** Which jobs each activity has drawn lately, keyed by activity id, most recent last. */
   jobs: Record<string, string[]>;
@@ -240,10 +242,10 @@ export interface TripPlan {
   /** Number of road spaces. Space 0 is the start, space `spaces` is home. */
   spaces: number;
   stars: StarStop[];
-  /** Pre-drawn rolls in order; rolls alternate players starting with firstRoller. */
+  /** Pre-drawn rolls in order: the players alternate, starting with firstRoller. On a solo ride every roll is the rider's. */
   rolls: Roll[];
   firstRoller: PlayerId;
-  /** The rider when only one player buckled up; null for a normal trip. */
+  /** The rider of a one-player trip; null when both play. */
   solo: PlayerId | null;
   style: RideStyle;
 }
@@ -251,7 +253,7 @@ export interface TripPlan {
 /* ---------- Game state (pure, serialisable) ---------- */
 
 export type Phase =
-  | 'title' // buckle up (or the road is resting)
+  | 'title' // who is playing, then buckle up (or the road is resting)
   | 'announce' // "X starts today. Y starts next time."
   | 'awaitGo' // the active player's GO button glows
   | 'rolling' // roll reveal (transient)
@@ -265,12 +267,14 @@ export type Phase =
   | 'arriveStable' // player one taps; the unicorn walks to the stable
   | 'arriveStars' // stars settle over the roof; "Home together. High five!"
   | 'keepsake' // one player picks a keepsake for the house
-  | 'rest'; // "All done. See you next time."
+  | 'rest'; // "All done. See you next time.", then "play again" when it is wanted
 
 export interface GameState {
   v: 1;
   phase: Phase;
   trip: TripPlan | null;
+  /** Title phase: who is playing, or null while that is still being chosen. */
+  who: Who | null;
   /** Title phase: game-clock time of each player's buckle tap, or null. */
   buckled: Record<PlayerId, number | null>;
   /** Title phase: set once the trip may begin. solo is the rider, or null for both. */
@@ -295,8 +299,17 @@ export interface GameState {
 }
 
 export type GameEvent =
+  /** Title: one of the three pictures. */
+  | { type: 'CHOOSE'; who: Who }
+  /** Title: a change of mind, back to the three pictures. */
+  | { type: 'UNCHOOSE' }
   | { type: 'BUCKLE'; player: PlayerId; at: number }
+  /** From the title once everyone is buckled up, or from the rest ("play again"). */
   | { type: 'START'; plan: TripPlan }
+  /** Any phase of a trip: the same trip from its beginning. */
+  | { type: 'RESTART' }
+  /** Title: go on with a trip that was left half way (a state from `resumeOrFresh`). */
+  | { type: 'CONTINUE'; state: GameState }
   | { type: 'ANNOUNCED' }
   | { type: 'GO'; player: PlayerId }
   | { type: 'ROLL_SHOWN' }

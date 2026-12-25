@@ -10,7 +10,6 @@ import { CHAR, truckSvg } from '../art';
 import { audio } from '../audio';
 import { animate, EASE, EASE_OUT, motion } from '../core/anim';
 import { el, sprite, U } from '../core/dom';
-import { onDrag } from '../core/input';
 import type { Scope } from '../core/time';
 import { rides, sideOf, state } from '../state';
 import { characterSvg } from '../ui/character';
@@ -38,7 +37,7 @@ export interface TapToolOpts {
   onTap(n: number, at: Point): void;
   /** Where the hand taps when it helps (default: the middle). */
   aim?(): Point;
-  /** A finger sliding this many units counts as one more tap (never needed). */
+  /** A finger sliding this many units, in any direction, counts as one more tap (default 80). */
   slide?: number;
 }
 
@@ -64,29 +63,7 @@ export function tapTool(ctx: ActivityCtx, parent: HTMLElement, o: TapToolOpts): 
     },
     hold() {},
     at: () => o.aim?.() ?? middle(),
-    ...(o.slide
-      ? {
-          follow(s: Scope, stepped: (at?: Point) => void) {
-            let from: Point | null = null;
-            const here = (ev: PointerEvent): Point => {
-              const r = ctx.root.getBoundingClientRect();
-              const u = r.width / FIELD.w || 1;
-              return { x: (ev.clientX - r.left) / u, y: (ev.clientY - r.top) / u };
-            };
-            onDrag(node, {
-              onDown(ev) {
-                from = here(ev);
-              },
-              onMove(ev) {
-                const p = here(ev);
-                if (!from || Math.hypot(p.x - from.x, p.y - from.y) < (o.slide ?? 40)) return;
-                from = p;
-                stepped(p);
-              },
-            }, s);
-          },
-        }
-      : {}),
+    stride: o.slide,
   };
 }
 

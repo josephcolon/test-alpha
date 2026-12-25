@@ -140,7 +140,7 @@ export async function installWatch(page: Page): Promise<void> {
       hopsLeft: number;
       hopsDone: number;
       starsEarned: number;
-      trip: null | { firstRoller: string; spaces: number; seed: number; rolls: Array<{ player: string; value: number }> };
+      trip: null | { firstRoller: string; solo: string | null; spaces: number; seed: number; rolls: Array<{ player: string; value: number }> };
     };
     const w = window as unknown as { __rh: { getState(): S }; __rhWatch: unknown };
     const rep = { violations: [] as string[], turns: [] as Array<{ rollIndex: number; turn: string; startPos: number; endPos: number; value: number }>, phases: [] as string[], samples: 0 };
@@ -160,7 +160,8 @@ export async function installWatch(page: Page): Promise<void> {
       }
       const tag = `[${s.phase} roll ${s.rollIndex} pos ${s.pos}]`;
       const other = t.firstRoller === 'p1' ? 'p2' : 'p1';
-      const roller = s.rollIndex % 2 === 0 ? t.firstRoller : other;
+      // Two players alternate; a lone rider takes every turn.
+      const roller = t.solo ?? (s.rollIndex % 2 === 0 ? t.firstRoller : other);
       if (s.turn !== roller) bad(`${tag} turn is ${s.turn}, roll ${s.rollIndex} belongs to ${roller}`);
       const roll = t.rolls[s.rollIndex];
       if (!roll) bad(`${tag} roll index past the planned ${t.rolls.length} rolls`);
@@ -229,7 +230,8 @@ export interface StormReport {
  * changes, `perStorm` pointer downs from fresh pointer ids land on both GO
  * buttons, both halves, any live choice or hold, and random points. About one
  * in five stays down as a resting palm and is lifted up to 1.5 s later. The
- * grown-up lock is never touched.
+ * grown-up lock is never touched, nor are the choices that decide which trip is
+ * played (who is riding, the menu, play again): flow.spec.ts mashes those.
  */
 export async function startStorm(page: Page, opts: StormOptions): Promise<void> {
   await page.evaluate((opts) => {
@@ -283,7 +285,7 @@ export async function startStorm(page: Page, opts: StormOptions): Promise<void> 
           y = innerHeight * rnd();
         }
         const hit = document.elementFromPoint(x, y);
-        if (!hit || hit.closest('[data-tap="lock"]') || hit.closest('[class^="rhp"], [class*=" rhp"]')) continue;
+        if (!hit || hit.closest('[data-tap="lock"], [data-tap="menu"], [data-tap^="who"], [data-tap^="play-"]') || hit.closest('[class^="rhp"], [class*=" rhp"]')) continue;
         const id = nextId++;
         rep.downs++;
         fire(hit, 'pointerdown', x, y, id, true);

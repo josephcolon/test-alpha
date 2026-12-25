@@ -25,7 +25,7 @@ import { bounce, popIn, press } from '../../ui/fx';
 import { stickerSvg } from '../draw';
 import { cushionSvg, JEWEL_TINTS, jewelSize, jewelSpots, jewelSvg, numeralTileSvg, type AddRound } from '../draw-lina-a';
 import { basketSvg, CAKE, CAKE_ICING, CAKE_TOP, cakeSvg, FRIENDS, friendSvg, partyTableSvg, standSvg, TEA_THEMES, treatSvg, type TeaTheme } from '../draw-one';
-import { makeRegion, makeSwatch, tapButton, workAll } from '../hands';
+import { carrySwatch, makeRegion, makeSwatch, tapButton, workAll } from '../hands';
 import { box, choice, PLAY, progressed, row, stepAside, type ActivityCtx, type ActivityDef, type Point } from '../kit';
 import { flyIn, makeAsk, pickOne, prance, sheet, unicorn, wearInCorner } from '../one';
 import { planTeaStop } from '../plan-one';
@@ -297,13 +297,23 @@ const def: ActivityDef = {
           put(ev.clientX || ev.clientY ? { x: (ev.clientX - o.left) / u, y: (ev.clientY - o.top) / u } : somewhere());
           making.touch();
         }, making.scope);
-        swatches.forEach((b, i) => onTap(b, () => {
-          chosen = true;
-          pick(i);
-          audio.sfx('tap');
-          void press(b, making.scope);
-          making.touch();
-        }, making.scope));
+        swatches.forEach((b, i) =>
+          carrySwatch(ctx, making.scope, b, {
+            art: () => b.firstElementChild?.innerHTML ?? '',
+            take() {
+              chosen = true;
+              pick(i);
+              audio.sfx('tap');
+              void press(b, making.scope);
+              making.touch();
+            },
+            target: () => r,
+            drop(at) {
+              put(at);
+              making.touch();
+            },
+          }),
+        );
         ctx.focus(cake);
         await making.finished;
         await s.leave();

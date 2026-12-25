@@ -36,6 +36,7 @@ const seed = (pending: string | null): void => {
   store.setItem(P + 'progress', JSON.stringify({ tripsCompleted: 5 }));
   store.setItem(P + 'curriculumPatch', JSON.stringify({ lettersAdded: ['g'], newestLetter: 'g' }));
   store.setItem(P + 'session', JSON.stringify({ trip: 'old' }));
+  store.setItem(P + 'left', JSON.stringify({ trip: 'left' }));
   store.setItem(P + 'photo.p1', JSON.stringify('data:image/jpeg;base64,AAAA'));
   store.setItem('other.app', 'kept');
   if (pending) store.setItem(P + 'pendingReset', JSON.stringify(pending));
@@ -68,6 +69,7 @@ describe('pending reset at load', () => {
     seed('trip');
     const s = await loadState();
     expect(store.getItem(P + 'session')).toBeNull();
+    expect(store.getItem(P + 'left')).toBeNull();
     expect(store.getItem(P + 'pendingReset')).toBeNull();
     expect(store.getItem(P + 'settings')).not.toBeNull();
     expect(store.getItem(P + 'progress')).not.toBeNull();

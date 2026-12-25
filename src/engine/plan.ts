@@ -29,7 +29,7 @@ export interface PlanInput {
   seed: number;
   weekend: boolean;
   firstRoller: PlayerId;
-  /** The rider when only one player buckled up; null for a normal trip. */
+  /** The rider of a one-player trip; null when both play. */
   solo: PlayerId | null;
   style: RideStyle;
   pools: ActivityPools;
@@ -61,9 +61,9 @@ export function starOwners(solo: PlayerId | null): Who[] {
   return solo ? [solo, solo, solo, solo, solo] : ['p2', 'p1', 'p2', 'p1', 'both'];
 }
 
-/** Who makes roll number `index` (from 0): the players simply alternate. */
-export const rollerAt = (firstRoller: PlayerId, index: number): PlayerId =>
-  index % 2 === 0 ? firstRoller : other(firstRoller);
+/** Who makes roll number `index` (from 0): the players simply alternate, and a lone rider makes every one. */
+export const rollerAt = (firstRoller: PlayerId, index: number, solo: PlayerId | null = null): PlayerId =>
+  solo ?? (index % 2 === 0 ? firstRoller : other(firstRoller));
 
 /* ---------- Stars ---------- */
 
@@ -200,7 +200,7 @@ export function drawRoll(player: PlayerId, rng: Rng): Roll {
  * (which a sound plan never reaches), one derived from the trip seed and index.
  */
 export function rollAt(plan: TripPlan, index: number): Roll {
-  return plan.rolls[index] ?? drawRoll(rollerAt(plan.firstRoller, index), makeRng(plan.seed).fork(`extra:${index}`));
+  return plan.rolls[index] ?? drawRoll(rollerAt(plan.firstRoller, index, plan.solo), makeRng(plan.seed).fork(`extra:${index}`));
 }
 
 /* ---------- Movement ---------- */
@@ -251,12 +251,12 @@ export function simulate(plan: TripPlan): { rollsUsed: number; stops: number[]; 
 }
 
 /** One draw of the whole trip's rolls, or null if the trip would be too short or too long. */
-function tryRolls(road: Road, firstRoller: PlayerId, rng: Rng): Roll[] | null {
+function tryRolls(road: Road, firstRoller: PlayerId, rng: Rng, solo: PlayerId | null): Roll[] | null {
   const rolls: Roll[] = [];
   let at: Standing = { pos: 0, earned: 0 };
   while (at.pos < road.spaces) {
     if (rolls.length === MAX_ROLLS) return null;
-    const roll = drawRoll(rollerAt(firstRoller, rolls.length), rng);
+    const roll = drawRoll(rollerAt(firstRoller, rolls.length, solo), rng);
     rolls.push(roll);
     at = walk(road, at, roll.value);
   }
@@ -269,7 +269,7 @@ function tryRolls(road: Road, firstRoller: PlayerId, rng: Rng): Roll[] | null {
  * take each roll only from the values that leave a trip of the right length
  * within reach.
  */
-function guidedRolls(road: Road, firstRoller: PlayerId, rng: Rng): Roll[] {
+function guidedRolls(road: Road, firstRoller: PlayerId, rng: Rng, solo: PlayerId | null): Roll[] {
   const known = new Map<number, boolean>();
   // Can the convoy, standing here with `made` rolls behind it, still get home in MIN_ROLLS..MAX_ROLLS?
   const canFinish = (at: Standing, made: number): boolean => {
@@ -278,7 +278,7 @@ function guidedRolls(road: Road, firstRoller: PlayerId, rng: Rng): Roll[] {
     const key = at.pos * (MAX_ROLLS + 1) + made; // `earned` follows from `pos`: the convoy visits every space
     let ok = known.get(key);
     if (ok === undefined) {
-      ok = ROLL_VALUES[rollerAt(firstRoller, made)].some((value) => canFinish(walk(road, at, value), made + 1));
+      ok = ROLL_VALUES[rollerAt(firstRoller, made, solo)].some((value) => canFinish(walk(road, at, value), made + 1));
       known.set(key, ok);
     }
     return ok;
@@ -286,7 +286,7 @@ function guidedRolls(road: Road, firstRoller: PlayerId, rng: Rng): Roll[] {
   const rolls: Roll[] = [];
   let at: Standing = { pos: 0, earned: 0 };
   while (at.pos < road.spaces) {
-    const player = rollerAt(firstRoller, rolls.length);
+    const player = rollerAt(firstRoller, rolls.length, solo);
     const good = ROLL_VALUES[player].filter((value) => canFinish(walk(road, at, value), rolls.length + 1));
     const roll = makeRoll(player, rng.pick(good.length > 0 ? good : ROLL_VALUES[player]), rng);
     rolls.push(roll);
@@ -299,18 +299,19 @@ function guidedRolls(road: Road, firstRoller: PlayerId, rng: Rng): Roll[] {
  * Every roll of a trip along `road`. Each attempt draws from its own stream;
  * the first that takes MIN_ROLLS..MAX_ROLLS rolls wins.
  */
-export function planRolls(road: Road, firstRoller: PlayerId, rng: Rng, attempts = MAX_ATTEMPTS): Roll[] {
+export function planRolls(road: Road, firstRoller: PlayerId, rng: Rng, attempts = MAX_ATTEMPTS, solo: PlayerId | null = null): Roll[] {
   for (let attempt = 0; attempt < attempts; attempt++) {
-    const rolls = tryRolls(road, firstRoller, rng.fork(`rolls:${attempt}`));
+    const rolls = tryRolls(road, firstRoller, rng.fork(`rolls:${attempt}`), solo);
     if (rolls) return rolls;
   }
-  return guidedRolls(road, firstRoller, rng.fork('rolls:guided'));
+  return guidedRolls(road, firstRoller, rng.fork('rolls:guided'), solo);
 }
 
 /* ---------- The plan ---------- */
 
 export function planTrip(input: PlanInput): TripPlan {
   const rng = makeRng(input.seed);
+  const firstRoller = input.solo ?? input.firstRoller;
   const spaces = rng.fork('spaces').int(MIN_SPACES, MAX_SPACES);
   const stars = chooseStars(input, placeStars(spaces, rng.fork('stars')), rng);
   return {
@@ -319,8 +320,8 @@ export function planTrip(input: PlanInput): TripPlan {
     spaces,
     stars,
     // The road and its stars are drawn once; only the dice are thrown again.
-    rolls: planRolls({ spaces, stars }, input.firstRoller, rng),
-    firstRoller: input.firstRoller,
+    rolls: planRolls({ spaces, stars }, firstRoller, rng, MAX_ATTEMPTS, input.solo),
+    firstRoller,
     solo: input.solo,
     style: input.style,
   };

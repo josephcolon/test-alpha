@@ -17,6 +17,7 @@ import {
   createCard,
   createHalfZones,
   createLock,
+  createMenuButton,
   createStarRail,
   flyStar,
   highFive,
@@ -25,6 +26,7 @@ import {
   type Card,
   type FlyPoint,
   type HalfZones,
+  type MenuButton,
   type StarRail,
 } from './parts';
 
@@ -40,6 +42,8 @@ export interface Hud {
   caption: Caption;
   card: Card;
   hand: DemoHand;
+  /** The small pause button of a trip. */
+  menu: MenuButton;
   /**
    * Re-read names, sides, rides and photos and redraw the portraits. Call
    * after settings or decor change. Pass the trip decor to dress the
@@ -55,7 +59,7 @@ export interface Hud {
 }
 
 /** Mount the HUD in the play field. Everything is removed when `scope` is disposed. */
-export function mountHud(scope: Scope, opts: { onLock(): void }): Hud {
+export function mountHud(scope: Scope, opts: { onLock(): void; onMenu?(): void }): Hud {
   const root = el('div', { class: 'hud' });
   stage.field.append(root);
   scope.add(() => root.remove());
@@ -65,6 +69,7 @@ export function mountHud(scope: Scope, opts: { onLock(): void }): Hud {
   const banner = createBanner(scope, root);
   const rail = createStarRail(scope, root);
   createLock(scope, root, () => opts.onLock());
+  const menu = createMenuButton(scope, root, () => opts.onMenu?.());
   const caption = createCaption(scope, root);
   const card = createCard(scope, root);
   const top = el('div', { class: 'hud-top' });
@@ -81,6 +86,7 @@ export function mountHud(scope: Scope, opts: { onLock(): void }): Hud {
     caption,
     card,
     hand,
+    menu,
     refresh(next) {
       if (next !== undefined) decor = next;
       for (const p of PLAYERS) go[p].refresh(decor);

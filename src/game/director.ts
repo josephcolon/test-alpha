@@ -17,10 +17,11 @@ import { audio } from '../audio';
 import { flags } from '../core/flags';
 import { makeRng, randomSeed } from '../core/rng';
 import { clock, Scope } from '../core/time';
-import { PLAYERS, type GameEvent, type GameState, type Phase, type PlayerId, type TripDecor, type TripPlan } from '../core/types';
+import { PLAYERS, type GameEvent, type GameState, type Phase, type PlayerId, type SavedSession, type TripDecor, type TripPlan } from '../core/types';
 import {
   canStartTrip,
-  isAuto,
+  isCompany,
+  LEFT_WINDOW_MS,
   isWeekend,
   planTrip,
   progressFraction,
@@ -36,7 +37,21 @@ import { isPanelOpen, openPanel } from '../panel';
 import { createArrivalScene, type ArrivalBeat, type ArrivalScene } from '../scenes/arrival';
 import { createBoardView } from '../scenes/board';
 import { mountPortraitOverlay } from '../scenes/portrait';
-import { clearSession, loadSession, onStateChange, resetEverything, rideStyle, saveSession, state as saved, updateProgress } from '../state';
+import { openTripMenu, type MenuChoice } from '../scenes/trip-menu';
+import {
+  clearLeft,
+  clearSession,
+  clearStop,
+  loadLeft,
+  loadSession,
+  onStateChange,
+  resetEverything,
+  rideStyle,
+  saveLeft,
+  saveSession,
+  state as saved,
+  updateProgress,
+} from '../state';
 import { arriveGarage, arriveStable, arriveStars, keepsake, rest } from './arrive';
 import { installHooks, syncHooks } from './hooks';
 import { activity, starAnnounce, starAward } from './star';
@@ -84,17 +99,22 @@ export function createDirector(): void {
   const root = new Scope();
   mountPortraitOverlay();
   const board = createBoardView(root);
-  const hud = mountHud(root, { onLock: () => lock() });
+  const hud = mountHud(root, { onLock: () => lock(), onMenu: () => openMenu() });
 
   const session = loadSession();
   let state: GameState = resumeOrFresh(session, Date.now());
-  // A save taken during the very last hop resumes already at home: resuming finished that hop itself,
-  // so no event will come by to count the trip. It is counted here instead, exactly once, because the
-  // session is saved again (as the arrival) before this function returns.
-  const savedPhase = (session as { state?: { phase?: unknown } } | null)?.state?.phase;
-  if (savedPhase === 'hopping' && state.phase === 'arriveGarage') {
-    updateProgress((p) => recordTripFinished(p, saved.settings, Date.now()));
-  }
+  /**
+   * A save taken during the very last hop resumes already at home: resuming finished that hop itself,
+   * so no event will come by to count the trip. It is counted here instead, exactly once, because the
+   * session is saved again (as the arrival) straight afterwards.
+   */
+  const countLastHop = (from: SavedSession | null, to: GameState): void => {
+    const savedPhase = (from as { state?: { phase?: unknown } } | null)?.state?.phase;
+    if (savedPhase === 'hopping' && to.phase === 'arriveGarage') {
+      updateProgress((p) => recordTripFinished(p, saved.settings, Date.now()));
+    }
+  };
+  countLastHop(session, state);
   let phaseScope: Scope = root.child();
   let local: Record<string, unknown> = {};
   let shownPhase: Phase | null = null;
@@ -128,7 +148,7 @@ export function createDirector(): void {
       made = planTrip({
         seed: tripSeed,
         weekend: weekendToday(),
-        // A lone rider rolls first; otherwise the starter alternates from trip to trip.
+        // A lone rider takes every roll; otherwise the starter alternates from trip to trip.
         firstRoller: solo ?? saved.progress.nextStarter,
         solo,
         style,
@@ -196,7 +216,7 @@ export function createDirector(): void {
     hud.caption.hide();
     hud.halves.setActive(null);
     hud.banner.show(null, 'turn');
-    for (const p of PLAYERS) hud.go[p].setState('asleep');
+    for (const p of PLAYERS) game.sleep(p);
     dropArrival(false);
 
     board.setPlan(boardPlan(trip));
@@ -222,6 +242,7 @@ export function createDirector(): void {
     const phase = state.phase;
     const def = PHASES[phase];
     syncHooks(state, def.scene, resting());
+    hud.menu.setVisible(phase !== 'title');
 
     if (!force && shownPhase === phase && phaseScope.alive) {
       try {
@@ -235,15 +256,17 @@ export function createDirector(): void {
     // The title is always drawn from scratch; so is the first picture after a load, a reset or a changed seat.
     const fromTrip = shownPhase !== null && shownPhase !== 'title';
     const cold = force || shownPhase === null || phase === 'title';
+    // "Play again" and "start again": a new road under a running game.
+    const newRoad = phase === 'announce' && fromTrip;
     shownPhase = phase;
     phaseScope.dispose();
     const s = (phaseScope = root.child());
     local = {};
 
     try {
-      if (cold) {
+      if (cold || newRoad) {
         // Coming back from the resting house the scene fades; anything else is redrawn at once.
-        if (phase === 'title' && !force && fromTrip && arrivalScene) {
+        if (!force && fromTrip && arrivalScene) {
           const scene = arrivalScene;
           const sc = arrivalScope;
           arrivalScene = null;
@@ -300,7 +323,13 @@ export function createDirector(): void {
       memory.tripsPlanned += 1;
       memory.almostHomeShown = false;
       forgetPlans();
-      updateProgress((p) => recordTripStarted(p, next.trip as TripPlan));
+      // Another trip has begun: the one that waited on the title is let go.
+      clearLeft();
+      updateProgress((p) => ({ ...recordTripStarted(p, next.trip as TripPlan), lastWho: next.trip?.solo ?? 'both' }));
+    }
+    if (ev.type === 'RESTART') {
+      memory.almostHomeShown = false;
+      clearStop();
     }
     // The trip counts from the moment the convoy is home, whatever happens to the rest of the evening.
     if (prev.phase === 'hopping' && next.phase === 'arriveGarage') {
@@ -326,7 +355,7 @@ export function createDirector(): void {
       warn('progress', err);
     }
     persist();
-    present(ev.type === 'RESET');
+    present(ev.type === 'RESET' || ev.type === 'CONTINUE');
     return true;
   }
 
@@ -351,13 +380,10 @@ export function createDirector(): void {
     plan,
     hasArrival: () => arrivalScene !== null,
     arrival,
+    leftTrip,
+    goOn,
+    sleep: (player) => hud.go[player].setState(isCompany(state, player) ? 'hidden' : 'asleep'),
     notNow(player) {
-      // On a solo ride nobody sits in the other seat. A child who comes late and presses it is not
-      // told "not now" for the whole trip: their character on the road gives them a small hello instead.
-      if (isAuto(state, player)) {
-        board.respond(player);
-        return;
-      }
       const now = clock.now();
       if (now - lastNotNow[player] < NOT_NOW_GAP_MS) return;
       lastNotNow[player] = now;
@@ -394,6 +420,56 @@ export function createDirector(): void {
       warn(`banner press in ${state.phase}`, err);
     }
   });
+
+  /* ---------- Leaving a trip, and going on with it ---------- */
+
+  /** What is waiting on the title, checked like any other save. */
+  function leftTrip(): GameState | null {
+    const kept = loadLeft();
+    const found = kept ? resumeOrFresh(kept, Date.now(), LEFT_WINDOW_MS) : null;
+    return found?.trip ? found : null;
+  }
+
+  function goOn(): void {
+    const kept = loadLeft();
+    const found = leftTrip();
+    clearLeft();
+    if (!found) {
+      present(true);
+      return;
+    }
+    if (dispatch({ type: 'CONTINUE', state: found })) countLastHop(kept, found);
+  }
+
+  /** To the title. An unfinished trip waits there, exactly as it stood; one that is over does not. */
+  function leaveTrip(): void {
+    if (state.phase !== 'title' && state.phase !== 'rest') saveLeft({ state, savedAt: Date.now() });
+    dispatch({ type: 'RESET' });
+  }
+
+  /* ---------- The menu of a trip ---------- */
+
+  let menu: { close(): void } | null = null;
+  const closeMenu = (): void => {
+    if (!menu) return;
+    const open = menu;
+    menu = null;
+    delete document.documentElement.dataset.menu;
+    // The clock first: the menu's own way out is an ordinary animation.
+    clock.resume('menu');
+    open.close();
+  };
+  function openMenu(): void {
+    if (menu || isPanelOpen() || state.phase === 'title') return;
+    menu = openTripMenu(root, state, (choice: MenuChoice) => {
+      closeMenu();
+      if (choice === 'again') dispatch({ type: 'RESTART' });
+      else if (choice === 'title') leaveTrip();
+      else if (choice === 'panel') lock();
+    });
+    document.documentElement.dataset.menu = 'true';
+    clock.pause('menu');
+  }
 
   /* ---------- The grown-up panel ---------- */
 
@@ -456,7 +532,10 @@ export function createDirector(): void {
     const away = hiddenAt > 0 ? Date.now() - hiddenAt : 0;
     hiddenAt = 0;
     // Half an hour away without the page being closed is still half an hour away.
-    if (away > RESUME_WINDOW_MS && state.phase !== 'title') dispatch({ type: 'RESET' });
+    if (away > RESUME_WINDOW_MS && state.phase !== 'title') {
+      closeMenu();
+      dispatch({ type: 'RESET' });
+    }
   });
   root.listen(window, 'pagehide', persist);
   audio.setHidden(document.hidden);

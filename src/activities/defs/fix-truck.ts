@@ -145,7 +145,7 @@ const def: ActivityDef = {
           const x = PLAY.x + (PLAY.w - TOY.w * BIG) / 2;
           const y = GROUND_Y - TOY.ground * BIG;
           await glide(mover, x - TOY_AT.x, y - TOY_AT.y, BIG, 620, scope, EASE);
-          const nails = vehicle.nails.map((nx) => makeNail(ctx, root, { x: x + nx * BIG, y: y + (TOY.plankY + 5) * BIG - 25, taps: 2 + ctx.level }));
+          const nails = vehicle.nails.map((nx) => makeNail(ctx, root, { x: x + nx * BIG, y: y + (TOY.plankY + 5) * BIG - 25, taps: 3 }));
           await workAll(ctx, nails, { onDone: (item, k) => ctx.count(k, item.el) });
           nailed = true;
           draw(null, false);

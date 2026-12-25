@@ -15,14 +15,14 @@ import { audio, type SfxName } from '../audio';
 import { characterSvg } from '../ui/character';
 import { animate, EASE, EASE_OUT, motion } from '../core/anim';
 import { el, sprite, U } from '../core/dom';
-import { onDrag, onTap } from '../core/input';
+import { onFingers, onKey, onTap } from '../core/input';
 import { ms } from '../core/time';
 import type { DyeColor, Outfit } from '../core/types';
 import { sideOf } from '../state';
 import { press } from '../ui/fx';
 import { FIELD, type Rect } from '../world/layout';
 import { atelierSvg, moreSvg, spoolSvg, studioRugSvg } from './draw-studio';
-import { makeRegion, makeSwatch } from './hands';
+import { carrySwatch, makeRegion, makeSwatch, meant } from './hands';
 import { stickerSvg } from './draw';
 import { mirrorSvg } from './helping';
 import { box, progressed, stepAside, type ActivityCtx, type HelpFn, type Point } from './kit';
@@ -113,6 +113,9 @@ export interface TableOpts<V> {
   /** Show a paint drop on every part that has nothing yet. */
   drops?: boolean;
 }
+
+/** A finger this close beside the figure (units) means the figure. */
+const BESIDE = 30;
 
 const distance = (p: Point, r: Rect): number => Math.hypot(Math.max(r.x - p.x, 0, p.x - r.x - r.w), Math.max(r.y - p.y, 0, p.y - r.y - r.h));
 
@@ -210,44 +213,29 @@ export async function dressTable<V>(ctx: ActivityCtx, o: TableOpts<V>): Promise<
   lay();
   pick(0);
 
-  slots.forEach((b, i) => {
-    let carried: HTMLElement | null = null;
-    let from: Point = { x: 0, y: 0 };
-    let at: Point = from;
-    const drop = (): void => {
-      if (!carried) return;
-      carried.remove();
-      carried = null;
-      if (distance(at, area) <= 8) fill(nearest(at), at);
-    };
-    s.add(() => carried?.remove());
-    onDrag(b, {
-      onDown(ev) {
+  slots.forEach((b, i) =>
+    carrySwatch(ctx, s, b, {
+      art: () => o.art(shown()[i]),
+      take() {
         making.touch();
         if (hand !== i) audio.sfx('tap');
         void press(b, s);
         pick(i);
-        from = pointOf(ev, ctx.centreOf(b));
       },
-      onMove(ev) {
-        at = pointOf(ev, from);
-        if (!carried) {
-          if (Math.hypot(at.x - from.x, at.y - from.y) < 16) return;
-          carried = sprite(o.art(shown()[i]), 56, 56, 0.5, 0.7);
-          carried.classList.add('studio-carry');
-          ctx.root.append(carried);
-        }
-        carried.style.transform = `translate(${U(at.x)}, ${U(at.y)})`;
-      },
-      onUp: drop,
-    }, s);
-    s.listen(b, 'keydown', (ev: KeyboardEvent) => {
-      if (ev.key === 'Enter' || ev.key === ' ') {
+      target: () => area,
+      drop(at) {
         making.touch();
-        pick(i);
-      }
-    });
-  });
+        // Short of the picture, something still pale comes first.
+        let to = nearest(at);
+        const off = (i: number): number => Math.min(...parts[i].hits.map((h) => distance(at, h)));
+        if (to < parts.length && off(to) > 8)
+          parts.forEach((_, i) => {
+            if (regions[i].dataset.filled !== 'true' && (regions[to].dataset.filled === 'true' || off(i) < off(to))) to = i;
+          });
+        fill(to, at);
+      },
+    }),
+  );
   let more: HTMLButtonElement | null = null;
   if (pageCount(o.shelf.length) > 1) {
     const m = (more = makeSwatch(ctx.root, mx(ctx, MORE), moreSvg(), 'studio-swatch studio-more'));
@@ -268,17 +256,39 @@ export async function dressTable<V>(ctx: ActivityCtx, o: TableOpts<V>): Promise<
     }, s);
   }
 
-  const tapAt = (ev: PointerEvent, own: number): void => {
+  const tapAt = (p: Point, own: number): void => {
     making.touch();
-    const p = pointOf(ev, own >= 0 ? parts[own].spot : { x: area.x + area.w / 2, y: area.y + area.h / 2 });
     // A button answers for its own part, unless a drawn part of another lies right under the finger.
     const near = nearest(p);
     const direct = near < parts.length ? parts[near].hits : extras[near - parts.length].hits;
     const mine = own < 0 || (own !== near && direct.some((h) => distance(p, h) === 0) && !parts[own].hits.some((h) => distance(p, h) === 0)) ? near : own;
     fill(mine, p);
   };
-  regions.forEach((b, i) => onTap(b, (ev) => tapAt(ev, i), s));
-  onTap(reach, (ev) => tapAt(ev, -1), s);
+  regions.forEach((b, i) => onKey(b, () => tapAt(parts[i].spot, i), s));
+  /* A touch on the figure or just beside it dresses the nearest part; a finger that slides on dresses what has nothing yet. */
+  const brushes = new Map<number, number>();
+  onFingers(ctx.root, {
+    down(ev) {
+      const control = ev.target instanceof Element ? ev.target.closest<HTMLButtonElement>('[data-tap]') : null;
+      const own = control ? regions.indexOf(control) : -1;
+      const p = pointOf(ev, own >= 0 ? parts[own].spot : { x: area.x + area.w / 2, y: area.y + area.h / 2 });
+      if (control ? own < 0 : ev.target !== reach && meant(ctx, ev, [...regions, reach], BESIDE) < 0) return false;
+      ev.preventDefault();
+      tapAt(p, own);
+      brushes.set(ev.pointerId, nearest(p));
+      return true;
+    },
+    move(ev) {
+      const p = pointOf(ev, area);
+      const i = nearest(p);
+      if (i >= parts.length || i === brushes.get(ev.pointerId) || !parts[i].hits.some((h) => distance(p, h) === 0)) return;
+      brushes.set(ev.pointerId, i);
+      if (filled.has(i)) return;
+      making.touch();
+      fill(i, p);
+    },
+    up: (id) => void brushes.delete(id),
+  }, s);
 
   await making.finished;
   for (const node of [reach, ...regions, ...slots, more]) node?.remove();

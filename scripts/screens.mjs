@@ -129,6 +129,10 @@ async function act(page) {
   switch (h.phase) {
     case 'title':
       if (h.resting === 'true') return;
+      if (await page.$('[data-tap="who"]')) {
+        await tap(page, '[data-tap="who"][data-who="both"]');
+        return;
+      }
       for (const p of ['p1', 'p2']) {
         if (await page.$(`[data-tap="ride-choice"][data-player="${p}"]`)) {
           await tap(page, `[data-tap="ride-choice"][data-player="${p}"]`, { nth: 1 });
@@ -322,7 +326,14 @@ async function mainTrip(browser) {
   await page.waitForTimeout(1200);
   await shot('01-title-first-run', 'first run, title caption');
   await page.waitForTimeout(2200);
-  await shot('02-title-hand', 'the hand shows a button to buckle');
+  await shot('02-title-hand', 'the hand shows the picture of both');
+  await tap(page, '[data-tap="who"][data-who="p1"]');
+  await page.waitForTimeout(1400);
+  await shot('02b-title-one-player', 'one player: one belt, and the way back');
+  await tap(page, '[data-tap="who-back"]');
+  await page.waitForTimeout(1000);
+  await tap(page, '[data-tap="who"][data-who="both"]');
+  await page.waitForTimeout(1200);
   await tap(page, '[data-tap="go"][data-player="p2"]');
   await page.waitForTimeout(1200);
   await page.waitForTimeout(4600);
@@ -330,8 +341,6 @@ async function mainTrip(browser) {
   await tap(page, '[data-tap="ride-choice"][data-player="p2"]', { nth: 1 });
   await page.waitForTimeout(2400);
   await shot('04-title-one-buckled', 'one buckled, waiting for the other');
-  await page.waitForTimeout(6000);
-  await shot('05-title-solo-offered', 'after 6 s a ride alone is offered');
   await tap(page, '[data-tap="go"][data-player="p1"]');
   await page.waitForTimeout(900);
   await tap(page, '[data-tap="ride-choice"][data-player="p1"]', { nth: 0 });
@@ -346,6 +355,14 @@ async function mainTrip(browser) {
   await shot('09-await-go', 'first turn: GO glows, hand shows it');
   await page.waitForTimeout(7400);
   await shot('10-await-go-reminder', '10 s with no tap: the reminder');
+  await tap(page, '[data-tap="menu"]');
+  await page.waitForTimeout(1200);
+  await shot('10b-menu', 'the menu of a trip, opened with the pause button');
+  await tap(page, '[data-tap="menu-again"]');
+  await page.waitForTimeout(1200);
+  await shot('10c-menu-sure', 'start again asks once more');
+  await tap(page, '[data-tap="menu-keep"]');
+  await page.waitForTimeout(600);
   await tap(page, `[data-tap="go"][data-player="${(await hooks(page)).turn}"]`);
   await waitPhase(page, 'rolling');
   await page.waitForTimeout(1400);
@@ -428,7 +445,13 @@ async function mainTrip(browser) {
   await playUntil(page, (h) => h.phase === 'rest', { every: 300, timeout: 120_000 });
   await page.waitForTimeout(3500);
   await shot('48-rest', 'all done, see you next time');
-  // A second trip at fast speed ends the sitting (two trips), so the title rests.
+  await page.waitForSelector('[data-tap="play-again"]');
+  await page.waitForTimeout(1200);
+  await shot('48b-rest-play-again', 'play again, or change who is playing');
+  await tap(page, '[data-tap="play-change"]');
+  await waitPhase(page, 'title');
+  // With a limit of one trip a sitting, another trip at fast speed ends with the resting road.
+  await page.evaluate(() => localStorage.setItem('roadhome.v1.settings', JSON.stringify({ tripsPerSitting: 1 })));
   await go(page, `?fast=1&${q}`);
   await playUntil(page, (h) => h.phase === 'title' && h.resting === 'true', { every: 80, timeout: 240_000 });
   await go(page, `?${q}`);

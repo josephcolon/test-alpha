@@ -52,8 +52,11 @@ function fitText(node: HTMLElement, base: number, min: number): void {
 export interface HalfZones {
   /** Fires on every pointer down on a half that is not covered by a button. The point is in field units. */
   onPress(fn: (side: Side, point: Point, ev: PointerEvent) => void): () => void;
-  /** Marks which half is live (`data-active`); nothing visible changes. */
-  setActive(side: Side | null): void;
+  /**
+   * Marks which half is live (`data-active`); nothing visible changes. 'both' is a lone rider's:
+   * every spot on the screen counts, the scenery beside the field included.
+   */
+  setActive(side: Side | 'both' | null): void;
 }
 
 export function createHalfZones(scope: Scope, layer: HTMLElement): HalfZones {
@@ -91,7 +94,10 @@ export function createHalfZones(scope: Scope, layer: HTMLElement): HalfZones {
       return () => handlers.delete(fn);
     },
     setActive(side) {
-      for (const b of zones) b.dataset.active = String(b.dataset.side === side);
+      for (const b of zones) {
+        b.dataset.active = String(side === 'both' || b.dataset.side === side);
+        b.classList.toggle('is-wide', side === 'both');
+      }
     },
   };
 }
@@ -362,6 +368,32 @@ export function createLock(scope: Scope, layer: HTMLElement, onLock: () => void)
     button.remove();
     muted.remove();
   });
+}
+
+/* ---------- The menu button ---------- */
+
+export interface MenuButton {
+  setVisible(on: boolean): void;
+}
+
+/** Two soft bars in a paper disc: the way out of a trip, on every screen of it. */
+export function createMenuButton(scope: Scope, layer: HTMLElement, onMenu: () => void): MenuButton {
+  const z = ZONES.menu;
+  const icon = el('span', { class: 'hud-menu__icon' });
+  icon.innerHTML = iconSvg('pause');
+  const button = el('button', { class: 'hud-menu', type: 'button', 'data-tap': 'menu', 'aria-label': 'menu', hidden: true }, [icon]);
+  button.style.left = U(z.x);
+  button.style.top = U(z.y);
+  button.style.width = U(z.w);
+  button.style.height = U(z.h);
+  onTap(button, () => onMenu(), scope);
+  layer.append(button);
+  scope.add(() => button.remove());
+  return {
+    setVisible(on) {
+      button.hidden = !on;
+    },
+  };
 }
 
 /* ---------- Caption ---------- */

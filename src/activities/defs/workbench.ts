@@ -11,7 +11,6 @@ import { characterSvg } from '../../ui/character';
 import { DYE, swatchSvg } from '../../art';
 import { animate, EASE, motion } from '../../core/anim';
 import { el, sprite, U } from '../../core/dom';
-import { onDrag } from '../../core/input';
 import { safeFabric } from '../../core/creations';
 import type { Fabric, HomePiece } from '../../core/types';
 import { sideOf, state } from '../../state';
@@ -20,7 +19,7 @@ import { BENCH_THINGS, fits, GEOMETRY, pieceKey, planBench, RAMP, rampAngle, STO
 import {
   benchSvg, benchThingSvg, birdFaceSvg, birdSvg, cutGapSvg, cutLineSvg, cutX, friendSvg, hingeSvg, lawnSvg, noteSvg, pieceBox, pieceSvg, PLANK, planCardSvg, plankSvg, plateSvg, poleSvg, pondSvg, roadSvg, sawIcon, sawSvg, shelfSvg, thingSvg,
 } from '../draw-bench';
-import { makeFastener, makeNail, makeRegion, makeRub, makeSwatch, paintRegions, tapButton, workAll, type Handy } from '../hands';
+import { FINGER_SETTLE, makeFastener, makeNail, makeRegion, makeRub, makeSwatch, paintRegions, smooth, TAP_SETTLE, tapButton, workAll, type Handy } from '../hands';
 import { TOOL_PICTURES } from '../hands-art';
 import { box, choice, chooseOne, hopBy, PLAY, progressed, row, stepAside, type ActivityCtx, type ActivityDef, type HelpFn, type Point } from '../kit';
 import { openMaking, project, type Step } from '../project';
@@ -60,22 +59,24 @@ function makeSaw(ctx: ActivityCtx, x: number, slant: number, strokes: number): H
   hold.append(blade);
   node.append(gap, hold);
   let count = 0;
+  const line = smooth(ctx.scope, 0, (p) => (gap.style.transform = `scaleY(${p / strokes})`));
+  const lean = smooth(ctx.scope, 0, (d) => (blade.style.transform = `translateY(${U(d)})`));
+  const y = (d: number): string => `translateY(${U(motion.reduced ? 0 : d)})`;
   return {
     el: node,
     total: strokes,
     get count() {
       return count;
     },
-    step() {
+    step(_at, dragged) {
       if (count >= strokes) return false;
-      const was = count / strokes;
       count += 1;
       node.dataset.count = String(count);
       progressed(ctx);
       audio.sfx('sand');
-      const y = (d: number): string => `translateY(${U(motion.reduced ? 0 : d)})`;
-      void animate(blade, [{ transform: y(0) }, { transform: y(-15), offset: 0.35 }, { transform: y(9), offset: 0.8 }, { transform: y(0) }], { duration: 340, easing: EASE }, ctx.scope);
-      void animate(gap, [{ transform: `scaleY(${was})` }, { transform: `scaleY(${count / strokes})` }], { duration: 340 }, ctx.scope);
+      line.to(count, dragged ? FINGER_SETTLE : TAP_SETTLE);
+      // Under a finger the blade goes to and fro with it.
+      if (!dragged) void animate(blade, [{ transform: y(0) }, { transform: y(-15), offset: 0.35 }, { transform: y(9), offset: 0.8 }, { transform: y(0) }], { duration: 340, easing: EASE }, ctx.scope);
       if (count === strokes) {
         node.dataset.done = 'true';
         ctx.scope.after(360, () => node.classList.remove('is-held'), 'anim');
@@ -85,19 +86,13 @@ function makeSaw(ctx: ActivityCtx, x: number, slant: number, strokes: number): H
     hold(on) {
       node.classList.toggle('is-held', on);
     },
-    follow(s, stepped) {
-      let from: number | null = null;
-      onDrag(node, {
-        onDown(ev) {
-          from = ev.clientY;
-        },
-        onMove(ev) {
-          if (from === null || Math.abs(ev.clientY - from) < node.getBoundingClientRect().height * 0.18) return;
-          from = ev.clientY;
-          stepped();
-        },
-      }, s);
+    drag(p) {
+      if (!motion.reduced) lean.to(Math.min(18, Math.max(-18, (p.y - r.y - r.h / 2) * 0.5)), FINGER_SETTLE);
     },
+    show: (p) => line.to(p, FINGER_SETTLE),
+    // Any direction saws; a stroke is about half the plank.
+    stride: 44,
+    way: [{ x: 0, y: -34 }, { x: 0, y: 26 }, { x: 0, y: -34 }, { x: 0, y: 26 }],
   };
 }
 

@@ -4,14 +4,16 @@ A cooperative board game for two small players on one phone held sideways. One c
 
 ## 1. The trip in one page
 
-1. **Title.** The board is visible with the convoy at the start (school on weekdays, park on weekends). Each player buckles up by tapping their own big button. First time only (and later from a small button) each picks a ride with one tap. If only one buckles up and taps again after 6 seconds, a solo ride starts.
-2. **Announce.** "Jojo starts today. Lina starts next time." The starter alternates every trip.
-3. **Turn loop.** The active player's button glows (`awaitGo`), they tap it, a roll appears on the button (`rolling`), then they tap anywhere on their half once per hop (`awaitHop` / `hopping`). Each hop moves the convoy one space, lights the space, shows the count and plays a step tone. A stalled hop is taken automatically after about 5 seconds. Then the turn passes (`turnPass`).
+1. **Title.** The board is visible with the convoy at the start (school on weekdays, park on weekends). Three big pictures ask who is playing: the unicorn alone, both together, the truck alone. The last choice glows. Then a belt for each one playing: two players buckle up as a pair, a lone rider taps once and is off. An arrow goes back to the pictures. First time only (and later from a small button) each picks a ride with one tap. A trip that was left half way waits under the pictures as "Go on with your trip".
+2. **Announce.** "Jojo starts today. Lina starts next time." The starter alternates every trip. (Skipped on a one-player trip.)
+3. **Turn loop.** The active player's button glows (`awaitGo`), they tap it, a roll appears on the button (`rolling`), then they tap anywhere on their half once per hop (`awaitHop` / `hopping`). Each hop moves the convoy one space, lights the space, shows the count and plays a step tone. A stalled hop is taken automatically after about 5 seconds. Then the turn passes (`turnPass`). **One player** takes every roll and turn: no waiting, no turn cards, a tap anywhere on the screen hops, all five stars and both arrival jobs are theirs, and the friend rides along as company.
 4. **Star stops.** Landing on a star always stops the convoy and drops leftover hops. Stars belong to players in fixed order (player two, player one, player two, player one, both). The star is announced, a little project opens (3 to 6 steps, 30-60 seconds), and the star always flies to the star rail.
-5. **Arrival.** Player two taps: the truck parks, the garage door comes down, a blanket lands. Player one taps: the unicorn walks to the stable, the crown goes on its hook. The five stars settle over the roof, the windows glow, "Home together. High five!". Then the scene rests: "All done. See you next time." No play-again button.
+5. **Arrival.** Player two taps: the truck parks, the garage door comes down, a blanket lands. Player one taps: the unicorn walks to the stable, the crown goes on its hook. The five stars settle over the roof, the windows glow, "Home together. High five!". Then the scene rests: "All done. See you next time." After about six calm seconds two pictures come up: "Play again" (same players, a new road) and "Change who is playing" (the title). With no tap the scene simply goes on resting.
 6. **The treehouse** (after the stars, before the rest): one more piece goes up every trip. Player two picks and fixes it, player one paints it, and both light it. (The engine phase is still called `keepsake`.)
 
 One trip is 22-26 spaces, 9-12 rolls, 5 stars, about 8-10 minutes with stops of 30-60 seconds each. Measured with scripted child-paced players on fresh saves, which never linger: 7.2-8.3 minutes, stops 33-65 seconds, the breath 26-29, the treehouse about 30.
+
+**The menu.** A small pause button right of the lock (`ZONES.menu`) is on every screen of a trip. It pauses the game and offers: keep playing, start this trip again (asks once more), stop or change players (back to the title, where the trip waits), and the hold into the grown-up panel. A tap outside closes it.
 
 ## 2. Screen layout
 
@@ -55,7 +57,7 @@ src/
                           defs/<id>.ts (one per activity), draw-<track>-a/b.ts (pure round planning + SVG for
                           the defs, kept apart so unit tests can import it without the audio module)
   hud/                    GO buttons, turn banner, star rail, lock, roll face, count pop, demo hand
-  scenes/                 board (title + trip), arrival, rest, portrait overlay, ride picker, yard.ts (what the
+  scenes/                 board (title + trip), arrival, rest, portrait overlay, ride picker, who-picker.ts, trip-menu.ts, yard.ts (what the
                           stops left behind, drawn from the saved pieces; pure)
   game/                   director: maps engine phases to scenes, animation and input; persistence
   panel/                  grown-up panel: index.ts (sheet and sections), edit.ts (pure curriculum edits and
@@ -76,20 +78,24 @@ dev/                      lane harness pages (art sheet, creations sheet, single
 - `planTrip(input)` draws the whole trip up front from a seed: number of spaces (22-26), five star stops with owners and activities, and the full sequence of rolls. Because activities never change movement, the plan is simulated at planning time and re-drawn until it needs 9-12 rolls.
 - `reduce(state, event)` is the only way state changes. An event that is not valid in the current phase returns the same state object, which is what makes mashing harmless.
 - `adapt(skill, assisted)` steps a skill up after three unassisted completions in a row and down after two assisted ones, within 1-3.
-- `resumeOrFresh(saved, now)` resumes the same turn, or starts fresh at the title after 30 minutes.
-- `canStartTrip` / `recordTripFinished` implement trips-per-sitting and the 10 minute rest.
+- `rollerAt(firstRoller, index, solo)` says whose roll it is: alternating for two, always the rider for one. `planTrip({ solo })` gives the rider all the rolls and stars, five different stops.
+- `CHOOSE` / `UNCHOOSE` set and clear `GameState.who`; the last `BUCKLE` that is needed makes the trip ready; `START` is accepted from `title` and `rest`; `RESTART` puts the same plan back at its beginning; `CONTINUE { state }` puts a trip that was left back on the road.
+- `resumeOrFresh(saved, now, windowMs?)` resumes the same turn, or starts fresh at the title after 30 minutes. A trip left through the menu uses `LEFT_WINDOW_MS` (24 hours). One-player saves from before the rider took every turn are handed over to the rider.
+- `canStartTrip` / `recordTripFinished` implement trips-per-sitting and the 10 minute rest. Off by default (`tripsPerSitting: 0`); a grown-up can choose 1 to 4.
+- Saved data has a version (`SAVE_VERSION` in `src/state/index.ts`). `migrate()` runs once per version: version 2 moves the old default limit of 2 to no limit and wakes a resting road.
 
 Phase flow:
 
 ```
 title -> announce -> awaitGo -> rolling -> awaitHop <-> hopping -> turnPass -> awaitGo ...
                                                hopping -> starAnnounce -> activity -> starAward -> turnPass
-                                               hopping -> arriveGarage -> arriveStable -> arriveStars -> keepsake -> rest -> title
+                                               hopping -> arriveGarage -> arriveStable -> arriveStars -> keepsake -> rest -> title | announce (play again)
+any phase of a trip: RESTART -> announce, RESET -> title, and CONTINUE from the title back again
 ```
 
 ### 3.2 Director (`src/game`)
 
-Holds the current `GameState`, persists it on every change, mirrors it to `<html data-phase data-turn data-pos data-stars data-scene>` and runs one `enterPhase` routine per phase. Each routine sets up what is on screen and which inputs are live, then dispatches the next event when its animation or input completes. Every phase can be entered cold, which is how resume works. In a solo ride the director plays the absent player's turns automatically.
+Holds the current `GameState`, persists it on every change, mirrors it to `<html data-phase data-turn data-pos data-stars data-scene>` and runs one `enterPhase` routine per phase. Each routine sets up what is on screen and which inputs are live, then dispatches the next event when its animation or input completes. Every phase can be entered cold, which is how resume works. It also owns the menu (`openMenu`, clock paused under the reason `menu`), leaving (`leaveTrip` saves the trip under `left`) and going on (`goOn`).
 
 ### 3.3 Activities (`src/activities`)
 
@@ -140,7 +146,7 @@ Pure functions returning SVG markup strings, exported from `src/art/index.ts`. C
 
 ### 3.6 Test hooks
 
-- `<html data-phase data-turn data-pos data-stars data-scene data-solo data-resting>` reflects the engine on every change (`data-solo` is the rider or `none`; `data-resting` is `true` while the title shows the resting road).
+- `<html data-phase data-turn data-pos data-stars data-scene data-who data-solo data-resting data-menu>` reflects the engine on every change (`data-who` is the choice on the title: `p1`, `p2`, `both` or `none`; `data-solo` is the rider or `none`; `data-menu` is there only while the menu is open; `data-resting` is `true` while the title shows the resting road).
 - `window.__rh.getState()` returns the current `GameState`; `window.__rh.dispatch(event)` exists in development and with `?fast=1` or `?debug=1`.
 - Buttons: `[data-tap="go"][data-player][data-side][data-state]`, `[data-tap="lock"]`, activity choices `[data-tap="choice"][data-correct]`, the activity root `[data-activity="<id>"]`.
 - Hands-on work, set by `hands.ts` and `project.ts` (never by hand in a def):
@@ -166,9 +172,11 @@ End-to-end tests (`tests/e2e`, Playwright) run the production build through `vit
 | --- | --- |
 | `coverage.spec.ts` | No browser. The trip matrix, as the pure planner predicts it, opens every activity and plays each chooser wrong-first somewhere; every matrix trip has a sound plan. |
 | `trips.spec.ts` | Whole trips at `?fast=1` in cozy, mixed and school at 667x375, 844x390, 932x430 and 1920x1080, with random and deliberately wrong inputs; solo rides for each player, swapped sides, a weekend start. Each must reach the rest with five stars, no errors, and exactly the planned road and activities. |
-| `layout.spec.ts` | Trips that between them open every activity, at each size, and at 844x390 and 932x430 with simulated safe-area insets. Every new screen is measured: targets >= 80 units, GO >= 104, gaps >= 18, grown-up controls >= 44 px, no text overflow, captions of six words or fewer, and with insets every target clear of them and 24 units above the bottom. Plus the portrait "turn me sideways" card. `RH_LAYOUT_SHOTS=1` saves a screenshot per screen. |
-| `mash.spec.ts` | WebKit: pointer storms in every phase while a trip plays; an in-page watcher checks turns alternate, no roll is hopped past and the convoy only moves forward. A single child starting a solo ride and mashing. Chromium (`@chromium`): ten real touches at once in every phase. |
+| `layout.spec.ts` | Trips that between them open every activity, at each size, and at 844x390 and 932x430 with simulated safe-area insets. Every new screen (menu, play again and "go on" included) is measured: targets >= 80 units, GO >= 104, gaps >= 18, grown-up controls >= 44 px, no text overflow, captions of six words or fewer, and with insets every target clear of them and 24 units above the bottom. Plus the portrait "turn me sideways" card. `RH_LAYOUT_SHOTS=1` saves a screenshot per screen. |
+| `flow.spec.ts` | One player (each) and two, a change of mind, play again, start again, leaving mid-project and going on after a reload, the menu in every phase, its three-second hold, mashing the menu, and the resting road: the migration, its words and waking it. |
+| `mash.spec.ts` | WebKit: pointer storms in every phase while a trip plays; an in-page watcher checks turns go as planned, no roll is hopped past and the convoy only moves forward. The same on a one-player ride. Chromium (`@chromium`): ten real touches at once in every phase. |
 | `resume.spec.ts` | Reloading at every kind of moment resumes the same turn and the trip completes; more than 30 minutes away starts fresh, less resumes; backgrounding pauses and coming back carries on. |
+| `gestures.spec.ts` | Shaky, imprecise motions on real stops: circles both ways, a twist to and fro, a swipe, a scribble, holding, starting beside it; parts dropped short, flicked, taken away; rubbing half the surface. Chromium (`@chromium`): two real fingers twisting, a cancelled touch, a resting palm. |
 | `projects.spec.ts` | Reloading after every step of every stop that keeps a draft comes back at that step; damaged and foreign drafts start the stop again; half an hour away forgets it. |
 | `creations.spec.ts` | What was made is worn on the title and in a stop, also after a reload; old and damaged saves open the title; the helper is harmless and absent on a solo ride. |
 | `offline.spec.ts` | Online, a whole trip requests nothing from any other origin; the precache holds everything a trip loads (WebKit). Chromium (`@chromium`): the precached build plays a whole trip with the network off. |
@@ -232,13 +240,16 @@ await project(ctx, [
 
 | helper | what a tap does | the finger way |
 | --- | --- | --- |
-| `makeFastener` (`screw`/`bolt`, `in`/`out`) | a quarter turn, one step in or out | go round with a finger, either way |
-| `makeNail` | the hammer swings, the nail sinks a step | |
-| `makePump` | one push; `onAir(0..1)` inflates something | |
-| `makeRub` (`sander`/`cloth`/`brush`) | rubs the nearest spot cleaner | slide |
-| `fitParts` | the part goes to its place | drag it near its place |
-| `paintRegions` | a swatch is picked up; a region fills | |
+| `makeFastener` (`screw`/`bolt`, `in`/`out`) | a third of a turn, one step in or out (3 by default) | any movement on or near it, or staying down; it always turns the right way |
+| `makeNail` | the hammer swings, the nail sinks a step | the same |
+| `makePump` | one push; `onAir(0..1)` inflates something | the same |
+| `makeRub` (`sander`/`cloth`/`brush`) | rubs the nearest spot cleaner | the same; the tool goes with the finger, the last bit cleans itself |
+| `fitParts` | the part goes to its place | drag or flick it: let go anywhere, it goes to its place |
+| `paintRegions` | a swatch is picked up; a region fills | slide over the pale regions; carry a swatch towards one |
 
+- **Any honest effort counts** (`gesture.ts`, pure). `workAll` follows every finger that lands on a thing or within 60 units of one (the nearest, never past another control): the touch is one step, then each `stride` units of travel in any direction is another, and a finger lying still makes one every 640 ms. Two fingers add up. Steps on one thing stay 130 ms apart, and at most two are saved up, so mashing cannot rush a stop. A `Handy` of your own gets all this for nothing; it may add `stride`, `show(progress)` (move the picture along with fractions), `drag(at)` (the tool follows the finger), `tail` (last steps that do themselves) and `way` (what the hand demonstrates after the tap).
+- `carrySwatch` gives a swatch of your own the tap and the carrying over; `meant` says which of several things a finger near them means.
+- Anything else that follows a finger uses `onFingers` or `onDrag` (`core/input.ts`), which end every finger exactly once, also when the phone takes it away or forgets to say so. A finger that is lost must leave things as a lifted one would.
 - The first four are worked with `workAll(ctx, things)`: any order, one tool that moves along, done when all are done. `fitParts` and `workAll` leave their buttons where they are; the def removes them or appends them to its picture.
 - A fastener's button is `size` units (88), its hole sits 0.16 x size below its middle, and a spanner sweeps 0.9 x size around it. A nail's wood surface sits 0.28 x size below its middle. A raised driver reaches 1.15 x size above `y` and a raised hammer 1.05 x size, and the caption ends at 112: keep `y` at 214 or more for a screw and 206 or more for a nail.
 - The strip of step pictures sits above the actor's portrait (`y` 146..238 there): keep it clear, or pass `strip`. The done button is 104 units, at the bottom of PLAY on the actor's side; `doneAt` moves it. Regions and swatches must stay 18 clear of it.

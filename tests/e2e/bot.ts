@@ -8,7 +8,7 @@
  * the page (decision 21); Chromium specs can use CDP touch events instead.
  *
  * The bot reads the hooks on <html> (data-phase, data-turn, data-pos,
- * data-stars, data-scene, data-solo, data-resting) and the live buttons
+ * data-stars, data-scene, data-who, data-solo, data-resting, data-menu) and the live buttons
  * ([data-tap], [data-correct]) and never uses window.__rh.dispatch.
  *
  * Inside an activity the bot needs no special case per activity, only these
@@ -40,6 +40,7 @@ export interface Hooks {
   pos: string;
   stars: string;
   scene: string;
+  who: string;
   solo: string;
   resting: string;
 }
@@ -100,6 +101,7 @@ export const hooks = (page: Page): Promise<Hooks> =>
       pos: d.pos ?? '',
       stars: d.stars ?? '',
       scene: d.scene ?? '',
+      who: d.who ?? '',
       solo: d.solo ?? '',
       resting: d.resting ?? '',
     };
@@ -195,16 +197,18 @@ export async function release(page: Page, pointerId: number): Promise<void> {
 }
 
 /**
- * Tap the middle of the active player's half, the way a hop is made. The point
+ * Tap the middle of the active player's half (on a one-player trip: of either half), the way a hop is made. The point
  * is accepted only if the top element there belongs to that half or to the
  * roller's own button (decision 37).
  */
 export async function tapHalf(page: Page, turn: string, rng: BotRng): Promise<TapResult> {
   const fx = 0.3 + rng.next() * 0.4;
   const fy = 0.25 + rng.next() * 0.3;
+  const pick = rng.next();
   return page.evaluate(
-    ({ turn, fx, fy }) => {
-      const half = document.querySelector('[data-tap="half"][data-active="true"]');
+    ({ turn, fx, fy, pick }) => {
+      const halves = document.querySelectorAll('[data-tap="half"][data-active="true"]');
+      const half = halves[Math.floor(pick * halves.length)];
       if (!half) return { ok: false, note: 'missing' };
       const b = half.getBoundingClientRect();
       if (b.width < 1) return { ok: false, note: 'missing' };
@@ -221,7 +225,7 @@ export async function tapHalf(page: Page, turn: string, rng: BotRng): Promise<Ta
       hit.dispatchEvent(new PointerEvent('pointerup', { ...init, buttons: 0 }));
       return { ok: true, note: 'ok' };
     },
-    { turn, fx, fy },
+    { turn, fx, fy, pick },
   );
 }
 
@@ -438,6 +442,17 @@ export async function playTrip(page: Page, opts: TripOptions): Promise<TripLog> 
     switch (h.phase) {
       case 'title': {
         if (h.resting === 'true') break;
+        // Who is playing: one of the three pictures. A choice somebody else made is taken back first.
+        const who = opts.solo ?? 'both';
+        sig += `|${h.who}`;
+        if (h.who === 'none') {
+          note(await tap(page, `[data-tap="who"][data-who="${who}"]`), `who ${who}`);
+          break;
+        }
+        if (h.who !== who) {
+          note(await tap(page, '[data-tap="who-back"]'), 'who back');
+          break;
+        }
         for (const p of ['p1', 'p2'] as const) {
           if (!present(p)) continue;
           const picker = `[data-tap="ride-choice"][data-player="${p}"]`;
@@ -448,8 +463,7 @@ export async function playTrip(page: Page, opts: TripOptions): Promise<TripLog> 
           }
           const st = await page.getAttribute(`[data-tap="go"][data-player="${p}"]`, 'data-state').catch(() => null);
           sig += `|${p}:${st}`;
-          // Buckle up; a lone rider taps again once the ride alone is offered.
-          if (st === 'buckle' || (opts.solo && st === 'buckled')) note(await tap(page, `[data-tap="go"][data-player="${p}"]`), `go ${p}`);
+          if (st === 'buckle') note(await tap(page, `[data-tap="go"][data-player="${p}"]`), `go ${p}`);
         }
         break;
       }
@@ -520,7 +534,7 @@ export async function playTrip(page: Page, opts: TripOptions): Promise<TripLog> 
       }
       case 'arriveGarage':
       case 'arriveStable': {
-        const who = h.phase === 'arriveGarage' ? 'p2' : 'p1';
+        const who = opts.solo ?? (h.phase === 'arriveGarage' ? 'p2' : 'p1');
         if (present(who)) {
           const st = await page.getAttribute(`[data-tap="go"][data-player="${who}"]`, 'data-state').catch(() => null);
           sig += `|${st}`;
@@ -563,6 +577,7 @@ export async function expectTripShape(page: Page, opts: { solo?: PlayerId; style
   expect(s.rollIndex + 1, 'every planned roll is used, no more').toBe(trip.rolls.length);
   expect(trip.style).toBe(opts.style);
   expect(trip.solo).toBe(opts.solo ?? null);
+  if (opts.solo) expect(new Set(trip.rolls.map((r) => r.player)), 'every roll is the rider\'s').toEqual(new Set([opts.solo]));
   const owners = trip.stars.map((x) => x.owner);
   expect(owners).toEqual(opts.solo ? [opts.solo, opts.solo, opts.solo, opts.solo, opts.solo] : ['p2', 'p1', 'p2', 'p1', 'both']);
   expect(trip.stars[4].activityId, 'the fifth star is the breath').toBe('breath');

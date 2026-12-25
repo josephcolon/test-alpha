@@ -52,7 +52,8 @@ export const boardPlan = (plan: TripPlan): BoardPlan => ({
 /** A child who taps their own character gets a small, harmless answer (the board limits how often). */
 export function respondToken(g: Game, side: Side, point: Point): void {
   const who = g.board.tokenAt(point.x, point.y);
-  if (who && who === playerAt(side)) g.board.respond(who);
+  // A lone rider has both to themselves.
+  if (who && (who === playerAt(side) || g.state.trip?.solo)) g.board.respond(who);
 }
 
 /** A spot in the middle of a player's half, for the "tap anywhere here" demonstration. */

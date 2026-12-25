@@ -53,9 +53,9 @@ describe('truck-shop', () => {
     expect(keepStripeVisible('fire', emptyTruck()).stripe).toBeNull();
   });
 
-  it('gives every slot a tool, and a few more turns at higher levels', () => {
+  it('gives every slot a tool, and never more than three turns', () => {
     for (const s of SLOTS) expect(FIXING[s]).toBeTruthy();
-    expect([1, 2, 3].map((l) => planShop(l, 'wheels', 'horn').turns)).toEqual([4, 5, 6]);
-    expect(planShop(Number.NaN, 'wheels', 'horn').turns).toBe(4);
+    expect([1, 2, 3].map((l) => planShop(l, 'wheels', 'horn').turns)).toEqual([3, 3, 3]);
+    expect(planShop(Number.NaN, 'wheels', 'horn').turns).toBe(3);
   });
 });

@@ -126,11 +126,11 @@ async function start(): Promise<void> {
         break;
       }
       case 'solo':
-        hud.go.p1.setState('buckled', { soloReady: true });
+        hud.go.p1.setState('buckled');
         hud.go.p2.setState('buckle');
         hud.banner.set('p1', 'title');
         hud.banner.set('p2', 'title');
-        hud.caption.show('ride_alone', { say: false });
+        hud.caption.show('buckle_up', { say: false });
         break;
       case 'home':
         hud.go.p2.setState('home');

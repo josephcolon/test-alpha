@@ -8,8 +8,10 @@
  *   tapButton                                       a bare button of a given kind
  *
  * The same promises everywhere:
- *  - A tap always does it. Turning or dragging with a finger is a second way
- *    to do the same thing; doing it "wrongly" is never punished.
+ *  - A tap always does it, and so does any other honest effort (gesture.ts):
+ *    a circle either way, twisting to and fro, a swipe, a scribble, two
+ *    fingers, or a finger that just stays down. It may start beside the thing.
+ *    A part let go anywhere goes to its place.
  *  - State changes at the moment of the touch; pictures catch up. So mashing,
  *    ten fingers and pausing cannot lose or double a step.
  *  - Help escalates like everywhere else: about 2 s the hand shows how, 8 s the
@@ -27,11 +29,13 @@
 import './hands.css';
 import { audio, type SfxName } from '../audio';
 import { animate, EASE, EASE_OUT, motion } from '../core/anim';
-import { el, U } from '../core/dom';
-import { onDrag, onTap } from '../core/input';
-import { ms, Scope } from '../core/time';
+import { el, sprite, U } from '../core/dom';
+import { onDrag, onFingers, onKey, onTap } from '../core/input';
+import { clock, ms, Scope } from '../core/time';
 import { press } from '../ui/fx';
+import type { DemoHand } from '../ui/hand';
 import { FIELD, type Rect } from '../world/layout';
+import { carriedOver, carriedTo, Effort, NEAR, nearestBox, SLIDE_NEAR } from './gesture';
 import {
   aim,
   DEMO_AFTER,
@@ -105,8 +109,81 @@ function rootPoint(ctx: ActivityCtx, ev: PointerEvent, node: Element): Point {
   return { x: (ev.clientX - o.left) / u, y: (ev.clientY - o.top) / u };
 }
 
-/** Screen pixels per unit. */
-const unit = (ctx: ActivityCtx): number => ctx.root.getBoundingClientRect().width / FIELD.w || 1;
+/** An element's box in root units. */
+function boxOf(ctx: ActivityCtx, node: Element): Rect {
+  const o = ctx.root.getBoundingClientRect();
+  const u = o.width / FIELD.w || 1;
+  const r = node.getBoundingClientRect();
+  return { x: (r.left - o.left) / u, y: (r.top - o.top) / u, w: r.width / u, h: r.height / u };
+}
+
+/** Screen pixels to root units, measured once for a whole path. */
+function toRoot(ctx: ActivityCtx): (p: Point) => Point {
+  const o = ctx.root.getBoundingClientRect();
+  const u = o.width / FIELD.w || 1;
+  return (p) => ({ x: (p.x - o.left) / u, y: (p.y - o.top) / u });
+}
+
+/**
+ * Which of `els` a finger means: the one it is on, or the nearest one within
+ * `reach` when it is on no other control and nearer to none. -1 for none.
+ */
+export function meant(ctx: ActivityCtx, ev: PointerEvent, els: readonly HTMLElement[], reach = NEAR): number {
+  const control = ev.target instanceof Element ? ev.target.closest('[data-tap]') : null;
+  if (control) return els.indexOf(control as HTMLElement);
+  const others = [...ctx.root.querySelectorAll<HTMLElement>('[data-tap]')].filter((e) => !els.includes(e) && !(e as HTMLButtonElement).disabled && getComputedStyle(e).pointerEvents !== 'none');
+  const i = nearestBox(rootPoint(ctx, ev, ctx.root), [...els, ...others].map((e) => boxOf(ctx, e)), reach);
+  return i < els.length ? i : -1;
+}
+
+/** A picture that follows a number smoothly: `to` may be asked again at any moment, and it goes on from where it is. */
+export function smooth(scope: Scope, from: number, draw: (v: number) => void): { to(v: number, settle: number): void } {
+  let now = from;
+  let goal = from;
+  let settle = 300;
+  let raf = 0;
+  let last = 0;
+  draw(now);
+  scope.add(() => cancelAnimationFrame(raf));
+  const frame = (t: number): void => {
+    const dt = Math.max(1, Math.min(64, t - last));
+    last = t;
+    // Nearly there (95%) after `settle`.
+    now += (goal - now) * (1 - Math.exp((-3 * dt) / Math.max(1, ms(settle))));
+    if (Math.abs(goal - now) < 0.002) now = goal;
+    draw(now);
+    raf = now === goal ? 0 : requestAnimationFrame(frame);
+  };
+  return {
+    to(v, time) {
+      goal = v;
+      settle = motion.reduced ? 120 : time;
+      if (raf || now === goal || !scope.alive) return;
+      last = performance.now();
+      raf = requestAnimationFrame(frame);
+    },
+  };
+}
+
+/** Pictures follow a tap in this time, and a finger in this one (design ms). */
+export const TAP_SETTLE = 340;
+export const FINGER_SETTLE = 110;
+
+/** A ring of soft arcs round the button that fills step by step. It shows while a finger covers the work. */
+function progressRing(node: HTMLElement, S: number, total: number): (count: number) => void {
+  const R = 50;
+  const space = total > 1 ? 9 : 0;
+  const arc = (i: number): string => {
+    if (total === 1) return `<circle r="${R}"/>`;
+    const at = (deg: number): string => `${(R * Math.sin((deg * Math.PI) / 180)).toFixed(2)} ${(-R * Math.cos((deg * Math.PI) / 180)).toFixed(2)}`;
+    const [a, b] = [(i * 360) / total + space, ((i + 1) * 360) / total - space];
+    return `<path d="M${at(a)}A${R} ${R} 0 ${b - a > 180 ? 1 : 0} 1 ${at(b)}"/>`;
+  };
+  const arcs = Array.from({ length: total }, (_, i) => arc(i));
+  const ring = layer(node, 'act-ring', { x: 0, y: 0, w: S, h: S }, `<svg viewBox="-50 -50 100 100">${arcs.join('')}${arcs.map((a) => `<g class="act-ring-on">${a}</g>`).join('')}</svg>`);
+  const on = ring.querySelectorAll<SVGGElement>('.act-ring-on');
+  return (count) => on.forEach((g, i) => (g.style.opacity = i < count ? '1' : '0'));
+}
 
 /* ---------- The shared help ladder ---------- */
 
@@ -117,6 +194,8 @@ export interface NextThing {
   at?: Point;
   /** Do it (the hand's tap). */
   run(): void;
+  /** Another way to do it, shown after the tap: the finger goes along these places (offsets from the middle, or from `at` when given). */
+  way?: readonly Point[];
   /** How many taps in one go when the game does it (default 1, at most 4). */
   times?: number;
   /** How many taps would finish it, for when nobody is there at all. */
@@ -147,6 +226,14 @@ export function helpLadder(ctx: ActivityCtx, s: Scope, opts: LadderOpts): Ladder
   let cancelIdle: () => void = () => {};
   let cancelHand: () => void = () => {};
 
+  /** The easiest way, a tap, and then the way with a moving finger. */
+  const showHow = (hand: DemoHand, n: NextThing): Promise<void> => {
+    const at = n.at ?? aim(ctx.root, n.el, ctx.centreOf(n.el));
+    // Round the middle of the thing, beginning on the side where the hand is.
+    const c = n.at ?? ctx.centreOf(n.el);
+    const side = at.x < c.x ? -1 : 1;
+    return hand.tapThenMove(at.x, at.y, (n.way ?? []).map((p) => ({ x: c.x + side * p.x - at.x, y: c.y + p.y - at.y })));
+  };
   const unhint = (): void => {
     cancelHand();
     const h = hinted;
@@ -176,7 +263,8 @@ export function helpLadder(ctx: ActivityCtx, s: Scope, opts: LadderOpts): Ladder
       hinted = n.el;
       ctx.hintAt(n.el);
       const h = n.el;
-      cancelHand = handWhenGlowing(ctx, s, n.el, () => hinted !== h || help === 2);
+      const way = n.way;
+      cancelHand = handWhenGlowing(ctx, s, n.el, () => hinted !== h || help === 2, way && ((hand) => showHow(hand, n)));
       arm(DEMO_AFTER);
       return;
     }
@@ -223,7 +311,7 @@ export function helpLadder(ctx: ActivityCtx, s: Scope, opts: LadderOpts): Ladder
     const n = opts.next();
     if (!n) return;
     const at = n.at ?? aim(ctx.root, n.el, ctx.centreOf(n.el));
-    gesture(ctx, (hand) => hand.tap(at.x, at.y));
+    gesture(ctx, (hand) => (n.way ? showHow(hand, n) : hand.tap(at.x, at.y)));
   });
   s.add(() => hinted?.classList.remove('is-hint'));
 
@@ -255,11 +343,24 @@ export interface Handy {
   step(at?: Point, dragged?: boolean): boolean;
   /** Bring its tool out (true) or put it away. */
   hold(on: boolean): void;
-  /** The optional finger way: call `stepped` for every step a drag has made. */
-  follow?(s: Scope, stepped: (at?: Point) => void): void;
+  /** Finger travel (units, in any direction) that makes one more step (default 80). */
+  stride?: number;
+  /** This many last steps do themselves, so nobody has to hunt for a final spot. */
+  tail?: number;
+  /** Steps done so far with a fraction, while a finger works: move the picture along. It never goes down. */
+  show?(progress: number): void;
+  /** Where the working finger is now (root units): the tool goes along. */
+  drag?(at: Point): void;
+  /** For the demonstration: where a finger may go (offsets from the middle, or from `at` when given). */
+  way?: readonly Point[];
   /** Where the hand taps it (root units), when the middle is not right. */
   at?(): Point;
 }
+
+/** Round about: the way a finger turns something. */
+export const WAY_ROUND: readonly Point[] = [45, 85, 125, 165, 205, 245, 285, 325, 365, 405].map((a) => ({ x: 27 * Math.cos((a * Math.PI) / 180), y: 27 * Math.sin((a * Math.PI) / 180) }));
+/** To and fro: the way a finger rubs. */
+export const WAY_RUB: readonly Point[] = [[30, -6], [-24, 4], [32, 10], [-18, 16], [26, 20]].map(([x, y]) => ({ x, y }));
 
 const finish = (node: HTMLElement): void => {
   node.dataset.done = 'true';
@@ -274,7 +375,7 @@ export interface FastenerOpts {
   kind?: 'screw' | 'bolt';
   /** 'in' screws it home; 'out' takes it out (it lifts away and leaves the hole). */
   dir?: 'in' | 'out';
-  /** Part-turns until it is home (default 4). */
+  /** Part-turns until it is home (default 3). */
   turns?: number;
   metal?: Metal;
   /** Leave the hole undrawn (the picture under it has its own). */
@@ -283,18 +384,19 @@ export interface FastenerOpts {
   done?: boolean;
 }
 
-/** Each tap turns it this far (degrees); a finger must turn as far for one step. */
-const PART_TURN = 90;
+/** Each step turns it this far (degrees). */
+const PART_TURN = 120;
 
 /**
- * A screw or a bolt. Every tap turns it a quarter turn and moves it one step in
- * or out; going round with a finger does the same, whichever way it goes round.
+ * A screw or a bolt. Every tap turns it a third of the way round and moves it
+ * one step in or out; a finger that moves on it turns it as it goes, always the
+ * right way round, whichever way the finger goes.
  */
 export function makeFastener(ctx: ActivityCtx, parent: HTMLElement, o: FastenerOpts): Handy {
   const S = o.size ?? 88;
   const kind = o.kind ?? 'bolt';
   const dir = o.dir ?? 'in';
-  const total = Math.max(1, o.turns ?? 4);
+  const total = Math.max(1, o.turns ?? 3);
   const metal = o.metal ?? 'silver';
   const node = tapButton(parent, { x: o.x - S / 2, y: o.y - S / 2, w: S, h: S }, 'tool', `act-fastener act-fastener--${kind}`);
   const holeY = S * 0.66;
@@ -310,39 +412,31 @@ export function makeFastener(ctx: ActivityCtx, parent: HTMLElement, o: FastenerO
   const driver = kind === 'screw' ? layer(rise, 'act-toolhold', { x: S * 0.21, y: -S * 0.62, w: S * 0.24, h: S * 0.95 }, driverSvg()) : null;
   const grip = driver?.querySelector<SVGGElement>('.act-grip') ?? null;
 
+  const ring = progressRing(node, S, total);
+
   let count = o.done ? total : 0;
   if (o.done) finish(node);
-  let angle = kind === 'bolt' ? 0 : 20;
-  const lift = (n: number): number => (dir === 'in' ? travel * (1 - n / total) : travel * (n / total));
-  const place = (duration: number): void => {
-    const y = `translateY(${U(-lift(count))})`;
-    if (duration === 0) {
-      rise.style.transform = y;
-      shank.style.transform = y;
-      return;
-    }
-    void moveTo(rise, y, duration, ctx.scope);
-    void moveTo(shank, y, duration, ctx.scope);
-  };
-  place(0);
-  spin.style.transform = `rotate(${angle}deg)`;
+  ring(count);
+  const start = kind === 'bolt' ? 0 : 20;
+  // One number moves everything: how many steps it is in (or out), with fractions.
+  const picture = smooth(ctx.scope, count, (p) => {
+    const y = `translateY(${U(-(dir === 'in' ? travel * (1 - p / total) : travel * (p / total)))})`;
+    rise.style.transform = y;
+    shank.style.transform = y;
+    spin.style.transform = `rotate(${(start + (dir === 'in' ? 1 : -1) * PART_TURN * p).toFixed(2)}deg)`;
+    if (!grip) return;
+    // The driver's handle turns in the hand: its ridges slide across.
+    const slid = (p * 24) % 8;
+    grip.style.transform = `translateX(${(dir === 'in' ? slid - 8 : -slid).toFixed(2)}px)`;
+  });
 
   const step = (_at?: Point, dragged = false): boolean => {
     if (count >= total) return false;
     count += 1;
     progressed(ctx);
     node.dataset.count = String(count);
-    if (!dragged) {
-      angle += dir === 'in' ? PART_TURN : -PART_TURN;
-      void moveTo(spin, `rotate(${angle}deg)`, 340, ctx.scope);
-    }
-    place(340);
-    if (grip) {
-      // The driver's handle turns in the hand: its ridges slide across.
-      const g = grip as unknown as HTMLElement;
-      g.style.transform = 'translateX(0)';
-      void animate(g, [{ transform: `translateX(${dir === 'in' ? -8 : 8}px)` }, { transform: 'translateX(0px)' }], { duration: 340 }, ctx.scope);
-    }
+    ring(count);
+    picture.to(count, dragged ? FINGER_SETTLE : TAP_SETTLE);
     if (count < total) {
       audio.sfx(kind === 'bolt' ? 'ratchet' : 'screw', { step: dir === 'in' ? count : total - count });
       return true;
@@ -377,47 +471,10 @@ export function makeFastener(ctx: ActivityCtx, parent: HTMLElement, o: FastenerO
     },
     step,
     hold,
-    follow(s, stepped) {
-      let last = 0;
-      let turned = 0;
-      let ready = false;
-      const angleOf = (ev: PointerEvent): number | null => {
-        const r = node.getBoundingClientRect();
-        const dx = ev.clientX - (r.left + r.width / 2);
-        const dy = ev.clientY - (r.top + r.height / 2);
-        // Right in the middle a finger has no direction.
-        return Math.hypot(dx, dy) < r.width * 0.16 ? null : (Math.atan2(dy, dx) * 180) / Math.PI;
-      };
-      onDrag(node, {
-        onDown(ev) {
-          const a = angleOf(ev);
-          ready = a !== null;
-          last = a ?? 0;
-          turned = 0;
-        },
-        onMove(ev) {
-          if (count >= total) return;
-          const a = angleOf(ev);
-          if (a === null) return;
-          if (!ready) {
-            ready = true;
-            last = a;
-            return;
-          }
-          const d = ((a - last + 540) % 360) - 180;
-          last = a;
-          turned += d;
-          // It goes with the finger.
-          moving.get(spin)?.dispose();
-          angle += d;
-          spin.style.transform = `rotate(${angle}deg)`;
-          if (Math.abs(turned) >= PART_TURN * 0.8) {
-            turned = 0;
-            stepped();
-          }
-        },
-      }, s);
-    },
+    show: (p) => picture.to(p, FINGER_SETTLE),
+    // The down is one step; from there a swipe across the button does the rest.
+    stride: 56,
+    way: WAY_ROUND,
   };
 }
 
@@ -426,7 +483,7 @@ export interface NailOpts {
   x: number;
   y: number;
   size?: number;
-  /** Taps until it is in (default 4). */
+  /** Taps until it is in (default 3). */
   taps?: number;
   metal?: Metal;
   /** Finished already (a stop that goes on where it was left). */
@@ -436,7 +493,7 @@ export interface NailOpts {
 /** A nail (or a peg). Every tap swings the hammer and it sinks one step. */
 export function makeNail(ctx: ActivityCtx, parent: HTMLElement, o: NailOpts): Handy {
   const S = o.size ?? 88;
-  const total = Math.max(1, o.taps ?? 4);
+  const total = Math.max(1, o.taps ?? 3);
   const node = tapButton(parent, { x: o.x - S / 2, y: o.y - S / 2, w: S, h: S }, 'tool', 'act-nail');
   const woodY = S * 0.78;
   const travel = S * 0.42;
@@ -446,9 +503,11 @@ export function makeNail(ctx: ActivityCtx, parent: HTMLElement, o: NailOpts): Ha
   const rise = layer(node, '', { x: S * 0.29, y: woodY - S * 0.13, w: S * 0.42, h: S * 0.2 }, nailHeadSvg(o.metal ?? 'silver'));
   const hammer = layer(rise, 'act-toolhold act-hammer', { x: S * 0.04, y: -S * 0.46, w: S * 0.9, h: S * 0.54 }, hammerSvg());
   hammer.style.transform = 'rotate(20deg)';
+  const ring = progressRing(node, S, total);
 
   let count = o.done ? total : 0;
   if (o.done) finish(node);
+  ring(count);
   const place = (duration: number): void => {
     const y = `translateY(${U(-travel * (1 - count / total))})`;
     if (!duration) {
@@ -473,6 +532,7 @@ export function makeNail(ctx: ActivityCtx, parent: HTMLElement, o: NailOpts): Ha
       const n = count;
       progressed(ctx);
       node.dataset.count = String(count);
+      ring(count);
       if (n === total) finish(node);
       // Down, tock, and back up.
       void moveTo(hammer, 'rotate(-3deg)', 120, ctx.scope, 'ease-in');
@@ -498,7 +558,7 @@ export function makeNail(ctx: ActivityCtx, parent: HTMLElement, o: NailOpts): Ha
 export interface PumpOpts {
   /** The button (at least 80 x 100 units). */
   rect: Rect;
-  /** Pushes until it is done (default 5). */
+  /** Pushes until it is done (default 4). */
   pushes?: number;
   /** Called as the air goes out of each push, with 0..1 of the way: inflate something. */
   onAir?(fraction: number): void;
@@ -507,7 +567,7 @@ export interface PumpOpts {
 /** A foot pump. Every tap pushes the handle down once and up it comes again. */
 export function makePump(ctx: ActivityCtx, parent: HTMLElement, o: PumpOpts): Handy {
   const { w, h } = o.rect;
-  const total = Math.max(1, o.pushes ?? 5);
+  const total = Math.max(1, o.pushes ?? 4);
   const node = tapButton(parent, o.rect, 'tool', 'act-pump');
   const handle = layer(node, '', { x: 0, y: 0, w, h }, pumpHandleSvg());
   layer(node, '', { x: 0, y: 0, w, h }, pumpSvg());
@@ -543,7 +603,7 @@ export interface RubOpts {
   rect: Rect;
   /** Spots to rub away, relative to the rect's top left. */
   spots: ReadonlyArray<{ x: number; y: number; r: number }>;
-  /** Rubs each spot needs (default 2). */
+  /** Rubs each spot needs (default 2, or 1 when there are more than three spots). */
   passes?: number;
   /** What the spots look like. */
   look?: RubLook;
@@ -551,9 +611,9 @@ export interface RubOpts {
   tool?: 'sander' | 'cloth' | 'brush';
 }
 
-/** Sanding, wiping, polishing: every tap (or slide) rubs the nearest spot a little cleaner. */
+/** Sanding, wiping, polishing: every tap, and every bit of a slide, rubs the nearest spot a little cleaner. */
 export function makeRub(ctx: ActivityCtx, parent: HTMLElement, o: RubOpts): Handy {
-  const passes = Math.max(1, o.passes ?? 2);
+  const passes = Math.max(1, o.passes ?? (o.spots.length > 3 ? 1 : 2));
   const total = o.spots.length * passes;
   const node = tapButton(parent, o.rect, 'tool', 'act-rub');
   const spots = o.spots.map((p, i) => ({
@@ -561,12 +621,16 @@ export function makeRub(ctx: ActivityCtx, parent: HTMLElement, o: RubOpts): Hand
     left: passes,
     el: layer(node, '', { x: p.x - p.r, y: p.y - p.r, w: p.r * 2, h: p.r * 2 }, roughSvg(o.look ?? 'rough', i)),
   }));
-  const T = 58;
+  // Bigger than a fingertip, and held a little above it, so it can be seen.
+  const T = 74;
+  const ABOVE = 20;
   const hand = layer(node, 'act-toolhold', { x: -T / 2, y: -T / 2, w: T, h: T });
   const swing = layer(hand, '', { x: 0, y: 0, w: T, h: T }, rubberSvg(o.tool ?? 'sander'));
   let count = 0;
   const at = (x: number, y: number): string => `translate(${U(x)}, ${U(y)})`;
   hand.style.transform = at(o.rect.w / 2, o.rect.h / 2);
+  /** The tool under a finger: above it, and never far off the work. */
+  const held = (p: Point): string => at(Math.min(o.rect.w - 8, Math.max(8, p.x - o.rect.x)), Math.min(o.rect.h - 8, Math.max(0, p.y - o.rect.y - ABOVE)));
   const dirty = (): typeof spots => spots.filter((p) => p.left > 0);
 
   return {
@@ -588,7 +652,7 @@ export function makeRub(ctx: ActivityCtx, parent: HTMLElement, o: RubOpts): Hand
       audio.sfx('sand');
       // The tool goes where the finger is, or helpfully to the spot when a tap lands beside it.
       const near = Math.hypot(spot.x - x, spot.y - y) < spot.r + 26;
-      void moveTo(hand, at(dragged || near ? x : spot.x, dragged || near ? y : spot.y), dragged ? 90 : 220, ctx.scope);
+      if (!dragged) void moveTo(hand, point && near ? held(point) : at(spot.x, spot.y), 220, ctx.scope);
       if (!motion.reduced) void animate(swing, [{ transform: 'translateX(0)' }, { transform: `translateX(${U(7)})`, offset: 0.3 }, { transform: `translateX(${U(-7)})`, offset: 0.7 }, { transform: 'translateX(0)' }], { duration: 320 }, ctx.scope);
       const o0 = Number(spot.el.style.opacity || 1);
       void animate(spot.el, [{ opacity: o0 }, { opacity: (spot.left / passes) * 0.8 }], { duration: 360 }, ctx.scope);
@@ -606,20 +670,13 @@ export function makeRub(ctx: ActivityCtx, parent: HTMLElement, o: RubOpts): Hand
       const p = dirty()[0] ?? spots[0];
       return { x: o.rect.x + (p?.x ?? o.rect.w / 2), y: o.rect.y + (p?.y ?? o.rect.h / 2) };
     },
-    follow(s, stepped) {
-      let from: Point | null = null;
-      onDrag(node, {
-        onDown(ev) {
-          from = rootPoint(ctx, ev, node);
-        },
-        onMove(ev) {
-          const p = rootPoint(ctx, ev, node);
-          if (!from || Math.hypot(p.x - from.x, p.y - from.y) < 30) return;
-          from = p;
-          stepped(p);
-        },
-      }, s);
+    drag(p) {
+      moving.get(hand)?.dispose();
+      hand.style.transform = held(p);
     },
+    stride: 36,
+    tail: total > 3 ? 1 : 0,
+    way: WAY_RUB,
   };
 }
 
@@ -635,12 +692,26 @@ export interface WorkOpts {
 
 /** Steps on one thing are at least this far apart (design ms): ten fingers landing together are one tap. */
 const STEP_GAP = 130;
+/** Finger travel for one step, unless the thing says otherwise. */
+const STRIDE = 80;
+/** A finger that stays down: how long before the work goes on by itself, and how long each step then takes (design ms). */
+const HOLD_STILL = 320;
+const HOLD_STEP = 640;
+/** The last little bits come this far apart when they do themselves. */
+const TAIL_GAP = 420;
+/** A finger that was down already joins in once it has moved this far (units). */
+const JOIN_AFTER = 24;
 
 /** Work on every item, in any order, until all are finished. */
 export function workAll(ctx: ActivityCtx, items: readonly Handy[], opts: WorkOpts = {}): Promise<void> {
   return new Promise<void>((resolve) => {
     const s = ctx.scope.child();
-    const lastAt = new Map<Handy, number>();
+    const efforts = new Map<Handy, Effort>(
+      items.map((i) => [i, new Effort({ stride: i.stride ?? STRIDE, hold: ms(HOLD_STEP), still: ms(HOLD_STILL), gap: ms(STEP_GAP) })]),
+    );
+    const effortOf = (i: Handy): Effort => efforts.get(i) as Effort;
+    /** The fingers at work: what each is on (null: it finished that and may slide on to the next) and where it is. */
+    const fingers = new Map<number, { item: Handy | null; at: Point }>();
     let finished = items.filter((i) => i.count >= i.total).length;
     let current: Handy | null = null;
     let over = false;
@@ -648,7 +719,8 @@ export function workAll(ctx: ActivityCtx, items: readonly Handy[], opts: WorkOpt
     const left = (): Handy[] => items.filter((i) => i.count < i.total);
     const take = (item: Handy | undefined): void => {
       if (!item || current === item) return;
-      if (current && current.count < current.total) current.hold(false);
+      // Two fingers may work on two things: a tool is put away only when nobody uses it.
+      if (current && current.count < current.total && !effortOf(current).touching) current.hold(false);
       current = item;
       item.hold(true);
       ctx.focus(item.at?.() ?? item.el);
@@ -665,9 +737,18 @@ export function workAll(ctx: ActivityCtx, items: readonly Handy[], opts: WorkOpt
       if (over || !s.alive || item.count >= item.total) return;
       take(item);
       if (!item.step(at, dragged)) return;
-      lastAt.set(item, performance.now());
       opts.onStep?.(item, item.count);
-      if (item.count < item.total) return;
+      if (item.count < item.total) {
+        picture(item);
+        const n = item.count;
+        if (item.tail && item.total - n <= item.tail) {
+          s.after(TAIL_GAP, () => {
+            if (item.count === n) step(item, item.at?.(), false);
+          }, 'anim');
+        }
+        return;
+      }
+      free(item);
       finished += 1;
       opts.onDone?.(item, finished);
       if (finished >= items.length) void end();
@@ -679,6 +760,51 @@ export function workAll(ctx: ActivityCtx, items: readonly Handy[], opts: WorkOpt
       }
     };
 
+    /** Show the bit of the next step that is done already. */
+    const picture = (item: Handy): void => {
+      const part = effortOf(item).part;
+      if (part > 0 && item.count < item.total) item.show?.(Math.min(item.total, item.count + part));
+    };
+    /** It is finished: the fingers on it may slide on. */
+    function free(item: Handy): void {
+      for (const [id, f] of fingers) {
+        if (f.item !== item) continue;
+        effortOf(item).lift(id);
+        f.item = null;
+      }
+      s.after(300, () => item.el.classList.remove('is-worked'), 'anim');
+    }
+
+    /* The clock of the work: it runs only while a finger is down or a quick swipe is still being worked off. */
+    let raf = 0;
+    let last = 0;
+    const frame = (): void => {
+      const now = performance.now();
+      const dt = Math.min(64, now - last);
+      last = now;
+      raf = 0;
+      let busy = false;
+      for (const item of items) {
+        const e = effortOf(item);
+        if (item.count >= item.total) continue;
+        if (!clock.paused) e.rest(dt, now);
+        if (e.due(now)) {
+          ladder.touch();
+          step(item, [...fingers.values()].find((f) => f.item === item)?.at ?? lastPoint.get(item), true);
+        }
+        picture(item);
+        busy ||= item.count < item.total && (e.touching > 0 || e.waiting);
+      }
+      if (busy && !over && s.alive) run();
+    };
+    const run = (): void => {
+      if (raf || over) return;
+      if (last < performance.now() - 100) last = performance.now();
+      raf = requestAnimationFrame(frame);
+    };
+    s.add(() => cancelAnimationFrame(raf));
+    const lastPoint = new Map<Handy, Point>();
+
     if (finished >= items.length) {
       void end();
       return;
@@ -688,20 +814,86 @@ export function workAll(ctx: ActivityCtx, items: readonly Handy[], opts: WorkOpt
       next() {
         const item = current && current.count < current.total ? current : left()[0];
         if (!item) return null;
-        return { el: item.el, at: item.at?.(), run: () => step(item, item.at?.(), false), times: item.at ? 1 : item.total - item.count, rest: item.total - item.count };
+        return { el: item.el, at: item.at?.(), way: item.way, run: () => step(item, item.at?.(), false), times: item.at ? 1 : item.total - item.count, rest: item.total - item.count };
       },
     });
+    const workOn = (id: number, item: Handy, at: Point): void => {
+      fingers.set(id, { item, at });
+      lastPoint.set(item, at);
+      effortOf(item).press(id, at, performance.now());
+      item.el.classList.add('is-worked');
+      ladder.touch();
+      run();
+    };
+    onFingers(ctx.root, {
+      down(ev) {
+        if (over) return false;
+        const open = left();
+        const item = open[meant(ctx, ev, open.map((i) => i.el))];
+        if (!item) {
+          // On one that is finished: it does nothing there, but it may slide on to the next.
+          const old = items.find((i) => ev.target instanceof Node && i.el.contains(ev.target));
+          if (!old) return false;
+          ev.preventDefault();
+          fingers.set(ev.pointerId, { item: null, at: rootPoint(ctx, ev, old.el) });
+          return true;
+        }
+        ev.preventDefault();
+        const at = rootPoint(ctx, ev, item.el);
+        workOn(ev.pointerId, item, at);
+        if (effortOf(item).tap(performance.now())) step(item, at, false);
+        return true;
+      },
+      move(ev, path) {
+        const f = fingers.get(ev.pointerId);
+        if (!f || over) return;
+        const place = toRoot(ctx);
+        const now = performance.now();
+        for (const p of path) {
+          f.at = place(p);
+          if (f.item) effortOf(f.item).move(ev.pointerId, f.at, now);
+        }
+        if (f.item) {
+          lastPoint.set(f.item, f.at);
+          f.item.drag?.(f.at);
+          run();
+          return;
+        }
+        // Done with that one: whatever it slides over next is worked on too.
+        const open = left();
+        const next = open[nearestBox(f.at, open.map((i) => boxOf(ctx, i.el)), SLIDE_NEAR)];
+        if (next) workOn(ev.pointerId, next, f.at);
+      },
+      up(id) {
+        const f = fingers.get(id);
+        fingers.delete(id);
+        const item = f?.item;
+        if (!item) return;
+        const e = effortOf(item);
+        e.lift(id);
+        s.after(300, () => {
+          if (!e.touching) item.el.classList.remove('is-worked');
+        }, 'anim');
+        if (current !== item && !e.touching && item.count < item.total) item.hold(false);
+      },
+      // Still down from the step before: it joins in when it moves, unless it began on some other control.
+      join(ev) {
+        if (over || (ev.target instanceof Element && (!ctx.root.contains(ev.target) || ev.target.closest('[data-tap]')))) return false;
+        const at = rootPoint(ctx, ev, ctx.root);
+        const from = roaming.get(ev.pointerId);
+        if (!from) roaming.set(ev.pointerId, at);
+        if (!from || Math.hypot(at.x - from.x, at.y - from.y) < JOIN_AFTER) return false;
+        fingers.set(ev.pointerId, { item: null, at });
+        return true;
+      },
+    }, s);
+    const roaming = new Map<number, Point>();
+    s.listen(window, 'pointerdown', (ev: PointerEvent) => roaming.delete(ev.pointerId), { capture: true });
     for (const item of items) {
-      onTap(item.el, (ev) => {
-        if (over || item.count >= item.total) return;
+      onKey(item.el, () => {
         ladder.touch();
-        if (performance.now() - (lastAt.get(item) ?? -Infinity) < ms(STEP_GAP)) return;
-        step(item, rootPoint(ctx, ev, item.el), false);
+        if (item.count < item.total && effortOf(item).tap(performance.now())) step(item, undefined, false);
       }, s);
-      item.follow?.(s, (at) => {
-        ladder.touch();
-        step(item, at, true);
-      });
     }
     take(left()[0]);
     for (const e of goLive(ctx, s, items.map((i) => i.el))) {
@@ -742,14 +934,17 @@ export interface FitOpts {
   need?: number;
   /** Runs when a part has landed in its place. */
   onFit?(part: Part, n: number): void;
-  /** How close (units) a dragged part must be let go to its place (default 80: generous). */
-  snap?: number;
   idleMs?: number;
 }
 
+/** A finger this close beside a waiting part takes it. */
+const PART_NEAR = 36;
+/** A finger that stays down this long without moving sends the part off (design ms). */
+const STAY = 420;
+
 /**
- * Tap a part and it goes to its place. Dragging it there works too: anywhere
- * near is near enough, and let go elsewhere it glides back to wait.
+ * Tap a part and it goes to its place. Dragging it works too, and so does a
+ * flick: wherever it is let go, or lost, it goes on to its place by itself.
  */
 export function fitParts(ctx: ActivityCtx, parts: readonly Part[], opts: FitOpts = {}): Promise<void> {
   return new Promise<void>((resolve) => {
@@ -778,12 +973,18 @@ export function fitParts(ctx: ActivityCtx, parts: readonly Part[], opts: FitOpts
     };
     const next = (): Part | undefined => parts.find((p) => !taken.has(p));
 
+    /** The parts in somebody's hand: let go of one without sending it. */
+    const inHand = new Map<Part, () => void>();
+
     const send = async (p: Part): Promise<void> => {
       if (taken.has(p) || taken.size >= need || !s.alive) return;
       taken.add(p);
+      inHand.delete(p);
+      // That was the last one needed: one still in another hand goes back to wait.
+      if (taken.size >= need) for (const back of [...inHand.values()]) back();
       finish(p.el);
       progressed(ctx);
-      p.el.classList.remove('is-lifted');
+      p.el.classList.remove('is-lifted', 'is-carried');
       p.el.classList.add('is-going');
       await moveTo(p.el, home(p), 460, s, EASE);
       audio.sfx('fit');
@@ -809,74 +1010,71 @@ export function fitParts(ctx: ActivityCtx, parts: readonly Part[], opts: FitOpts
       },
     });
 
-    for (const p of parts) {
-      let start: PointerEvent | null = null;
-      let dragging = false;
-      let where: Point = { x: 0, y: 0 };
-      let cancelGo: () => void = () => {};
-      const drop = (): void => {
-        cancelGo();
-        if (!start) return;
-        start = null;
-        if (taken.has(p)) return;
-        if (!dragging) {
-          void send(p);
-          return;
-        }
-        dragging = false;
-        const t = target(p);
-        const cx = p.from.x + p.from.w / 2 + where.x;
-        const cy = p.from.y + p.from.h / 2 + where.y;
-        const reach = opts.snap ?? 80;
-        const dx = Math.max(0, Math.abs(cx - (t.x + t.w / 2)) - t.w / 2);
-        const dy = Math.max(0, Math.abs(cy - (t.y + t.h / 2)) - t.h / 2);
-        if (Math.hypot(dx, dy) <= reach) {
-          void send(p);
-          return;
-        }
-        // Not near its place: it goes back to wait, unhurried. Nothing was wrong.
-        placeOf.delete(p);
-        p.el.classList.remove('is-lifted');
-        audio.sfx('rustle', { gain: 0.6 });
-        void moveTo(p.el, 'translate(0, 0)', 480, s, EASE);
-      };
-      onDrag(p.el, {
-        onDown(ev) {
-          if (taken.has(p) || taken.size >= need) return;
-          ladder.touch();
-          start = ev;
-          dragging = false;
-          where = { x: 0, y: 0 };
-          audio.sfx('tap');
-          p.el.classList.add('is-lifted');
-          // A finger that simply stays down is a tap too: off it goes.
-          cancelGo = s.after(240, () => {
-            if (start && !dragging) drop();
-          }, 'anim');
-        },
-        onMove(ev) {
-          if (!start || taken.has(p)) return;
-          const u = unit(ctx);
-          const x = (ev.clientX - start.clientX) / u;
-          const y = (ev.clientY - start.clientY) / u;
-          if (!dragging && Math.hypot(x, y) < 10) return;
-          if (!dragging) {
-            dragging = true;
-            cancelGo();
-            moving.get(p.el)?.dispose();
-          }
-          where = { x, y };
-          p.el.style.transform = `translate(${U(x)}, ${U(y)})`;
-        },
-        onUp: drop,
-      }, s);
-      // Keyboard only: pointer taps are handled above, where they may become a drag.
-      s.listen(p.el, 'keydown', (ev: KeyboardEvent) => {
-        if (ev.repeat || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+    /** The finger on each part, and where it took hold (screen pixels). */
+    const carrying = new Map<number, { part: Part; x: number; y: number; dragging: boolean; cancelGo: () => void }>();
+    onFingers(ctx.root, {
+      down(ev) {
+        if (taken.size >= need) return false;
+        const open = parts.filter((p) => !taken.has(p) && p.el.dataset.used !== 'true');
+        const part = open[meant(ctx, ev, open.map((p) => p.el), PART_NEAR)];
+        if (!part) return false;
         ev.preventDefault();
         ladder.touch();
+        // A second finger or a palm on a part already in hand changes nothing.
+        if (inHand.has(part)) return false;
+        const id = ev.pointerId;
+        audio.sfx('tap');
+        part.el.classList.add('is-lifted');
+        const c = {
+          part,
+          x: ev.clientX,
+          y: ev.clientY,
+          dragging: false,
+          // A finger that simply stays down is a tap too: off it goes.
+          cancelGo: s.after(STAY, () => {
+            if (carrying.delete(id)) void send(part);
+          }, 'anim'),
+        };
+        carrying.set(id, c);
+        inHand.set(part, () => {
+          c.cancelGo();
+          carrying.delete(id);
+          inHand.delete(part);
+          part.el.classList.remove('is-lifted', 'is-carried');
+          void moveTo(part.el, 'translate(0, 0)', 480, ctx.scope, EASE);
+        });
+        return true;
+      },
+      move(ev) {
+        const c = carrying.get(ev.pointerId);
+        if (!c) return;
+        const u = ctx.root.getBoundingClientRect().width / FIELD.w || 1;
+        const [x, y] = [(ev.clientX - c.x) / u, (ev.clientY - c.y) / u];
+        if (!c.dragging) {
+          if (Math.hypot(x, y) < 10) return;
+          c.dragging = true;
+          c.cancelGo();
+          moving.get(c.part.el)?.dispose();
+          // Held above the finger, so it can be seen.
+          c.part.el.classList.add('is-carried');
+        }
+        c.part.el.style.transform = `translate(${U(x)}, ${U(y)})`;
+      },
+      // Let go here, there or anywhere, or taken away by the phone: it goes to its place.
+      up(id) {
+        const c = carrying.get(id);
+        if (!c) return;
+        c.cancelGo();
+        carrying.delete(id);
+        ladder.touch();
+        void send(c.part);
+      },
+    }, s);
+    for (const p of parts) {
+      onKey(p.el, () => {
+        ladder.touch();
         void send(p);
-      });
+      }, s);
     }
     const first = next();
     if (first) ctx.focus(first.el);
@@ -904,6 +1102,57 @@ export function makeRegion(parent: HTMLElement, r: Rect, cls = '', markup = ''):
   return b;
 }
 
+/** A colour let go on another one within this distance (units) was only a slip. */
+const SLIP = 80;
+
+export interface CarryOpts {
+  /** The picture that goes along above the finger. */
+  art(): string;
+  /** The finger came down (or a key was pressed): this one is in the hand now. */
+  take(): void;
+  /** The place a finger at this point means. */
+  target(at: Point, from: Point): Rect;
+  /** It was let go over that place, or on the way there, or flicked towards it. */
+  drop(at: Point, from: Point): void;
+}
+
+/**
+ * A swatch can be tapped, and it can also be carried over with a finger. It
+ * need not get all the way there; a carry that goes nowhere simply picks it.
+ */
+export function carrySwatch(ctx: ActivityCtx, s: Scope, b: HTMLElement, o: CarryOpts): void {
+  let from: Point = { x: 0, y: 0 };
+  let at = from;
+  let drop: HTMLElement | null = null;
+  s.add(() => drop?.remove());
+  onDrag(b, {
+    onDown(ev) {
+      ev.preventDefault();
+      at = from = rootPoint(ctx, ev, b);
+      o.take();
+    },
+    onMove(ev) {
+      at = rootPoint(ctx, ev, b);
+      if (!drop) {
+        if (Math.hypot(at.x - from.x, at.y - from.y) < 16) return;
+        drop = sprite(o.art(), 54, 54, 0.5, 0.9);
+        drop.classList.add('act-carry');
+        ctx.root.append(drop);
+      }
+      drop.style.transform = `translate(${U(at.x)}, ${U(at.y)})`;
+    },
+    onUp(ev) {
+      if (!drop) return;
+      drop.remove();
+      drop = null;
+      // The other swatches often lie on the way: only a short slip onto one of them was not meant for the picture.
+      const slip = Math.hypot(at.x - from.x, at.y - from.y) < SLIP && ev !== null && !!document.elementFromPoint(ev.clientX, ev.clientY)?.closest('[data-tap="swatch"], [data-tap="done"]');
+      if (!slip && carriedOver(from, at, o.target(at, from))) o.drop(at, from);
+    },
+  }, s);
+  onKey(b, () => o.take(), s);
+}
+
 export interface PaintOpts<V> {
   swatches: ReadonlyArray<{ el: HTMLButtonElement; value: V }>;
   /** `paint` redraws the region at once in the given colour or cloth. */
@@ -926,8 +1175,9 @@ export interface Painter {
 }
 
 /**
- * Pick a colour (or cloth), tap a region: it fills. Any order, any number of
- * times, change your mind freely. Give it the `touch` of an `openMaking`,
+ * Pick a colour (or cloth), tap a region: it fills. Sliding over regions and
+ * carrying a colour over work too. Any order, any number of times, change your
+ * mind freely. Give it the `touch` of an `openMaking`,
  * which provides the help and the done button.
  */
 export function paintRegions<V>(ctx: ActivityCtx, s: Scope, touch: () => void, o: PaintOpts<V>): Painter {
@@ -954,20 +1204,62 @@ export function paintRegions<V>(ctx: ActivityCtx, s: Scope, touch: () => void, o
     ctx.focus(region.el);
     o.onPaint?.(r, value);
   };
+  const take = (i: number): void => {
+    touch();
+    if (hand !== i) audio.sfx('tap');
+    void press(o.swatches[i].el, s);
+    pick(i);
+  };
+  const paint = (i: number): void => {
+    touch();
+    fill(i, o.swatches[hand].value);
+  };
+  const aimedAt = (at: Point, from: Point): number => carriedTo(from, at, o.regions.map((r) => boxOf(ctx, r.el)), o.regions.map((_, i) => !done.has(i)));
   o.swatches.forEach((w, i) =>
-    onTap(w.el, () => {
-      touch();
-      if (hand !== i) audio.sfx('tap');
-      void press(w.el, s);
-      pick(i);
-    }, s),
+    carrySwatch(ctx, s, w.el, {
+      art: () => w.el.firstElementChild?.innerHTML ?? '',
+      take: () => take(i),
+      target: (at, from) => boxOf(ctx, o.regions[aimedAt(at, from)].el),
+      drop(at, from) {
+        touch();
+        fill(aimedAt(at, from), w.value);
+      },
+    }),
   );
-  o.regions.forEach((r, i) =>
-    onTap(r.el, () => {
-      touch();
-      fill(i, o.swatches[hand].value);
-    }, s),
-  );
+  o.regions.forEach((r, i) => onKey(r.el, () => paint(i), s));
+
+  /** A sliding brush colours what has no colour yet; only a new touch changes something that was chosen already. */
+  const brushes = new Map<number, { boxes: Rect[]; on: number }>();
+  onFingers(ctx.root, {
+    down(ev) {
+      const swatches = o.swatches.map((w) => w.el);
+      const regions = o.regions.map((r) => r.el);
+      const i = meant(ctx, ev, [...swatches, ...regions]);
+      if (i < 0) return false;
+      if (i < swatches.length) {
+        // Right on it, the swatch answers for itself.
+        if (!swatches[i].contains(ev.target as Node)) take(i);
+        return false;
+      }
+      ev.preventDefault();
+      const on = i - swatches.length;
+      brushes.set(ev.pointerId, { boxes: regions.map((r) => boxOf(ctx, r)), on });
+      paint(on);
+      return true;
+    },
+    move(ev, path) {
+      const f = brushes.get(ev.pointerId);
+      if (!f) return;
+      const place = toRoot(ctx);
+      for (const p of path) {
+        const i = nearestBox(place(p), f.boxes, 0);
+        if (i < 0 || i === f.on) continue;
+        f.on = i;
+        if (!done.has(i)) paint(i);
+      }
+    },
+    up: (id) => void brushes.delete(id),
+  }, s);
   if (o.swatches.length) pick(hand);
   return {
     full: () => done.size >= o.regions.length,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { GameState, Phase, SavedSession } from '../../src/core/types';
-import { PHASES, RESUME_WINDOW_MS, initialState, reduce, resumeOrFresh } from '../../src/engine';
+import type { GameState, Phase, PlayerId, SavedSession, TripPlan } from '../../src/core/types';
+import { LEFT_WINDOW_MS, PHASES, RESUME_WINDOW_MS, initialState, reduce, resumeOrFresh } from '../../src/engine';
 import { PLAYER_IDS, RIDERS, STYLES, deepFreeze, everyEvent, handPlan, makePlan, nextEvent, playThrough, playToPhase, readyFor, startTrip, viaJson } from './helpers';
 
 const NOW = 1_800_000_000_000;
@@ -173,6 +173,60 @@ describe('resume: the 30 minute window', () => {
   });
 });
 
+describe('resume: a trip left on purpose waits a day', () => {
+  const left = save(inPhase('activity'));
+  it('for as long as asked, and no longer', () => {
+    expect(resumeOrFresh(left, NOW + LEFT_WINDOW_MS, LEFT_WINDOW_MS)).toEqual(left.state);
+    expect(resumeOrFresh(left, NOW + LEFT_WINDOW_MS + 1, LEFT_WINDOW_MS)).toEqual(initialState());
+    expect(resumeOrFresh(left, NOW + LEFT_WINDOW_MS)).toEqual(initialState());
+  });
+});
+
+describe('resume: one-player trips saved before the rider took every turn', () => {
+  /** The same trip the way the older version drew it: the friend's character makes every other roll. */
+  const oldPlan = (seed: number, solo: PlayerId, firstRoller: PlayerId): TripPlan => {
+    const now = makePlan({ seed, solo });
+    const two = makePlan({ seed, solo: null, firstRoller });
+    return { ...now, firstRoller, rolls: two.rolls };
+  };
+  /** The older reducer's turn order over the same plan. */
+  const oldStates = (p: TripPlan): GameState[] => {
+    const alternate = { ...p, solo: null };
+    return playThrough(alternate).states.map((s) => {
+      const { who: _who, ...rest } = { ...s, trip: p };
+      return rest as GameState;
+    });
+  };
+
+  it('every moment of them resumes at the same place, with the rider in every seat, and plays on to the end', () => {
+    for (let seed = 0; seed < 12; seed++) {
+      for (const solo of PLAYER_IDS) {
+        for (const first of PLAYER_IDS) {
+          const p = oldPlan(seed, solo, first);
+          for (const s of oldStates(p)) {
+            const back = resumeOrFresh(viaJson(save(s)), NOW);
+            expect(back.phase).not.toBe('title');
+            expect(back.pos).toBe(s.pos);
+            expect(back.turn).toBe(solo);
+            expect(back.trip!.rolls.every((r) => r.player === solo)).toBe(true);
+            expect(back.starsEarned).toBe(s.phase === 'starAward' ? s.starsEarned + 1 : s.starsEarned);
+            // It is a sound save itself, and it gets everybody home.
+            expect(resumeOrFresh(viaJson(save(back)), NOW)).toEqual(back);
+            expect(playToPhase(back, 'rest')).toMatchObject({ pos: p.spaces, starsEarned: 5 });
+          }
+        }
+      }
+    }
+  });
+
+  it('rolls that belong to nobody still give a fresh title', () => {
+    const p = oldPlan(1, 'p1', 'p2');
+    const s = oldStates(p)[1];
+    const rolls = p.rolls.map((r, i) => (i === 3 ? { player: 'p2' as const, value: 3 } : r));
+    expect(resumeOrFresh(save({ ...s, trip: { ...p, rolls } }), NOW)).toEqual(initialState());
+  });
+});
+
 describe('resume: damaged saves give a fresh title', () => {
   const good = inPhase('awaitHop');
   const fresh = (state: unknown): void => {
@@ -228,7 +282,8 @@ describe('resume: damaged saves give a fresh title', () => {
   });
 
   it('each field missing in turn', () => {
-    for (const key of Object.keys(good)) {
+    // `who` came later: older saves do not have it.
+    for (const key of Object.keys(good).filter((k) => k !== 'who')) {
       const copy: Record<string, unknown> = { ...good };
       delete copy[key];
       fresh(copy);

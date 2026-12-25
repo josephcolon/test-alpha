@@ -14,13 +14,13 @@ import { audio } from '../../audio';
 import { animate, EASE, EASE_OUT, motion } from '../../core/anim';
 import { fabric, NO_TRIM, piece, safeFabric } from '../../core/creations';
 import { sprite, U } from '../../core/dom';
-import { onDrag, onTap } from '../../core/input';
+import { onTap } from '../../core/input';
 import type { DyeColor, Fabric, Outfit, Stamp, StampShape } from '../../core/types';
 import { state } from '../../state';
 import { popIn, wobble } from '../../ui/fx';
 import type { Rect } from '../../world/layout';
 import { clothSvg, markSvg, rollerSvg, ruleCardSvg, spotSvg, stampSvg, STEP_PICTURES } from '../draw-studio';
-import { helpLadder, tapButton, workAll, type Handy } from '../hands';
+import { FINGER_SETTLE, helpLadder, smooth, tapButton, workAll, type Handy } from '../hands';
 import { box, choice, goLive, pickAny, PLAY, progressed, row, tapEach, type ActivityCtx, type ActivityDef, type ActivityOutcome } from '../kit';
 import { project, type Step } from '../project';
 import { dressTable, openStudio, parade, mx } from '../studio';
@@ -284,7 +284,7 @@ const def: ActivityDef = {
           });
           const roller = sprite(rollerSvg(colors[0]), 96, 160, 0.5, 0.72);
           const spot = (i: number): string => `translate(${U(CLOTH.x + i * w)}, ${U(CLOTH.y + 88)})`;
-          roller.style.transform = spot(0.15);
+          const rolled = smooth(scope, 0.15, (p) => (roller.style.transform = spot(p)));
           root.append(roller);
           const button = tapButton(root, { x: CLOTH.x, y: CLOTH.y, w: CLOTH.w, h: CLOTH.h }, 'tool', 'studio-tool');
           let count = 0;
@@ -294,7 +294,7 @@ const def: ActivityDef = {
             get count() {
               return count;
             },
-            step() {
+            step(_at, dragged) {
               if (count >= N) return false;
               const i = count;
               count += 1;
@@ -302,25 +302,15 @@ const def: ActivityDef = {
               button.dataset.count = String(count);
               if (count >= N) button.dataset.done = 'true';
               audio.sfx('sand');
-              roller.style.transform = spot(count);
-              void animate(roller, [{ transform: spot(i || 0.15) }, { transform: spot(count) }], { duration: motion.reduced ? 160 : 480, easing: EASE }, scope);
+              rolled.to(count, dragged ? FINGER_SETTLE : 480);
               void animate(lengths[i], [{ opacity: 0 }, { opacity: 1 }], { duration: 420, delay: 80 }, scope);
               return true;
             },
             hold() {},
             at: () => ({ x: CLOTH.x + (count + 0.5) * w, y: CLOTH.y + 110 }),
-            follow(s, stepped) {
-              let from = 0;
-              onDrag(button, {
-                onDown: (ev) => (from = ev.clientX),
-                onMove(ev) {
-                  const u = root.getBoundingClientRect().width / 694 || 1;
-                  if (Math.abs(ev.clientX - from) / u < w * 0.8) return;
-                  from = ev.clientX;
-                  stepped({ x: 0, y: 0 });
-                },
-              }, s);
-            },
+            show: (p) => rolled.to(Math.max(0.15, p), FINGER_SETTLE),
+            stride: w * 0.7,
+            way: [{ x: 60, y: 0 }, { x: 0, y: 0 }, { x: 60, y: 0 }],
           };
           await workAll(ctx, [handy]);
           ctx.keep({ prints: [made] });

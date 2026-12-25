@@ -16,15 +16,17 @@ This audit looks at every screen a child sees, with the sound off, and asks one 
 
 | Screen | What tells a child what to do with the sound off | Verdict |
 | --- | --- | --- |
-| [01 title, first run](screens/01-title-first-run.png) | Both big buttons glow with a soft ring. The caption is only the title for 1.8 s, and the hand starts 2.6 s in. | pass |
-| [02 title, hand](screens/02-title-hand.png) | The hand taps each unbuckled button in turn; both glow; caption "Buckle up. Tap your button." | pass |
+| [01 title, first run](screens/01-title-first-run.png) | Three big pictures: the unicorn, both, the truck. One glows. The caption is only the title for 1.8 s, and the hand starts 2.6 s in. | pass |
+| [02 title, hand](screens/02-title-hand.png) | The hand taps the glowing picture. Each picture shows exactly who will ride. | pass |
+| [02b one player](screens/02b-title-one-player.png) | One big button glows with an open belt; caption "Buckle up. Tap your button." The way back is a picture of the two riders with an arrow. | pass |
 | [03 ride picker](screens/03-ride-picker-hand.png) | Three big ride cards. After 5 s with no tap the hand taps one. It closes by itself after 12 s and changes nothing (decision 39). | pass |
 | [04 one buckled](screens/04-title-one-buckled.png) | A check mark and belt on the buckled button. The other button still glows and the hand keeps showing it. | pass |
-| [05 ride alone offered](screens/05-title-solo-offered.png) | After 6 s the buckled button glows again, and the hand shows it after the empty seat. | pass |
 | [06 announce: who starts](screens/06-announce-starts.png) | Nothing to do. The card shows the starter's own ride big, then a second card shows the other player's. Both check marks stay on. | pass |
 | [08 off we go](screens/08-announce-off-we-go.png) | Nothing to do. A caption only, then the first turn starts by itself. | pass |
 | [09 GO, first turns](screens/09-await-go.png) | Only the roller's button is awake: it glows, shows "GO" and its ride, and the hand taps it at 1.8 s. The other sleeps (grey, "zz"). The name banner shows whose turn it is. | pass |
 | [10 GO, still waiting](screens/10-await-go-reminder.png) | Glow and hand loop (every 4 s), plus the caption "Tap your big button." at 9 s. It waits for ever, as it should. | pass |
+| [10b the menu](screens/10b-menu.png) | Opened with the small pause button. The play arrow glows; the round arrow starts again; the riders lead to the title. A tap outside closes it. | pass |
+| [10c start again?](screens/10c-menu-sure.png) | "Keep playing" glows again; the check mark says yes, and is not where the first tap was. | pass |
 | [11 the roll](screens/11-rolling.png) | Nothing to do. The button grows and shows dots and the number. | pass |
 | [12 tap to hop](screens/12-await-hop.png) | The hand taps the middle of the roller's half (0.5 s in on the first turns, 2.6 s later). The roll stays on the button as a tracker, and a hop is taken by itself after 5 s. | pass |
 | [13 hop count](screens/13-hop-count.png) | The count pops above the convoy and a dot on the button turns gold: the visible twin of the counting voice. | pass |
@@ -42,8 +44,9 @@ This audit looks at every screen a child sees, with the sound off, and asks one 
 | [46 treehouse: fix](screens/46-treehouse-fix.png) | The tree comes close, the hammer hangs over the nail that is next. | pass |
 | [46 treehouse: paint](screens/46-treehouse-paint.png) | The pool of light moves to the other player. Paints and cloths lie round the piece; every tap shows on it at once. | pass |
 | [46 treehouse: light](screens/46-treehouse-light.png) | Both buttons glow, and each lights a half of the tree. | pass |
-| [48 rest](screens/48-rest.png) | Nothing to do and no buttons at all. The treehouse stands in the garden with its lights on, and things from the workbench on the lawn. | pass |
-| [49 resting road](screens/49-resting-road.png) | Dusk, both buttons asleep ("zz"), and nothing glows. Nothing invites a tap. | pass |
+| [48 rest](screens/48-rest.png) | Nothing to do and no big buttons for the first six seconds. The treehouse stands in the garden with its lights on, and things from the workbench on the lawn. | pass |
+| [48b play again](screens/48b-rest-play-again.png) | A round arrow glows on the big tile; the other shows the riders. Neither has to be pressed. | pass |
+| [49 resting road](screens/49-resting-road.png) | Dusk, both buttons asleep ("zz"), and nothing glows. Nothing invites a tap. A line for grown-ups says how to wake it. | pass |
 | [90 portrait](screens/90-portrait.png) | A drawn phone turning sideways, with arrows, and a caption. | pass |
 
 ### The stops

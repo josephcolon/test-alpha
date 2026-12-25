@@ -26,8 +26,7 @@ export interface GoButton {
   readonly el: HTMLButtonElement;
   readonly player: PlayerId;
   readonly state: GoState;
-  /** Show a state. `soloReady` brings the glow back on a buckled button. */
-  setState(state: GoState, opts?: { soloReady?: boolean }): void;
+  setState(state: GoState): void;
   /** Fires on every pointer down in every state except hidden. Returns an unsubscribe function. */
   onPress(fn: (ev: PointerEvent) => void): () => void;
   /** The reveal: the button grows, the items appear one by one, it holds, then settles. Leaves state 'roll'. Always resolves. */
@@ -151,11 +150,11 @@ export function createGoButton(scope: Scope, layer: HTMLElement, player: PlayerI
     done?.();
   };
 
-  const apply = (next: GoState, soloReady = false): void => {
+  const apply = (next: GoState): void => {
     state = next;
     button.dataset.state = next;
     button.disabled = next === 'hidden';
-    pad.classList.toggle('rh-glow', GLOWS.includes(next) || (next === 'buckled' && soloReady));
+    pad.classList.toggle('rh-glow', GLOWS.includes(next));
     portrait.classList.toggle('is-asleep', next === 'asleep');
     bob.classList.toggle('rh-bob', AWAKE_BOB.includes(next));
   };
@@ -275,11 +274,11 @@ export function createGoButton(scope: Scope, layer: HTMLElement, player: PlayerI
     get state() {
       return state;
     },
-    setState(next, opts) {
+    setState(next) {
       stopReveal();
       // There is no roll to show until showRoll or setRoll has built one.
       if (next === 'roll' && !current) return;
-      apply(next, opts?.soloReady ?? false);
+      apply(next);
     },
     onPress(fn) {
       handlers.add(fn);

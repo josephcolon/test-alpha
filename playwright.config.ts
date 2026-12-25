@@ -10,7 +10,8 @@ import { defineConfig, devices } from '@playwright/test';
  *   RH_RESULTS optional results directory (default test-results/e2e): each run
  *              empties its own, so runs side by side need one each
  *
- * The preview passes --bypass-lock: Vite otherwise refuses to start a second
+ * The preview (and a build into its own RH_OUTDIR) passes --bypass-lock: Vite
+ * otherwise refuses to start a second
  * preview of this project while another one (on another port) is running.
  * An existing server on RH_PORT is reused outside CI, so pick a free port.
  *
@@ -20,7 +21,7 @@ import { defineConfig, devices } from '@playwright/test';
  */
 const PORT = Number(process.env.RH_PORT ?? 4173);
 const OUT = process.env.RH_OUTDIR ? ` --outDir ${JSON.stringify(process.env.RH_OUTDIR)}` : '';
-const BUILD_FLAGS = process.env.RH_OUTDIR ? `${OUT} --emptyOutDir` : '';
+const BUILD_FLAGS = process.env.RH_OUTDIR ? `${OUT} --emptyOutDir --bypass-lock` : '';
 const BASE = `http://localhost:${PORT}/road-home/`;
 const CI = !!process.env.CI;
 

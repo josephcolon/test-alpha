@@ -51,7 +51,7 @@ const act = (page, selector, how) =>
         }
         fire('pointerup', c.x, c.y);
       } else if (how === 'drag' && e.dataset.tap === 'part') {
-        // Dropped in the wrong place first: it must glide back, still tappable.
+        // Let go far from its place: it must go there by itself.
         fire('pointerdown', c.x, c.y);
         for (let k = 0; k <= 8; k += 1) {
           fire('pointermove', c.x + k * 2, c.y - (k * innerHeight) / 13);

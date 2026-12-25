@@ -145,15 +145,17 @@ function measureInPage(o: MeasureOpts): Measure {
   if (o.mode === 'game') {
     const child = taps.filter((e) => {
       const t = e.getAttribute('data-tap');
-      return t !== 'half' && t !== 'lock';
+      // The whole-screen way out of the menu lies behind everything, like a half.
+      return t !== 'half' && t !== 'lock' && t !== 'menu-out';
     });
     for (const e of taps) {
       const r = e.getBoundingClientRect();
       sig.push(`${e.getAttribute('data-tap')}:${box(r)}`);
       const t = e.getAttribute('data-tap');
-      if (t === 'half') continue;
-      if (t === 'lock') {
-        if (Math.min(r.width, r.height) < 44 - 0.5) issues.push(`a: grown-up ${name(e)} is ${r1(r.width)}x${r1(r.height)} px (< 44 px)`);
+      if (t === 'half' || t === 'menu-out') continue;
+      // The menu button is small on purpose, so that it is not a toy; its choices are full size.
+      if (t === 'lock' || t === 'menu' || t === 'menu-lock') {
+        if (Math.min(r.width, r.height) < 44 - 0.5) issues.push(`a: small ${name(e)} is ${r1(r.width)}x${r1(r.height)} px (< 44 px)`);
         continue;
       }
       const min = t === 'go' ? 104 : 80;
@@ -180,8 +182,8 @@ function measureInPage(o: MeasureOpts): Measure {
     for (const e of taps) {
       const r = e.getBoundingClientRect();
       const t = e.getAttribute('data-tap');
-      if (r.left < sl - 0.5 || r.right > W - sr + 0.5) issues.push(`c: ${name(e)} [${box(r)}] reaches into the side insets (${sl}, ${sr}) of a ${W} px screen`);
-      if (t !== 'half' && r.bottom > bottomLine + 0.5) {
+      if (t !== 'menu-out' && (r.left < sl - 0.5 || r.right > W - sr + 0.5)) issues.push(`c: ${name(e)} [${box(r)}] reaches into the side insets (${sl}, ${sr}) of a ${W} px screen`);
+      if (t !== 'half' && t !== 'menu-out' && r.bottom > bottomLine + 0.5) {
         issues.push(`c: ${name(e)} bottom ${r1(r.bottom)} px is below ${r1(bottomLine)} px (24 units = ${r1(24 * u)} px, safe ${sb} px)`);
       }
     }
@@ -320,6 +322,10 @@ class Audit {
         root ? `${root.getAttribute('data-activity')}:${root.getAttribute('data-state')}` : '',
         root ? `hint=${root.querySelectorAll('.is-hint, .rh-glow').length > 0}` : '',
         document.querySelector('[data-tap="ride-choice"]') ? 'picker' : '',
+        `who=${document.documentElement.dataset.who}`,
+        document.querySelector('.rh-menu')?.getAttribute('data-page') ? `menu:${document.querySelector('.rh-menu')?.getAttribute('data-page')}` : '',
+        document.querySelector('[data-tap="continue"]') ? 'continue' : '',
+        document.querySelector('[data-tap="play-again"]') ? 'again' : '',
         `cap=${cap}`,
       ]
         .filter(Boolean)
@@ -355,8 +361,9 @@ for (const cfg of CONFIGS) {
       await page.setViewportSize({ width: cfg.width, height: cfg.height });
       const q = query(trip.seed, trip.style, cfg.safe);
       const logs = await openGame(page, q);
-      // One trip per sitting, so the rest is followed by the resting road.
-      await page.evaluate(() => localStorage.setItem('roadhome.v1.settings', JSON.stringify({ tripsPerSitting: 1 })));
+      const rests = i % 2 === 0;
+      // Every other trip: one trip per sitting, so the rest is followed by the resting road.
+      await page.evaluate((n) => localStorage.setItem('roadhome.v1.settings', JSON.stringify({ tripsPerSitting: n })), rests ? 1 : 0);
       await openGame(page, q.replace('fresh=1&', ''), logs);
       const audit = new Audit(page, { safe: cfg.safe ?? null, mode: 'game' });
       if (process.env.RH_LAYOUT_SHOTS) audit.shotDir = testInfo.outputDir;
@@ -364,10 +371,37 @@ for (const cfg of CONFIGS) {
       try {
         log = await playTrip(page, { mode: i % 2 === 0 ? 'random' : 'wrong', seed: trip.seed * 31 + cfg.width, testInfo, onPoll: audit.onPoll });
 
-        // After the rest the title shows the resting road.
-        await page.waitForFunction(() => document.documentElement.dataset.resting === 'true', null, { timeout: 30_000 });
-        await page.waitForTimeout(300);
-        await audit.check(await audit.key(await hooks(page)));
+        const look = async (name: string): Promise<void> => {
+          await page.waitForTimeout(300);
+          await audit.check(`${name} ${await audit.key(await hooks(page))}`);
+        };
+        if (rests) {
+          // After the rest the title shows the resting road.
+          await page.waitForFunction(() => document.documentElement.dataset.resting === 'true', null, { timeout: 30_000 });
+          await page.waitForTimeout(300);
+          await audit.check(await audit.key(await hooks(page)));
+        } else {
+          // Play again, then the menu's two pages, then the title with a trip to go on with, then one belt.
+          await page.waitForSelector('[data-tap="play-again"]', { timeout: 30_000 });
+          await look('ENDS');
+          await expect.poll(async () => { await tap(page, '[data-tap="play-again"]'); return (await hooks(page)).phase; }).toBe('announce');
+          await page.waitForFunction(() => document.documentElement.dataset.phase === 'awaitGo', null, { timeout: 30_000 });
+          // The button's GO slides in first; a slow big screen may still be drawing it.
+          await page.waitForTimeout(900);
+          expect((await tap(page, '[data-tap="menu"]')).ok).toBe(true);
+          await look('MENU');
+          expect((await tap(page, '[data-tap="menu-again"]')).ok).toBe(true);
+          await look('SURE');
+          expect((await tap(page, '[data-tap="menu-keep"]')).ok).toBe(true);
+          await page.waitForSelector('.rh-menu', { state: 'detached' });
+          expect((await tap(page, '[data-tap="menu"]')).ok).toBe(true);
+          await page.waitForTimeout(700);
+          expect((await tap(page, '[data-tap="menu-title"]')).ok).toBe(true);
+          await page.waitForSelector('[data-tap="continue"]');
+          await look('CONTINUE');
+          await expect.poll(async () => { await tap(page, '[data-tap="who"][data-who="p1"]'); return (await hooks(page)).who; }).toBe('p1');
+          await look('ONE BELT');
+        }
         if (i === 0) {
           // The grown-up panel, opened by the 3 second hold on the lock.
           expect((await tap(page, '[data-tap="lock"]', { up: false, pointerId: 7 })).ok, 'the lock can be held').toBe(true);
@@ -384,7 +418,8 @@ for (const cfg of CONFIGS) {
       for (const p of ['title', 'announce', 'awaitGo', 'rolling', 'awaitHop', 'starAnnounce', 'activity', 'arriveGarage', 'arriveStable', 'arriveStars', 'keepsake', 'rest']) {
         expect(audit.screens.some((s) => s.startsWith(`${p} `)), `screen ${p} was measured`).toBe(true);
       }
-      expect(audit.screens.some((s) => s.startsWith('title(resting) ')), 'the resting road was measured').toBe(true);
+      if (rests) expect(audit.screens.some((s) => s.startsWith('title(resting) ')), 'the resting road was measured').toBe(true);
+      else for (const n of ['again', 'menu:main', 'menu:sure', 'continue']) expect(audit.screens.some((s) => s.includes(` ${n} `)), `${n} was measured`).toBe(true);
       if (i === 0) expect(audit.screens.some((s) => s.includes(' picker')), 'the ride picker was measured').toBe(true);
       expect(audit.report(), 'layout rules').toEqual([]);
       expect(logs.errors, 'no page or console errors').toEqual([]);

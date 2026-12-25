@@ -45,16 +45,25 @@ export interface Game {
   reenter(): void;
   /**
    * The plan for the next trip. With no rider it is also the road the title
-   * screen shows; a solo plan keeps the same road and gives every star to the rider.
+   * screen shows; a one-player plan keeps the same road and gives every star and every roll to the rider.
    */
   plan(solo: PlayerId | null): TripPlan;
+  /** The trip that was left half way with the menu, or null. */
+  leftTrip(): LeftTrip;
+  /** Go on with it, in the same turn (or the same step of the same stop). */
+  goOn(): void;
   /** True once the arrival scene has been built and shown. */
   hasArrival(): boolean;
   /** The arrival scene, built the first time it is asked for. `onBeat` replaces the previous listener. */
   arrival(onBeat?: (beat: ArrivalBeat) => void): ArrivalScene;
+  /** The button of a player who has nothing to press: it sleeps, or on a one-player trip the friend's is not there at all. */
+  sleep(player: PlayerId): void;
   /** "Not now": the button tilts, at most once every half second. */
   notNow(player: PlayerId): void;
 }
+
+/** A trip that was left half way, as the title offers it. */
+export type LeftTrip = GameState | null;
 
 export interface PhaseDef {
   scene: SceneName;

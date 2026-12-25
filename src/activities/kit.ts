@@ -422,17 +422,18 @@ export function intro(ctx: ActivityCtx, s: Scope, touched: () => boolean, show: 
  * The hint's hand: it taps the target once the target glows (a def's own
  * hintAt may glow it later). It gives up once `over()` says help has moved
  * on (the demonstration started, or the task is done), or when cancelled.
+ * `show` replaces the tap with a fuller demonstration.
  */
-export function handWhenGlowing(ctx: ActivityCtx, s: Scope, target: HTMLElement, over: () => boolean): () => void {
+export function handWhenGlowing(ctx: ActivityCtx, s: Scope, target: HTMLElement, over: () => boolean, show?: (hand: DemoHand) => Promise<void>): () => void {
   let tries = 0;
   let cancelled = false;
   const check = (): void => {
     if (cancelled || !s.alive || over() || target.classList.contains('is-wrong')) return;
     if (target.classList.contains('is-hint') || target.classList.contains('rh-glow')) {
-      gesture(ctx, (hand) => {
+      gesture(ctx, show ?? ((hand) => {
         const c = aim(ctx.root, target, ctx.centreOf(target));
         return hand.tap(c.x, c.y);
-      });
+      }));
       return;
     }
     tries += 1;

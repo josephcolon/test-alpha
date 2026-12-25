@@ -18,8 +18,8 @@ Calls made where the brief left room, each made for a calm ten minutes that two 
 9. **Mixed ride order.** Each player gets one learning star and one delight; which comes first is drawn per trip.
 10. **Solo ride.** All five stars belong to the rider (two learning and two delight in mixed style, then the breath, which needs only one button). The other character still rides along, takes its turns by itself and still gives the hints.
 11. **Adaptation** is per player and activity, levels 1-3. Three unassisted in a row steps up; two assisted since the last change steps down. A fixed level in the grown-up panel switches adaptation off for that player.
-12. **Trips per sitting.** After the last allowed trip the road rests for 10 minutes; the title shows a sleeping road with no buttons and no countdown. A grown-up can wake it from the panel. A gap of 30 minutes starts a new sitting.
-13. **After "All done"** the scene rests for at least 30 seconds, then quietly returns to the title (where buckling up starts the next trip if the sitting allows one). There is never a play-again button.
+12. **Trips per sitting.** After the last allowed trip the road rests for 10 minutes; the title shows a sleeping road with no buttons and no countdown. A grown-up can wake it from the panel. (Off by default since 144.) A gap of 30 minutes starts a new sitting.
+13. **After "All done"** the scene rests for at least 30 seconds, then quietly returns to the title (where buckling up starts the next trip if the sitting allows one). There is never a play-again button. (Replaced by 141.)
 14. **Nothing waits for ever except the players' own buttons.** Hops, activities, arrival taps and pickers all help and then advance by themselves; only the GO button and buckling up wait for a tap.
 15. **Resume.** A trip resumes in the same turn; an activity that was open restarts from its beginning. After 30 minutes away the game starts fresh at the title, keeping settings, levels, rides and keepsakes.
 
@@ -54,7 +54,7 @@ Calls made where the brief left room, each made for a calm ten minutes that two 
 33. **Captions step aside.** The standard place is still the pill under the star rail. While the convoy stands on the far road the caption rests just below that road instead, and at the house it rests on the path between the two buttons, so a caption never covers the characters, the roof or its stars. The title's "buckle up" follows the same rule.
 34. **The hop count never enters the sky band.** It pops above the leader's head; on the far road, where that would cover the star rail, it pops just ahead of the leader instead.
 35. **The title shows the road of the trip to come.** One seed is drawn per trip, so the road on the title screen is the road that is driven. A solo ride keeps that road and only recolours the stars.
-36. **A lone rider rolls first**, and a solo ride leaves the alternating starter alone.
+36. **A lone rider rolls first**, and a solo ride leaves the alternating starter alone. (Since 138 the rider makes every roll.)
 37. **The button that shows the roll hops too.** It lies in its player's half, and a small player taps what glows. The waiting player's sleeping button only tilts, at most once every half second however many fingers land on it.
 38. **Only your own character answers your tap**, so nobody can set off the other player's truck or unicorn.
 39. **A ride picker that closes by itself changes nothing.** The next tap on the big button buckles up with the usual ride, and the picker is offered again on the next trip.
@@ -64,7 +64,7 @@ Calls made where the brief left room, each made for a calm ten minutes that two 
 
 ## Added after the director review
 
-43. **Nobody who is here is left behind.** A ride alone is offered only after six seconds with no sign of the other player: an open ride picker, or any touch on their own button or banner, starts that wait again. The glow must have been up for a second before a tap on it counts, and while it is up the hand still shows the empty seat's button too.
+43. **Nobody who is here is left behind.** A ride alone is offered only after six seconds with no sign of the other player: an open ride picker, or any touch on their own button or banner, starts that wait again. The glow must have been up for a second before a tap on it counts, and while it is up the hand still shows the empty seat's button too. (Replaced by 137.)
 44. **Hop taps are kept, not dropped.** Taps by the roller while a hop is playing become the next hops of the same roll (never more than the roll has left, never into the next roll), so tapping "one, two, three" at counting pace gives three hops.
 45. **The waiting player's character answers its tap anywhere**, with a small hop on the spot, and such a tap never spends the roller's hop. This narrows decision 38: on the roller's side a tap on the other character is treated as the waiting player's.
 46. **A trip saved during its last hop is counted when it resumes**, so decision 40 holds across a reload.
@@ -106,9 +106,9 @@ Calls made where the brief left room, each made for a calm ten minutes that two 
 
 ## Added with the first round of fixes from the suite and the testers
 
-76. **A solo ride that has not started yet still takes the other player in.** In the short beat after the second tap, the empty seat's button still glows and the caption still says "Buckle up". A tap there now buckles that player up, and the trip starts as a normal two-player trip with their usual ride. Before this, the tap was ignored, which broke decision 43.
+76. **A solo ride that has not started yet still takes the other player in.** In the short beat after the second tap, the empty seat's button still glows and the caption still says "Buckle up". A tap there now buckles that player up, and the trip starts as a normal two-player trip with their usual ride. Before this, the tap was ignored, which broke decision 43. (Replaced by 137.)
 77. **An open ride picker holds the start.** When both players are buckled while one of them is still choosing a ride from the name banner, the trip waits for that picker to close. It closes when the child picks, or softly by itself after 12 s. It is never pulled away mid-choice.
-78. **On a solo ride the empty seat never asks to be pressed.** On its automatic turn the absent player's button stays in the quiet buckled look, with no glow or bob. A child who arrives late and presses it is never told "not now": their character on the road gives a small hop instead (decision 45's answer). Joining a trip that has already started is not offered, because the stars and turns are already planned for one rider.
+78. **On a solo ride the empty seat never asks to be pressed.** On its automatic turn the absent player's button stays in the quiet buckled look, with no glow or bob. A child who arrives late and presses it is never told "not now": their character on the road gives a small hop instead (decision 45's answer). Joining a trip that has already started is not offered, because the stars and turns are already planned for one rider. (Replaced by 138.)
 79. **The roller's own character hops them from either half.** A tap on your own truck or unicorn counts as a hop wherever the convoy stands, including the other player's half. This narrows decision 38 the same way decision 45 does for the waiting player.
 80. **A stop that this week's curriculum cannot fill is never planned.** Each activity can say whether the week gives it enough to ask. The planner leaves out any that cannot be filled, and falls back to the owner's other kind of stop as it already does for an empty pool. Sound gems only ever shows this week's letters: a target needs two other known letters beside it, and there is no fallback alphabet any more (decision 53). Word bridge steps down a level, to two planks, rather than open empty when the week is too small for three.
 81. **"Find your name" says the name only when the plate spells it.** When the plate shows the printed or default name instead of the display name (decision 60), the caption is "Find your name." so the child is never asked to find a name that is not on any plate.
@@ -166,3 +166,28 @@ Calls made where the brief left room, each made for a calm ten minutes that two 
 127. **Until the player picks a gem or a treat, the next one comes into the hand by itself** (own crown, party cake), so tapping the obvious places makes a pattern and not a row of the same.
 128. **The first treehouse choice is a flat deck with a railing or a round woven basket**, two shapes nobody can mistake for each other.
 129. **A trip is not padded to reach eight minutes.** The scripted child-paced players take 7.2 to 8.3 minutes; they never linger, try a third colour or watch the bubbles. Making is where real players spend longer, and the done button leaves that to them.
+
+## Added so that every hand motion works
+
+130. **Any honest effort moves the work forward.** Turning counted the angle round the middle of the button, so twisting to and fro cancelled out, the middle was dead and a swipe did nothing. Now the distance a finger travels counts, in any direction, and staying down works too. The picture always turns the right way for in or out and never goes back. This widens decision 93.
+131. **A finger may start up to 60 units beside the work**, and the nearest unfinished thing takes it, unless another control is nearer.
+132. **Three steps are enough for a screw, bolt or nail**, at every level. Levels change how many there are and what has to be worked out, never how long one takes. One good movement can finish one.
+133. **A part let go anywhere goes to its place.** It no longer glides back: a drop that falls short is a drag that was meant. It is carried above the finger. The same goes for a drag the phone interrupts, and for a colour carried part of the way to the picture. Let go short of every place, a colour prefers one that is still pale. The other colours often lie on the way, so letting go over one of them counts too, unless the finger only slipped (less than 80 units).
+134. **A sliding brush colours only what has no colour yet.** A slip over the neighbour must not undo a choice; a new touch does change it.
+135. **A ring of soft arcs shows round a screw, bolt or nail while a finger covers it**, one arc for each step. It is gone when the finger is, and it is not a clock: it only ever moves with the hand.
+136. **Hold-to-turn is a kindness, not a hold.** Nothing asks for it (the only holds that are asked for are still the breath and the lock), and it stops when that one thing is finished.
+
+## Added for one or two players, and for playing again
+
+137. **The title asks who is playing, with pictures.** A ride alone used to be hidden behind a wait and a second tap, and nobody finds that. Now the first question is the unicorn, both, or the truck. The last choice glows but is never taken for granted. A lone rider still taps one belt, which leaves a moment for a change of mind; the arrow back works until the trip starts.
+138. **One player is a whole game.** The rider takes every roll, hop, star and job at home. The friend is company: no turns to sit through, no button of its own. The road is drawn for one rider, with five different stops and the same 9 to 12 rolls. Both halves of the screen hop, and there are no turn cards.
+139. **The menu button sits right of the lock**, in the middle of the top edge, out of reach of the big buttons. It is 46 units on purpose: easy for a grown-up, not a toy. Its choices are full size.
+140. **One stray tap in the menu loses nothing.** Taps are ignored for half a second after each page appears. Going to the start keeps the trip for 24 hours, until another trip starts. Starting again is the only choice that loses the way, so it asks once more, and the yes is not where the first tap was. Start again keeps the road; play again draws a new one.
+141. **Play again is offered after about six calm seconds of rest**, together with changing who is playing. The goodnight still comes first, and with no tap the house goes on resting; it no longer returns to the title by itself. When a limit has been reached nothing is offered and the title shows the resting road after 30 seconds, as before. This replaces 13.
+142. **A trip that waits on the title glows instead of the last choice**, so there is one thing to look at.
+143. **Old one-player saves are handed to the rider**: the turns of the absent player become theirs at the same place on the road.
+144. **No trip limit unless a grown-up chooses one.** Being locked out for ten minutes after two trips was a surprise nobody could explain. Saves that hold the old default of 2 move to no limit once (saved-data version 2) and a resting road wakes. A 2 cannot be told from a 2 chosen by hand, so those move too; 1, 3 and 4 were choices and are kept. A resting road now says in words how to wake it.
+145. **A finger that starts on finished work may slide on to the next.** It does nothing to the finished bolt and does not count as a tap on its neighbour, so extra taps never spill over, but the slide itself is meant.
+146. **The menu says "Stop or change players."** "Go to the start" sat beside "Start again" and read like the same thing.
+147. **Opening the menu takes away the one that is still fading.** The open menu stops the game clock, and the fading one with it, so quick taps could leave two or three dim layers behind each other.
+148. **Easier hands make a trip a little shorter, and that is accepted for now.** With three steps for a screw, one scripted child-paced trip took 6.9 minutes (129 has 7.2 to 8.3 from before). More places and games are the answer, not more turns of a screw.

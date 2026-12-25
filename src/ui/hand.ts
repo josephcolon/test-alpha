@@ -41,6 +41,11 @@ export interface DemoHand {
    * true ends it early, gently. Same settling as `tap`.
    */
   chain(points: Point[], opts?: { onPress?: (i: number) => void; until?: () => boolean }): Promise<void>;
+  /**
+   * The easiest way first, then the other one: a tap at (x, y), and then the
+   * finger stays down and goes along `way` (offsets from there, closed or not).
+   */
+  tapThenMove(x: number, y: number, way: readonly Point[]): Promise<void>;
   /** "Press and keep holding": the hand presses at a point and stays down for `holdMs` (design ms). */
   hold(x: number, y: number, holdMs?: number): Promise<void>;
   /**
@@ -190,6 +195,30 @@ export function createDemoHand(layer: HTMLElement, scope: Scope): DemoHand {
     await leave(s);
   };
 
+  const trace = async (x: number, y: number, way: readonly Point[], s: Scope): Promise<void> => {
+    const flip = handFlip(fieldX(x));
+    const lean = Math.max(...[{ x: 0, y: 0 }, ...way].map((p) => lie(x + p.x, y + p.y).lean));
+    const near = pose(x, y, 1, flip, lean);
+    const down = pose(x, y, 0.9, flip, lean);
+    await arrive(x, y, flip, lean, s);
+    pulse(x, y, s);
+    await animate(hand, [{ transform: near }, { transform: down }], { duration: 180, easing: EASE }, s);
+    await animate(hand, [{ transform: down }, { transform: near }], { duration: 220, easing: EASE }, s);
+    if (!motion.reduced && way.length > 0) {
+      await s.wait(420);
+      await animate(hand, [{ transform: near }, { transform: down }], { duration: 220, easing: EASE }, s);
+      // The ring stays round the fingertip as long as it is down.
+      const ringAt = (p: Point): string => `translate(${U(x + p.x)}, ${U(y + p.y)}) scale(0.8)`;
+      const path = [{ x: 0, y: 0 }, ...way];
+      const duration = Math.max(600, path.length * 130);
+      ring.style.transform = ringAt(path[0]);
+      void animate(ring, path.map((p, i) => ({ transform: ringAt(p), opacity: i === path.length - 1 ? 0 : 0.9 })), { duration, easing: 'linear' }, s);
+      await animate(hand, path.map((p) => ({ transform: pose(x + p.x, y + p.y, 0.9, flip, lean) })), { duration, easing: 'linear' }, s);
+    }
+    await s.wait(300);
+    await leave(s);
+  };
+
   const series = async (
     points: Point[],
     s: Scope,
@@ -316,6 +345,9 @@ export function createDemoHand(layer: HTMLElement, scope: Scope): DemoHand {
     },
     chain(points, opts = {}) {
       return settled(fresh(), (s) => series(points, s, opts));
+    },
+    tapThenMove(x, y, way) {
+      return settled(fresh(), (s) => trace(x, y, way, s));
     },
     hold(x, y, holdMs = 1800) {
       return settled(fresh(), (s) => press(x, y, holdMs, s));

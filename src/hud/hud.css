@@ -30,6 +30,16 @@
   left: 34.7rem;
 }
 
+/* A lone rider's: the whole screen, scenery beside the field and all. */
+.hud-half.is-wide {
+  top: 0;
+  height: 39rem;
+  width: 42.3rem;
+}
+.hud-half.is-wide[data-side='left'] {
+  left: -7.6rem;
+}
+
 /* ---------- GO button ---------- */
 .hud-go {
   position: absolute;
@@ -642,6 +652,32 @@
 }
 .hud-muted[data-on='true'] {
   opacity: 0.75;
+}
+
+/* ---------- The menu button ---------- */
+.hud-menu {
+  position: absolute;
+  z-index: var(--z-top);
+  display: grid;
+  place-items: center;
+}
+.hud-menu[hidden] {
+  display: none;
+}
+.hud-menu__icon {
+  display: block;
+  width: 3.4rem;
+  height: 3.4rem;
+  padding: 0.6rem;
+  border-radius: 50%;
+  background: rgba(255, 250, 240, 0.9);
+  box-shadow: 0 0.3rem 0 rgba(74, 68, 102, 0.16);
+  color: var(--ink-soft);
+}
+.hud-menu__icon > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 /* ---------- Caption ---------- */

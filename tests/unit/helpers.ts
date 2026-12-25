@@ -19,7 +19,6 @@ import type {
   Who,
 } from '../../src/core/types';
 import {
-  SOLO_WAIT_MS,
   initialState,
   planTrip,
   reduce,
@@ -72,7 +71,7 @@ export function settings(over: Partial<Settings> = {}): Settings {
     voice: true,
     effects: true,
     music: false,
-    tripsPerSitting: 2,
+    tripsPerSitting: 0,
     reduceMotion: false,
     ...over,
   };
@@ -88,6 +87,7 @@ export function progress(over: Partial<Progress> = {}): Progress {
     sitting: { count: 0, lastEndedAt: 0, restUntil: 0 },
     keepsakes: [],
     nextKeepsakePicker: 'p1',
+    lastWho: null,
     creations: emptyCreations(),
     jobs: {},
     ...over,
@@ -141,10 +141,9 @@ export const viaJson = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as 
 
 /** The title screen with the players buckled up and ready for `plan` (both, or only the rider). */
 export function readyFor(plan: TripPlan): GameState {
-  let state = initialState();
+  let state = reduce(initialState(), { type: 'CHOOSE', who: plan.solo ?? 'both' });
   if (plan.solo) {
     state = reduce(state, { type: 'BUCKLE', player: plan.solo, at: 0 });
-    state = reduce(state, { type: 'BUCKLE', player: plan.solo, at: SOLO_WAIT_MS });
   } else {
     state = reduce(state, { type: 'BUCKLE', player: 'p1', at: 0 });
     state = reduce(state, { type: 'BUCKLE', player: 'p2', at: 250 });
@@ -231,7 +230,7 @@ export function stopsOf(states: readonly GameState[]): number[] {
 
 /* ---------- The rules, written down a second time ---------- */
 
-/** The one kind of event each trip phase accepts (RESET is accepted everywhere). */
+/** The one kind of event each trip phase accepts (RESET and RESTART are accepted all through a trip; the rest also takes START). */
 export const ACCEPTS: Record<Exclude<Phase, 'title'>, GameEvent['type']> = {
   announce: 'ANNOUNCED',
   awaitGo: 'GO',
@@ -249,7 +248,7 @@ export const ACCEPTS: Record<Exclude<Phase, 'title'>, GameEvent['type']> = {
   rest: 'REST_DONE',
 };
 
-/** The phases each phase may lead to (RESET aside). */
+/** The phases each phase may lead to (RESET and RESTART aside). */
 export const LEADS_TO: Record<Phase, Phase[]> = {
   title: ['title', 'announce'],
   announce: ['awaitGo'],
@@ -265,21 +264,22 @@ export const LEADS_TO: Record<Phase, Phase[]> = {
   arriveStable: ['arriveStars'],
   arriveStars: ['keepsake'],
   keepsake: ['rest'],
-  rest: ['title'],
+  rest: ['title', 'announce'],
 };
 
 /** Whether the rules say `ev` should change `state`. Independent of the reducer's own code. */
 export function shouldAccept(state: GameState, ev: GameEvent): boolean {
   if (ev.type === 'RESET') return true;
+  if (ev.type === 'RESTART') return state.phase !== 'title';
   if (state.phase === 'title') {
     if (ev.type === 'START') return state.ready !== null;
+    if (ev.type === 'CHOOSE') return state.who === null;
+    if (ev.type === 'UNCHOOSE') return state.who !== null;
+    if (ev.type === 'CONTINUE') return true;
     if (ev.type !== 'BUCKLE') return false;
-    const mine = state.buckled[ev.player];
-    const theirs = state.buckled[ev.player === 'p1' ? 'p2' : 'p1'];
-    // A solo ride about to start still takes the other player in (decision 43).
-    if (state.ready !== null) return state.ready.solo !== null && state.ready.solo !== ev.player && mine === null;
-    return mine === null || (theirs === null && ev.at - mine >= SOLO_WAIT_MS);
+    return state.buckled[ev.player] === null && (state.who === 'both' || state.who === ev.player);
   }
+  if (ev.type === 'START') return state.phase === 'rest';
   if (ev.type !== ACCEPTS[state.phase]) return false;
   if (ev.type === 'GO' || ev.type === 'HOP') return ev.player === state.turn;
   return true;
@@ -290,8 +290,10 @@ export function everyEvent(plan: TripPlan): GameEvent[] {
   return [
     { type: 'BUCKLE', player: 'p1', at: 10 },
     { type: 'BUCKLE', player: 'p2', at: 10 },
-    { type: 'BUCKLE', player: 'p1', at: 10 * SOLO_WAIT_MS },
-    { type: 'BUCKLE', player: 'p2', at: 10 * SOLO_WAIT_MS },
+    { type: 'CHOOSE', who: 'p1' },
+    { type: 'CHOOSE', who: 'p2' },
+    { type: 'CHOOSE', who: 'both' },
+    { type: 'UNCHOOSE' },
     { type: 'START', plan },
     { type: 'ANNOUNCED' },
     { type: 'GO', player: 'p1' },

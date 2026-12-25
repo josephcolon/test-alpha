@@ -7,11 +7,8 @@
  * Pure and serialisable: no clock, no randomness, and the input is never mutated.
  */
 import { other } from '../core/types';
-import type { GameEvent, GameState, Phase, PlayerId, Roll, StarStop, TripDecor, Who } from '../core/types';
-import { rollAt, starOwners } from './plan';
-
-/** How long a lone buckled-up player must have waited before a second tap starts a solo ride. */
-export const SOLO_WAIT_MS = 6000;
+import type { GameEvent, GameState, Phase, PlayerId, Roll, StarStop, TripDecor, TripPlan, Who } from '../core/types';
+import { rollAt, rollerAt, starOwners } from './plan';
 
 // Typed as a full record so a new phase cannot be forgotten here.
 const PHASE_ORDER: Record<Phase, number> = {
@@ -56,6 +53,7 @@ export function initialState(): GameState {
     v: 1,
     phase: 'title',
     trip: null,
+    who: null,
     buckled: { p1: null, p2: null },
     ready: null,
     turn: 'p2',
@@ -73,27 +71,25 @@ export function initialState(): GameState {
 
 const isPlayer = (p: unknown): p is PlayerId => p === 'p1' || p === 'p2';
 
-/** Title phase: a buckle tap. */
+/** Title phase: one of the three pictures. Alone, or both together; a second picture tapped at the same moment is dropped. */
+function choose(state: GameState, who: Who): GameState {
+  if (state.who !== null || !(isPlayer(who) || who === 'both')) return state;
+  return { ...state, who };
+}
+
+/** Title phase: a buckle tap. The trip may begin once everyone who is playing has clicked their belt. */
 function buckle(state: GameState, player: PlayerId, at: number): GameState {
   if (!isPlayer(player) || !Number.isFinite(at)) return state;
-  const mine = state.buckled[player];
-  const theirs = state.buckled[other(player)];
-  // A solo ride that is only about to start still takes the other player in:
-  // nobody who is here is left behind (decision 43), even in the click's beat.
-  if (state.ready) {
-    if (state.ready.solo === other(player) && mine === null) {
-      return { ...state, buckled: { ...state.buckled, [player]: at }, ready: { solo: null } };
-    }
-    return state;
-  }
-  if (mine === null) {
-    return { ...state, buckled: { ...state.buckled, [player]: at }, ready: theirs === null ? null : { solo: null } };
-  }
-  // A second tap by the only buckled player starts a solo ride, but only once
-  // they have waited: the wait runs from their first tap, so early taps neither
-  // start the ride nor put it off.
-  if (theirs === null && at - mine >= SOLO_WAIT_MS) return { ...state, ready: { solo: player } };
-  return state;
+  const { who } = state;
+  if ((who !== 'both' && who !== player) || state.buckled[player] !== null) return state;
+  const buckled = { ...state.buckled, [player]: at };
+  if (who === player) return { ...state, buckled, ready: { solo: player } };
+  return { ...state, buckled, ready: buckled[other(player)] === null ? null : { solo: null } };
+}
+
+/** A trip at its very beginning. */
+function begin(plan: TripPlan): GameState {
+  return { ...initialState(), phase: 'announce', trip: plan, turn: plan.firstRoller, leader: plan.firstRoller };
 }
 
 /** `base` with the fields of `patch` laid over it. Unknown and undefined fields are skipped. */
@@ -116,14 +112,26 @@ export function reduce(state: GameState, ev: GameEvent): GameState {
   if (!ev) return state;
   const { phase, trip } = state;
   switch (ev.type) {
+    case 'CHOOSE':
+      return phase === 'title' ? choose(state, ev.who) : state;
+
+    case 'UNCHOOSE':
+      // Allowed until the trip has begun, even in the beat after the last belt.
+      return phase === 'title' && state.who !== null ? initialState() : state;
+
     case 'BUCKLE':
       return phase === 'title' ? buckle(state, ev.player, ev.at) : state;
 
-    case 'START': {
-      if (phase !== 'title' || !state.ready || !ev.plan) return state;
-      const first = ev.plan.firstRoller;
-      return { ...initialState(), phase: 'announce', trip: ev.plan, turn: first, leader: first };
-    }
+    case 'START':
+      // From the rest it is "play again": everyone is still in their seat.
+      if (!ev.plan || !(phase === 'rest' || (phase === 'title' && state.ready))) return state;
+      return begin(ev.plan);
+
+    case 'RESTART':
+      return trip ? begin(trip) : state;
+
+    case 'CONTINUE':
+      return phase === 'title' && ev.state?.trip && ev.state.phase !== 'title' ? ev.state : state;
 
     case 'ANNOUNCED':
       return phase === 'announce' ? { ...state, phase: 'awaitGo' } : state;
@@ -167,9 +175,16 @@ export function reduce(state: GameState, ev: GameEvent): GameState {
       return { ...state, phase: 'turnPass', starsEarned: state.starsEarned + 1, starIndex: null };
 
     case 'TURN_PASSED':
-      // Turns simply alternate: a star stop never changes who rolls next.
-      if (phase !== 'turnPass') return state;
-      return { ...state, phase: 'awaitGo', turn: other(state.turn), rollIndex: state.rollIndex + 1, hopsLeft: 0, hopsDone: 0 };
+      // Turns simply alternate (a lone rider has them all): a star stop never changes who rolls next.
+      if (phase !== 'turnPass' || !trip) return state;
+      return {
+        ...state,
+        phase: 'awaitGo',
+        turn: rollerAt(trip.firstRoller, state.rollIndex + 1, trip.solo),
+        rollIndex: state.rollIndex + 1,
+        hopsLeft: 0,
+        hopsDone: 0,
+      };
 
     case 'ARRIVE_STEP_DONE': {
       const next = AFTER_ARRIVAL_STEP[phase];
@@ -192,8 +207,9 @@ export function reduce(state: GameState, ev: GameEvent): GameState {
 
 /* ---------- Selectors ---------- */
 
-/** The rider of a solo ride (also while it is only about to start), else null. */
-const soloRider = (state: GameState): PlayerId | null => (state.trip ? state.trip.solo : (state.ready?.solo ?? null));
+/** The rider of a one-player trip (also on the title, once one player is chosen), else null. */
+export const soloRider = (state: GameState): PlayerId | null =>
+  state.trip ? state.trip.solo : state.who === 'both' ? null : state.who;
 
 /** The roll of the current turn. Never null while a trip exists. */
 export function currentRoll(state: GameState): Roll | null {
@@ -210,8 +226,8 @@ export function nextStar(state: GameState): StarStop | null {
   return state.trip?.stars[state.starsEarned] ?? null;
 }
 
-/** True for the absent player on a solo ride: their character takes its turns by itself. */
-export function isAuto(state: GameState, player: PlayerId): boolean {
+/** True for the friend on a one-player trip: their character rides along, and takes no turns. */
+export function isCompany(state: GameState, player: PlayerId): boolean {
   const rider = soloRider(state);
   return rider !== null && player !== rider;
 }

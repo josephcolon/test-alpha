@@ -7,14 +7,17 @@
  *   data-pos     the convoy's space
  *   data-stars   stars earned so far
  *   data-scene   title | board | activity | arrival | rest
- *   data-solo    the rider (p1 | p2) on a solo ride, otherwise "none"
+ *   data-who     p1 | p2 | both on the title once somebody has been chosen, otherwise "none"
+ *   data-solo    the rider (p1 | p2) on a one-player trip, otherwise "none"
  *   data-resting "true" while the title shows the resting road
+ *   data-menu    "true" while the menu of a trip is open (the game clock stands still)
  * and `window.__rh` gives { getState(), dispatch(event), version }.
  */
 import { cancelActivity, runTreehouse } from '../activities';
 import { TREEHOUSE_ID } from '../core/treehouse';
 import type { Scope } from '../core/time';
 import type { GameEvent, GameState } from '../core/types';
+import { soloRider } from '../engine';
 import { state as saved, updateProgress } from '../state';
 import { addTreePiece, builtThisTrip, treeSeed } from './tree-saves';
 import type { Game, SceneName } from './types';
@@ -28,7 +31,8 @@ export function syncHooks(state: GameState, scene: SceneName, resting: boolean):
   d.pos = String(state.pos);
   d.stars = String(state.starsEarned);
   d.scene = scene;
-  d.solo = (state.trip ? state.trip.solo : state.ready?.solo) ?? 'none';
+  d.who = state.who ?? 'none';
+  d.solo = soloRider(state) ?? 'none';
   d.resting = String(resting);
 }
 

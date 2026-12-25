@@ -13,19 +13,40 @@
   "cards": [],
   "hand": false,
   "glow": [
-   "go:p1",
-   "go:p2"
+   "who:both"
   ],
   "wrong": 0,
   "go": {
-   "p1": "buckle",
-   "p2": "buckle"
+   "p1": "hidden",
+   "p2": "hidden"
   }
  },
  {
   "file": "02-title-hand.png",
   "group": "trip",
-  "note": "the hand shows a button to buckle",
+  "note": "the hand shows the picture of both",
+  "phase": "title",
+  "turn": "p2",
+  "pos": "0",
+  "stars": "0",
+  "captions": [
+   "Who is riding today?"
+  ],
+  "cards": [],
+  "hand": true,
+  "glow": [
+   "who:both"
+  ],
+  "wrong": 0,
+  "go": {
+   "p1": "hidden",
+   "p2": "hidden"
+  }
+ },
+ {
+  "file": "02b-title-one-player.png",
+  "group": "trip",
+  "note": "one player: one belt, and the way back",
   "phase": "title",
   "turn": "p2",
   "pos": "0",
@@ -34,15 +55,14 @@
    "Buckle up. Tap your button."
   ],
   "cards": [],
-  "hand": true,
+  "hand": false,
   "glow": [
-   "go:p1",
-   "go:p2"
+   "go:p1"
   ],
   "wrong": 0,
   "go": {
    "p1": "buckle",
-   "p2": "buckle"
+   "p2": "hidden"
   }
  },
  {
@@ -80,32 +100,9 @@
    "Buckle up. Tap your button."
   ],
   "cards": [],
-  "hand": true,
+  "hand": false,
   "glow": [
    "go:p1"
-  ],
-  "wrong": 0,
-  "go": {
-   "p1": "buckle",
-   "p2": "buckled"
-  }
- },
- {
-  "file": "05-title-solo-offered.png",
-  "group": "trip",
-  "note": "after 6 s a ride alone is offered",
-  "phase": "title",
-  "turn": "p2",
-  "pos": "0",
-  "stars": "0",
-  "captions": [
-   "Tap again to ride now."
-  ],
-  "cards": [],
-  "hand": true,
-  "glow": [
-   "go:p1",
-   "go:p2"
   ],
   "wrong": 0,
   "go": {
@@ -198,6 +195,52 @@
   }
  },
  {
+  "file": "10b-menu.png",
+  "group": "trip",
+  "note": "the menu of a trip, opened with the pause button",
+  "phase": "awaitGo",
+  "turn": "p2",
+  "pos": "0",
+  "stars": "0",
+  "captions": [
+   "Tap your big button."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [
+   "go:p2",
+   "menu-keep"
+  ],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "go"
+  }
+ },
+ {
+  "file": "10c-menu-sure.png",
+  "group": "trip",
+  "note": "start again asks once more",
+  "phase": "awaitGo",
+  "turn": "p2",
+  "pos": "0",
+  "stars": "0",
+  "captions": [
+   "Tap your big button."
+  ],
+  "cards": [],
+  "hand": false,
+  "glow": [
+   "go:p2",
+   "menu-keep"
+  ],
+  "wrong": 0,
+  "go": {
+   "p1": "asleep",
+   "p2": "go"
+  }
+ },
+ {
   "file": "11-rolling.png",
   "group": "trip",
   "note": "the roll grows on the button",
@@ -239,7 +282,7 @@
   "file": "13-hop-count.png",
   "group": "trip",
   "note": "the convoy hops, the count pops",
-  "phase": "awaitHop",
+  "phase": "hopping",
   "turn": "p2",
   "pos": "1",
   "stars": "0",
@@ -411,7 +454,7 @@
    "Saw along the line."
   ],
   "cards": [],
-  "hand": false,
+  "hand": true,
   "glow": [
    "tool"
   ],
@@ -653,7 +696,7 @@
    "Wash the dirty truck."
   ],
   "cards": [],
-  "hand": false,
+  "hand": true,
   "glow": [
    "tool"
   ],
@@ -775,7 +818,7 @@
    "Mix a new color."
   ],
   "cards": [],
-  "hand": false,
+  "hand": true,
   "glow": [
    "part"
   ],
@@ -943,7 +986,7 @@
    "Jojo, park the truck."
   ],
   "cards": [],
-  "hand": false,
+  "hand": true,
   "glow": [
    "go:p2"
   ],
@@ -1119,6 +1162,26 @@
   }
  },
  {
+  "file": "48b-rest-play-again.png",
+  "group": "trip",
+  "note": "play again, or change who is playing",
+  "phase": "rest",
+  "turn": "p2",
+  "pos": "23",
+  "stars": "5",
+  "captions": [],
+  "cards": [],
+  "hand": false,
+  "glow": [
+   "play-again:both"
+  ],
+  "wrong": 0,
+  "go": {
+   "p1": "hidden",
+   "p2": "hidden"
+  }
+ },
+ {
   "file": "49-resting-road.png",
   "group": "trip",
   "note": "trips for this sitting used: the sleeping road",
@@ -1127,7 +1190,8 @@
   "pos": "0",
   "stars": "0",
   "captions": [
-   "The road is resting now."
+   "The road is resting now.",
+   "Grown-ups: hold the lock 3 seconds."
   ],
   "cards": [],
   "hand": false,
@@ -1170,7 +1234,7 @@
    "Wipe it. Find the hole."
   ],
   "cards": [],
-  "hand": false,
+  "hand": true,
   "glow": [
    "tool"
   ],
@@ -1272,7 +1336,7 @@
    "Tap the first letter."
   ],
   "cards": [
-   "🎲"
+   "\ud83c\udfb2"
   ],
   "hand": false,
   "glow": [],
@@ -1294,7 +1358,7 @@
    "Tap the first letter."
   ],
   "cards": [
-   "🎲"
+   "\ud83c\udfb2"
   ],
   "hand": false,
   "glow": [],
@@ -1316,7 +1380,7 @@
    "Tap the first letter."
   ],
   "cards": [
-   "🦭"
+   "\ud83e\uddad"
   ],
   "hand": false,
   "glow": [],
@@ -1338,7 +1402,7 @@
    "Tap the first letter."
   ],
   "cards": [
-   "🐟"
+   "\ud83d\udc1f"
   ],
   "hand": false,
   "glow": [],
@@ -1906,7 +1970,7 @@
    "Take out the screws."
   ],
   "cards": [],
-  "hand": false,
+  "hand": true,
   "glow": [
    "tool"
   ],
@@ -2148,7 +2212,7 @@
    "Load the truck."
   ],
   "cards": [],
-  "hand": false,
+  "hand": true,
   "glow": [
    "choice:right"
   ],

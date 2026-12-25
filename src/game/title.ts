@@ -1,39 +1,46 @@
 /**
- * The title: the road ahead, the convoy at the start, and two belts to click.
- * Each player buckles up with their own button. Both buckled starts the trip;
- * one who has waited a while may tap again and ride alone. While the road
- * rests there is nothing to press at all.
+ * The title: the road ahead, and three big pictures that ask who is riding.
+ * One player gets one belt to click, two players get two, and off they go.
+ * Until then a small arrow leads back to the pictures. A trip that was left
+ * half way waits here too: one tap goes on with it. While the road rests there
+ * is nothing to press at all, and a line for grown-ups says how to wake it.
  */
 import { audio } from '../audio';
+import { line } from '../content/lines';
+import { el } from '../core/dom';
+import { onTap } from '../core/input';
+import { stage } from '../core/stage';
 import { clock, type Scope } from '../core/time';
-import { other, PLAYERS, type PlayerId } from '../core/types';
-import { canStartTrip, SOLO_WAIT_MS } from '../engine';
-import { openRidePicker } from '../scenes/ride-picker';
+import { PLAYERS, type PlayerId } from '../core/types';
+import { canStartTrip } from '../engine';
+import { disc, flowTile, riders } from '../scenes/flow-tile';
+import { closeRidePickers, openRidePicker } from '../scenes/ride-picker';
+import { openWhoPicker, type WhoChoice, type WhoPicker } from '../scenes/who-picker';
 import { state as saved, updateProgress } from '../state';
+import { popIn, popOut } from '../ui/fx';
 import type { Game, PhaseDef } from './types';
 import { caption, during, goPoint, hint, panOf } from './util';
 
 /** How often the resting road looks at the clock. */
 const REST_CHECK_MS = 4000;
-/** The beat between the second belt clicking and the trip beginning. */
+/** The beat between the last belt clicking and the trip beginning. */
 const BUCKLED_BEAT_MS = 700;
-/** The solo glow must have been showing this long before a tap on it counts. */
-const SOLO_SEEN_MS = 1000;
+/** The three pictures (and then the belts) take no taps until they have arrived: the finger that opened them may still be tapping. */
+const SETTLE_MS = 400;
+/** The way back to the three pictures: bottom centre, between the big buttons. */
+const BACK = { x: 262, y: 280, w: 170, h: 84 } as const;
 
 interface TitleLocal {
   resting?: boolean;
+  /** The three pictures, while they are up. */
+  who?: WhoPicker | null;
+  back?: HTMLElement | null;
+  /** Game-clock time from which taps count. */
+  from?: number;
   /** A ride picker is open for this player. */
   picking?: Partial<Record<PlayerId, boolean>>;
   /** This player's picker closed without a choice: their next tap buckles up with the usual ride. */
   skipPicker?: Partial<Record<PlayerId, boolean>>;
-  /** The lone buckled player who has waited long enough to ride alone. */
-  soloReady?: PlayerId | null;
-  /** When the solo ride was last put on offer (game clock). */
-  soloShownAt?: number;
-  /** Cancels the pending "may ride alone now" check. */
-  soloCancel?: (() => void) | null;
-  /** When each player last touched anything of their own (game clock): someone who is here is never left behind. */
-  seenAt?: Partial<Record<PlayerId, number>>;
   starting?: boolean;
   handTurn?: number;
   /** The "Road Home." line is still on screen. */
@@ -44,12 +51,67 @@ interface TitleLocal {
 
 const L = (g: Game): TitleLocal => g.local as TitleLocal;
 
-function drawButtons(g: Game): void {
-  const { buckled } = g.state;
+const playing = (g: Game, p: PlayerId): boolean => g.state.who === 'both' || g.state.who === p;
+
+/** Everything on the title follows from who is playing and who is buckled up. */
+function draw(g: Game, s: Scope): void {
+  const l = L(g);
+  const { buckled, who } = g.state;
   for (const p of PLAYERS) {
-    if (buckled[p] === null) g.hud.go[p].setState('buckle');
-    else g.hud.go[p].setState('buckled', { soloReady: L(g).soloReady === p && !g.state.ready });
+    g.hud.go[p].setState(!playing(g, p) ? 'hidden' : buckled[p] === null ? 'buckle' : 'buckled');
+    g.hud.banner.set(p, playing(g, p) ? 'title' : 'hidden');
   }
+  if (who === null) {
+    dropBack(g, s);
+    if (!l.who) {
+      l.from = clock.now() + SETTLE_MS;
+      l.who = openWhoPicker(s, { last: saved.progress.lastWho, left: g.leftTrip(), onPick: (c) => pickWho(g, c) });
+    }
+  } else {
+    l.who?.close();
+    l.who = null;
+    if (!l.back) addBack(g, s);
+  }
+  drawCaption(g);
+}
+
+function pickWho(g: Game, choice: WhoChoice): void {
+  const l = L(g);
+  if (clock.now() < (l.from ?? 0)) return;
+  l.from = clock.now() + SETTLE_MS;
+  if (choice === 'continue') g.goOn();
+  else g.dispatch({ type: 'CHOOSE', who: choice });
+}
+
+/** A change of mind: the arrow leads back to the three pictures, belts and open ride pickers and all. */
+function addBack(g: Game, s: Scope): void {
+  const node = flowTile({ tap: 'who-back', box: BACK, flat: true, pic: [disc('back', 44, true), ...riders('both', 44)] });
+  node.setAttribute('aria-label', line('who_rides'));
+  onTap(
+    node,
+    () => {
+      const l = L(g);
+      if (l.back !== node || clock.now() < (l.from ?? 0)) return;
+      if (!g.dispatch({ type: 'UNCHOOSE' })) return;
+      audio.sfx('pick');
+      l.skipPicker = {};
+      closeRidePickers();
+    },
+    s,
+  );
+  L(g).back = node;
+  node.style.zIndex = 'var(--z-hud)';
+  stage.field.append(node);
+  s.add(() => node.remove());
+  void popIn(node, s);
+}
+
+function dropBack(g: Game, s: Scope): void {
+  const node = L(g).back;
+  L(g).back = null;
+  if (!node) return;
+  node.style.pointerEvents = 'none';
+  void popOut(node, s).then(() => node.remove());
 }
 
 /** One line at a time: the picker's own while one is open, else what to do next. */
@@ -60,73 +122,25 @@ function drawCaption(g: Game): void {
     g.hud.caption.hide();
     return;
   }
-  const lineId = l.soloReady ? 'ride_alone' : 'buckle_up';
-  caption(g, lineId, { say: l.captioned !== lineId });
+  const lineId = g.state.who === null ? 'who_rides' : 'buckle_up';
+  // The pictures stand where a caption would drop to, so above them it keeps the standard place.
+  if (g.state.who === null) g.hud.caption.show(lineId, { say: l.captioned !== lineId, place: 'top' });
+  else caption(g, lineId, { say: l.captioned !== lineId });
   l.captioned = lineId;
-}
-
-/** A player who is choosing a ride, or has just touched something of their own, is here. */
-function seen(g: Game, player: PlayerId): void {
-  const l = L(g);
-  l.seenAt = { ...l.seenAt, [player]: clock.now() };
-  watchSolo(g);
-}
-
-/**
- * The game-clock time from which `lone` may ride alone, or null while that is
- * not on offer at all. The wait runs from the lone player's own belt and from
- * the last sign of the other player, whichever is later, and never ends while
- * the other player has a ride picker open.
- */
-function soloFrom(g: Game, lone: PlayerId): number | null {
-  const l = L(g);
-  const { buckled, ready } = g.state;
-  const mine = buckled[lone];
-  if (ready || mine === null || buckled[other(lone)] !== null) return null;
-  if (l.picking?.[other(lone)]) return null;
-  return Math.max(mine, l.seenAt?.[other(lone)] ?? -Infinity) + SOLO_WAIT_MS;
-}
-
-/**
- * Once one player has sat buckled for a while with no sign of the other, their
- * button glows again: "tap again to ride now". Any sign of the other player
- * takes the offer back and starts the wait again.
- */
-function watchSolo(g: Game): void {
-  const l = L(g);
-  const s = g.scope;
-  l.soloCancel?.();
-  l.soloCancel = null;
-  if (l.resting || !s.alive) return;
-  const lone = PLAYERS.find((p) => g.state.buckled[p] !== null && g.state.buckled[other(p)] === null);
-  const from = lone ? soloFrom(g, lone) : null;
-  const ready = lone && from !== null && clock.now() >= from ? lone : null;
-  if (ready !== (l.soloReady ?? null)) {
-    l.soloReady = ready;
-    if (ready) l.soloShownAt = clock.now();
-    drawButtons(g);
-    drawCaption(g);
-  }
-  if (lone && from !== null && !ready) {
-    l.soloCancel = s.after(Math.max(0, from - clock.now()) + 80, () => watchSolo(g));
-  }
 }
 
 function startTrip(g: Game): void {
   const ready = g.state.ready;
-  if (!ready) return;
-  if (L(g).picking?.p1 || L(g).picking?.p2) {
-    // A picker opened during the beat: start once it has closed.
-    L(g).starting = false;
-    return;
-  }
+  L(g).starting = false;
+  // A change of mind during the beat, or a picker opened in it: start once that has been settled.
+  if (!ready || L(g).picking?.p1 || L(g).picking?.p2) return;
   g.dispatch({ type: 'START', plan: g.plan(ready.solo) });
 }
 
 /**
- * Both belts are clicked (or one rides alone): after a beat for the click, the
- * trip begins. A ride picker that is still open is never pulled away: the trip
- * waits until it has closed (it closes by itself if nobody chooses).
+ * Everyone who is playing has clicked their belt: after a beat for the click,
+ * the trip begins. A ride picker that is still open is never pulled away: the
+ * trip waits until it has closed (it closes by itself if nobody chooses).
  */
 function maybeStart(g: Game, s: Scope): void {
   const l = L(g);
@@ -137,24 +151,9 @@ function maybeStart(g: Game, s: Scope): void {
   s.after(BUCKLED_BEAT_MS, () => startTrip(g), 'anim');
 }
 
-/** True when `player` has not buckled up yet and the other player's solo ride has not started: they may still join. */
-function joinsSolo(g: Game, player: PlayerId): boolean {
-  const { ready, buckled } = g.state;
-  return ready !== null && ready.solo === other(player) && buckled[player] === null;
-}
-
 function buckle(g: Game, player: PlayerId): void {
-  const l = L(g);
-  const wasBuckled = g.state.buckled[player] !== null;
   g.hud.go[player].press();
-  if (wasBuckled) {
-    // A second tap rides alone only while that is on offer, and only once the glow has been up long
-    // enough to be seen: taps that were already under way when it appeared do not leave anyone behind.
-    if (l.soloReady !== player || soloFrom(g, player) === null) return;
-    if (clock.now() - (l.soloShownAt ?? 0) < SOLO_SEEN_MS) return;
-  }
-  const ok = g.dispatch({ type: 'BUCKLE', player, at: clock.now() });
-  if (ok) audio.sfx(wasBuckled ? 'go' : 'buckle', { pan: panOf(player) });
+  if (g.dispatch({ type: 'BUCKLE', player, at: clock.now() })) audio.sfx('buckle', { pan: panOf(player) });
 }
 
 /** Three rides to choose from, over the player's own half. The pick is saved; the first pick also buckles up. */
@@ -163,13 +162,11 @@ async function pickRide(g: Game, player: PlayerId, thenBuckle: boolean): Promise
   const s = g.scope;
   if (l.picking?.[player]) return;
   l.picking = { ...l.picking, [player]: true };
-  // Someone choosing a ride is here: the other player is not offered a ride alone meanwhile.
-  seen(g, player);
   drawCaption(g);
   const ride = await during(s, openRidePicker(player, s));
   l.picking = { ...l.picking, [player]: false };
-  // A pick is a touch; a picker that closed by itself is not, but the wait still starts again from here.
-  seen(g, player);
+  // Back at the three pictures: nothing was chosen, and nobody buckles up behind them.
+  if (!playing(g, player)) return;
   drawCaption(g);
   if (ride === null) {
     // Nobody chose: the usual ride will do, and the picker is offered again next time.
@@ -197,6 +194,10 @@ export const title: PhaseDef = {
       hud.banner.show(null, 'turn');
       hud.rail.setVisible(false);
       hud.caption.show('road_resting');
+      // For the grown-up who wants to go on now: the lock, held, opens the panel, and "Wake the road" is at its top.
+      const note = el('div', { class: 'rh-caption rh-wake-note' }, [line('wake_road')]);
+      stage.field.append(note);
+      s.add(() => note.remove());
       const check = (): void => {
         if (canStartTrip(saved.progress, Date.now())) g.reenter();
         else s.after(REST_CHECK_MS, check);
@@ -205,32 +206,31 @@ export const title: PhaseDef = {
       return;
     }
 
-    for (const p of PLAYERS) hud.banner.set(p, 'title');
-    drawButtons(g);
-    watchSolo(g);
-    // Drawn again with both belts already clicked (a seat or a setting changed in that beat): the trip still starts.
+    if (!g.memory.titleShown) l.intro = true;
+    draw(g, s);
+    // Drawn again with every belt already clicked (a seat or a setting changed in that beat): the trip still starts.
     maybeStart(g, s);
 
-    // The hand shows each unbuckled button in turn; when a solo ride is on offer it shows the glowing
-    // button too, but the empty seat is still asked first.
+    // The hand shows the pictures in turn, the offered one first; then each button that waits for its belt.
     hint(
       g,
       s,
       () => {
         if (g.state.ready) return null;
-        const unbuckled = PLAYERS.filter((p) => g.state.buckled[p] === null && !l.picking?.[p]);
-        const open = l.soloReady ? [...unbuckled, l.soloReady] : unbuckled;
+        const open = l.who
+          ? l.who.points()
+          : PLAYERS.filter((p) => playing(g, p) && g.state.buckled[p] === null && !l.picking?.[p]).map((p) => goPoint(g, p));
         if (open.length === 0) return null;
-        l.handTurn = (l.handTurn ?? 0) + 1;
-        return goPoint(g, open[l.handTurn % open.length]);
+        const n = l.handTurn ?? 0;
+        l.handTurn = n + 1;
+        return open[n % open.length];
       },
       { firstMs: 2600, everyMs: 3200 },
     );
 
     if (!g.memory.titleShown) {
       g.memory.titleShown = true;
-      l.intro = true;
-      caption(g, 'title');
+      g.hud.caption.show('title', { place: 'top' });
       await s.wait(1800);
       l.intro = false;
     }
@@ -238,8 +238,8 @@ export const title: PhaseDef = {
   },
 
   update(g, s) {
-    drawButtons(g);
-    watchSolo(g);
+    if (L(g).resting) return;
+    draw(g, s);
     maybeStart(g, s);
   },
 
@@ -249,14 +249,8 @@ export const title: PhaseDef = {
       g.notNow(player);
       return;
     }
-    if (joinsSolo(g, player)) {
-      // A solo ride is about to start and the other player has just come: they buckle up and ride too,
-      // with their usual ride (the banner still offers the picker on the next trip).
-      buckle(g, player);
-      return;
-    }
-    if (g.state.ready) return;
-    seen(g, player);
+    // The same finger may still be tapping where its picture was.
+    if (g.state.ready || !playing(g, player) || clock.now() < (l.from ?? 0)) return;
     // The very first tap chooses a ride; the pick buckles up.
     if (saved.progress.rides[player] === null && !l.skipPicker?.[player] && g.state.buckled[player] === null) {
       void pickRide(g, player, true);
@@ -267,8 +261,7 @@ export const title: PhaseDef = {
 
   ride(g, player) {
     const l = L(g);
-    if (l.resting || g.state.ready) return;
-    seen(g, player);
+    if (l.resting || g.state.ready || !playing(g, player)) return;
     void pickRide(g, player, false);
   },
 };

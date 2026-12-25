@@ -199,7 +199,7 @@ function flat(ctx: ActivityCtx, shop: Shop): Step[] {
         let at0 = 0;
         const pump = makePump(ctx, ctx.root, {
           rect: { x: 460, y: 232, w: 90, h: 120 },
-          pushes: 4 + ctx.level,
+          pushes: 4,
           onAir(f) {
             void animate(wheel, [{ transform: squash(at0) }, { transform: squash(f) }], { duration: 320 }, ctx.scope);
             at0 = f;
@@ -216,7 +216,7 @@ function flat(ctx: ActivityCtx, shop: Shop): Step[] {
       caption: 'fixit_cap',
       icon: TOOL_PICTURES.bolt(),
       async run() {
-        const cap = makeFastener(ctx, ctx.root, { x: WHEEL.x, y: WHEEL.y - 13, size: 88, kind: 'bolt', metal: 'red', turns: 4, noHole: true });
+        const cap = makeFastener(ctx, ctx.root, { x: WHEEL.x, y: WHEEL.y - 13, size: 88, kind: 'bolt', metal: 'red', turns: 3, noHole: true });
         await workAll(ctx, [cap]);
         shop.adopt([cap.el]);
       },

@@ -203,7 +203,7 @@ export function planBench(c: Curriculum, level: number, rng: Rng, thing: BenchTh
     thing,
     steps,
     cuts: ends.map((end) => ({ end, slant: rng.pick([-14, 0, 14]) })),
-    strokes: lv === 3 ? 4 : 5,
+    strokes: 4,
     rough: lv === 1 ? 2 : 3,
     sockets: [
       { x: g.sockets[0].x, y: g.sockets[0].y, piece: need[0] },
@@ -211,7 +211,7 @@ export function planBench(c: Curriculum, level: number, rng: Rng, thing: BenchTh
     ],
     tray: rng.shuffle([...need, ...extra]),
     nails: [...g.nails[lv === 1 ? 2 : 3]],
-    screwTurns: lv === 1 ? 3 : 4,
+    screwTurns: 3,
     // One plain paint, two with a pattern: three easy ways to make it one's own.
     paints: colours.map((color, i) => fabric(color, i === 0 ? {} : { pattern: rng.pick(PATTERNS), accent: color === 'yellow' || rng.chance(0.6) ? 'white' : 'yellow' })),
     friend: rng.pick(BENCH_FRIENDS),

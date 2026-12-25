@@ -189,7 +189,7 @@ const def: ActivityDef = {
           audio.sfx('flump');
           await glide(holder, 0, 0, 1, 560, scope, EASE);
           const y = frontAt.y + onBumper.y + PLATE.h / 2 - 14;
-          const bolts = [plateAt.x - 6, plateAt.x + PLATE.w + 6].map((x) => makeFastener(ctx, root, { x, y, size: 88, turns: ctx.level + 2, metal: 'gold' }));
+          const bolts = [plateAt.x - 6, plateAt.x + PLATE.w + 6].map((x) => makeFastener(ctx, root, { x, y, size: 88, turns: 3, metal: 'gold' }));
           await workAll(ctx, bolts, { onDone: (b, k) => ctx.count(k, b.el) });
           // From now on they belong to the truck and move with it.
           for (const b of bolts) {

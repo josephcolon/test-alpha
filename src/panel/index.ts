@@ -189,6 +189,7 @@ function buildPanel(scope: Scope): void {
 
   // Two columns on big screens; on a phone they simply follow each other.
   const colA = el('div', { class: 'rhp-col' }, [
+    howToSection(scope, updaters),
     playersSection(scope, updaters),
     section(
       'Ride style',
@@ -612,11 +613,34 @@ function schoolSection(scope: Scope, updaters: Updater[]): HTMLElement {
 
 /* ---------- Trips per sitting, the resting road ---------- */
 
+/** The two things a grown-up looks for first: how to begin again, and who is playing. A resting road is woken here as well. */
+function howToSection(scope: Scope, updaters: Updater[]): HTMLElement {
+  const wake = button('panel-wake', 'Wake the road');
+  const asleep = el('div', { class: 'rhp-inline', hidden: true }, [
+    el('span', { class: 'rhp-note' }, ['The road is resting. Wake it to play again now.']),
+    wake,
+  ]);
+  onClick(scope, wake, () => updateProgress(wakeRoad));
+  updaters.push(() => {
+    asleep.hidden = !restStatus(state.progress, Date.now()).resting;
+  });
+  return section(
+    'Playing',
+    asleep,
+    el('p', { class: 'rhp-note rhp-note--block', 'data-help': 'restart' }, [
+      'To start again: tap the pause button at the top of a trip, or “Play again” once everyone is home.',
+    ]),
+    el('p', { class: 'rhp-note rhp-note--block', 'data-help': 'players' }, [
+      `One player or two: the start screen asks who is riding. Pick ${nameOf('p1')}, ${nameOf('p2')}, or both.`,
+    ]),
+  );
+}
+
 function tripsSection(scope: Scope, updaters: Updater[]): HTMLElement {
   const trips = segmented<number>(
     scope,
     'panel-trips',
-    TRIP_CHOICES.map((n) => ({ value: n, label: String(n) })),
+    TRIP_CHOICES.map((n) => ({ value: n, label: n === 0 ? 'No limit' : String(n) })),
     () => state.settings.tripsPerSitting,
     (v) => {
       updateSettings({ tripsPerSitting: v });
@@ -627,12 +651,6 @@ function tripsSection(scope: Scope, updaters: Updater[]): HTMLElement {
   updaters.push(trips.update);
 
   const status = el('p', { class: 'rhp-note rhp-note--block', 'data-status': 'road' });
-  const wake = button('panel-wake', 'Wake the road');
-  onClick(scope, wake, () => {
-    updateProgress(wakeRoad);
-    status.textContent = 'The road is awake. Buckle up for a new trip.';
-  });
-
   // Leaving a trip half way: it is cleared on the next load, and the game reloads at the title.
   const newTrip = button('panel-newtrip', 'Start a new trip', {}, 'rhp-btn rhp-btn--quiet');
   const confirmBox = el('div', { class: 'rhp-confirm', hidden: true }, [
@@ -657,11 +675,10 @@ function tripsSection(scope: Scope, updaters: Updater[]): HTMLElement {
   updaters.push(() => {
     const now = Date.now();
     const rest = restStatus(state.progress, now);
-    wake.hidden = !rest.resting;
     const inTrip = (document.documentElement.dataset.phase ?? 'title') !== 'title';
     newTrip.hidden = !inTrip || !confirmBox.hidden;
     if (!inTrip) confirmBox.hidden = true;
-    if (rest.resting) status.textContent = `The road is resting until about ${clockTime(rest.until)}. Wake it to play again now.`;
+    if (rest.resting) status.textContent = `The road is resting until about ${clockTime(rest.until)}. Wake it at the top of this page to play now.`;
     else if (status.textContent?.startsWith('The road is resting') || !status.textContent) status.textContent = 'The road is open.';
   });
 
@@ -670,12 +687,12 @@ function tripsSection(scope: Scope, updaters: Updater[]): HTMLElement {
     el('div', { class: 'rhp-row' }, [
       el('div', { class: 'rhp-row__text' }, [
         el('span', { class: 'rhp-row__label' }, ['Trips in a row']),
-        el('span', { class: 'rhp-note' }, ['After the last one the road rests for 10 minutes.']),
+        el('span', { class: 'rhp-note' }, ['With a number, the road rests for 10 minutes after that many trips. No limit: they can always play again.']),
       ]),
       trips.node,
     ]),
     status,
-    el('div', { class: 'rhp-inline' }, [wake, newTrip]),
+    el('div', { class: 'rhp-inline' }, [newTrip]),
     confirmBox,
   );
 }

@@ -4,7 +4,7 @@ A calm, cooperative board game for two small players sharing one phone held side
 
 **Play it:** https://josephcolon.github.io/road-home/ (open it in Safari on the iPhone, then add it to the Home Screen as described below).
 
-A unicorn (player one) and a truck (player two) travel together along a winding road to their house. They take turns to roll and hop, stop at five stars for little projects, and always arrive together. Nobody can lose, there is no score, and one trip takes about eight minutes, up to ten when the players take their time. After the trip the game says goodnight by itself, which makes it easier to put the phone down.
+A unicorn (player one) and a truck (player two) travel together along a winding road to their house. They take turns to roll and hop, stop at five stars for little projects, and always arrive together. Nobody can lose, there is no score, and one trip takes about eight minutes, up to ten when the players take their time. One player can also ride alone. After the trip the game says goodnight and rests, which makes it easier to put the phone down; another trip is one tap away.
 
 The game works fully offline once it has been opened one time, makes no network calls while it runs, and collects nothing.
 
@@ -28,14 +28,26 @@ Guided Access is an iPhone feature that locks the phone to one app until you unl
 
 While you are in the Guided Access options you can also switch off the volume buttons and motion, so the picture stays sideways when the phone lies flat between the players.
 
+## One player or two
+
+The start screen asks with three big pictures: the **unicorn** alone, **both** together, or the **truck** alone. The last choice glows. Changed your mind? Tap the picture with the arrow to go back.
+
+- **Two players** each buckle up at their own end and take turns.
+- **One player** buckles up and goes. Every roll, hop, star and job at home is theirs, and the friend rides along.
+
+## Starting again, stopping and going on
+
+- **During a trip**, tap the small **pause button** at the top, just right of the lock. It offers *Keep playing*, *Start again* (it asks once more) and *Stop or change players* (the trip waits on the first screen). A tap outside closes it.
+- **After arriving home**, wait a few seconds for two pictures: *Play again* (same players, a new road) and *Change who is playing*.
+- **A trip left half way** waits on the start screen for a day: tap *Go on with your trip*. It is let go when another trip starts.
+- **If the road is resting** (only when you set a trip limit), hold the lock for three seconds and tap *Wake the road*.
+
 ## How a trip goes
 
-- Each player buckles up by tapping their own big button at their end of the phone. The first time, each chooses a ride with one tap.
+- Choose who is playing. Each player buckles up by tapping their own big button at their end of the phone. The first time, each chooses a ride with one tap.
 - The banner shows whose turn it is. That player taps **GO**, sees their roll, then taps once for every hop. The game counts along.
 - Five stars wait along the road. Each star belongs to one player (the game says which), and the last one is for both. A star opens a little project of about a minute (see below). A wrong tap just wobbles; if someone is stuck, the answer glows and then the game shows how. The star is always won.
-- At home, the truck goes into the garage, the unicorn goes to its stable, the windows light up, and that is the end. There is deliberately no "play again" button for children.
-- If only one player is there, they can buckle up, wait a moment and tap again to ride solo; the other character comes along and takes its own turns.
-
+- At home, the truck goes into the garage, the unicorn goes to its stable, the windows light up, and that is the end.
 - Before the goodnight, one more piece goes up on the treehouse in the garden: player two picks it and fixes it on, player one paints it, and both light it.
 
 ### What there is to do
@@ -51,14 +63,14 @@ Everything is shown with pictures and a pointing hand as well as sound, so the g
 
 ## The grown-up panel
 
-Hold the small **lock** at the top centre of the screen for three seconds. Children are unlikely to find it by accident. Inside you can set:
+Hold the small **lock** at the top centre of the screen for three seconds. Children are unlikely to find it by accident. The menu has a second way in, also with a three-second hold. The top of the panel says how to start again and how to choose the players, and wakes a resting road. Inside you can set:
 
 - **Players**: the two names and which end of the phone each one sits at.
 - **Ride style**: *Cozy* (playful and making activities, no letters, words or sums), *Mixed* (one learning and one playful star each; the default) or *School* (learning activities only). The last star is always a slow shared breath.
 - **Level** for each player: *auto* (the game gently steps up after three unaided answers in a row and down after two helped ones) or a fixed level. Levels are never shown to children.
 - **This week at school**: add a letter that has been taught, type a new sight word, and choose sums to 5 or to 10. Activities only use what is listed here.
 - **Sound**: voice, effects and music switches. Music is off unless you turn it on.
-- **Trips per sitting**: how many trips can be played before the road "rests" for ten minutes (default two).
+- **Trips per sitting**: how many trips can be played before the road "rests" for ten minutes (no limit unless you choose one).
 - **Reduce motion**: gentler animation. The game also follows the phone's own Reduce Motion setting.
 - **Photo badge**: an optional small photo on each player's character. Photos are kept only on this phone and are never uploaded anywhere.
 - **Reset**: clear everything and start fresh.

@@ -16,6 +16,7 @@ import type {
   SavedSession,
   Settings,
   Side,
+  Who,
 } from '../core/types';
 import { applyPatch, BASE_CURRICULUM, EMPTY_PATCH } from '../content/curriculum';
 
@@ -28,7 +29,7 @@ export const DEFAULT_SETTINGS: Settings = {
   voice: true,
   effects: true,
   music: false,
-  tripsPerSitting: 2,
+  tripsPerSitting: 0,
   reduceMotion: false,
 };
 
@@ -41,6 +42,7 @@ export const DEFAULT_PROGRESS: Progress = {
   sitting: { count: 0, lastEndedAt: 0, restUntil: 0 },
   keepsakes: [],
   nextKeepsakePicker: 'p1',
+  lastWho: null,
   creations: emptyCreations(),
   jobs: {},
 };
@@ -52,9 +54,12 @@ const KEYS = {
   progress: 'progress',
   patch: 'curriculumPatch',
   session: 'session',
+  /** A trip left half way on purpose: the title offers to go on with it. */
+  left: 'left',
   stop: 'stop',
   photo: (p: PlayerId) => `photo.${p}`,
   pending: 'pendingReset',
+  version: 'version',
 } as const;
 
 /** What the grown-up panel asked to clear on the next page load. */
@@ -69,9 +74,36 @@ export type PendingReset = 'all' | 'trip';
   if (pending === 'all') clearAll();
   else if (pending === 'trip') {
     remove(KEYS.session);
+    remove(KEYS.left);
     remove(KEYS.stop);
   }
   remove(KEYS.pending);
+})();
+
+/** The shape of the saves. Raise it, and add a step to `migrate`, when saved values have to change once. */
+const SAVE_VERSION = 2;
+
+/*
+ * Each step runs once per device, in order, before anything is read.
+ *  2: the road used to rest for ten minutes after every two trips. That is off
+ *     now unless a grown-up asks for it, so a save that still holds the old
+ *     default (or never stored one) moves to "no limit", and a road that is
+ *     resting because of it wakes. A limit of 1, 3 or 4 was a choice and stays.
+ */
+(function migrate(): void {
+  const from = load<unknown>(KEYS.version, null);
+  if (typeof from === 'number' && from >= SAVE_VERSION) return;
+  const OLD_LIMIT = 2;
+  const settings = load<Partial<Settings> | null>(KEYS.settings, null);
+  const limit = settings && typeof settings === 'object' ? settings.tripsPerSitting : undefined;
+  if (typeof limit !== 'number' || limit === OLD_LIMIT) {
+    if (limit === OLD_LIMIT) save(KEYS.settings, { ...settings, tripsPerSitting: 0 });
+    const progress = load<Partial<Progress> | null>(KEYS.progress, null);
+    if (progress && typeof progress === 'object' && progress.sitting && typeof progress.sitting === 'object') {
+      save(KEYS.progress, { ...progress, sitting: { ...progress.sitting, count: 0, restUntil: 0 } });
+    }
+  }
+  save(KEYS.version, SAVE_VERSION);
 })();
 
 /** Ask for a reset on the next page load: 'all' wipes everything, 'trip' only the saved trip. Reload after calling. */
@@ -116,8 +148,9 @@ function merge<T extends object>(base: T, saved: Partial<T> | null | undefined, 
 
 /** Progress from a save of any age: missing creations start empty, and a damaged piece is simply not there. */
 function loadProgress(saved: Partial<Progress> | null): Progress {
-  const { creations, jobs, ...rest } = saved && typeof saved === 'object' ? saved : ({} as Partial<Progress>);
-  return { ...merge(DEFAULT_PROGRESS, rest), creations: safeCreations(creations), jobs: safeJobs(jobs) };
+  const { creations, jobs, lastWho, ...rest } = saved && typeof saved === 'object' ? saved : ({} as Partial<Progress>);
+  const who: Who | null = lastWho === 'p1' || lastWho === 'p2' || lastWho === 'both' ? lastWho : null;
+  return { ...merge(DEFAULT_PROGRESS, rest), lastWho: who, creations: safeCreations(creations), jobs: safeJobs(jobs) };
 }
 
 type Listener = () => void;
@@ -194,9 +227,19 @@ export function clearSession(): void {
   remove(KEYS.session);
 }
 
+/** The trip left half way with the menu, or null. It waits on the title until it is gone on with or another trip begins. */
+export function loadLeft(): SavedSession | null {
+  return load<SavedSession | null>(KEYS.left, null);
+}
+export function saveLeft(session: SavedSession): void {
+  save(KEYS.left, session);
+}
+export function clearLeft(): void {
+  remove(KEYS.left);
+}
+
 /** The star stop that is open right now, for going on after the app was closed. `key` names the stop: another one never gets it. */
 export function loadStop(key: string): { step: number; data: unknown } | null {
-  if (flags.fresh) return null;
   const v = load<{ key?: unknown; step?: unknown; data?: unknown } | null>(KEYS.stop, null);
   return v && typeof v === 'object' && v.key === key && typeof v.step === 'number' ? { step: v.step, data: v.data } : null;
 }
@@ -210,6 +253,7 @@ export function clearStop(): void {
 /** Wipe everything: settings, progress, curriculum edits, photos and the saved trip. */
 export function resetEverything(): void {
   clearAll();
+  save(KEYS.version, SAVE_VERSION);
   state.settings = merge(DEFAULT_SETTINGS, null);
   state.progress = loadProgress(null);
   state.patch = merge(EMPTY_PATCH, null);

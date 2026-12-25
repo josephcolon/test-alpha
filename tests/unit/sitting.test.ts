@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Keepsake, KeepsakeKind, PlayerId, Progress } from '../../src/core/types';
+import type { Keepsake, KeepsakeKind, PlayerId, Progress, Settings } from '../../src/core/types';
 import {
   REST_MS,
   SITTING_GAP_MS,
@@ -13,6 +13,8 @@ import { deepFreeze, makePlan, progress, settings } from './helpers';
 
 const T0 = 1_800_000_000_000;
 const MIN = 60_000;
+/** The settings of a grown-up who has asked for two trips in a row. */
+const two = (): Settings => settings({ tripsPerSitting: 2 });
 
 describe('trips per sitting', () => {
   it('constants', () => {
@@ -21,19 +23,19 @@ describe('trips per sitting', () => {
   });
 
   it('lowering the limit after a trip rests the road now; a new sitting is left alone', () => {
-    const p = recordTripFinished(progress(), settings(), T0);
-    const one = { ...settings(), tripsPerSitting: 1 };
+    const p = recordTripFinished(progress(), two(), T0);
+    const one = { ...two(), tripsPerSitting: 1 };
     const rested = applyTripLimit(p, one, T0 + MIN);
     expect(rested.sitting).toEqual({ count: 0, lastEndedAt: T0, restUntil: T0 + MIN + REST_MS });
     expect(canStartTrip(rested, T0 + MIN + 1)).toBe(false);
-    expect(applyTripLimit(p, settings(), T0 + MIN)).toBe(p);
+    expect(applyTripLimit(p, two(), T0 + MIN)).toBe(p);
     expect(applyTripLimit(p, one, T0 + SITTING_GAP_MS + 1)).toBe(p);
     expect(applyTripLimit(progress(), one, T0)).toEqual(progress());
   });
 
   it('a rest set while the clock ran ahead ends once the clock is put right', () => {
     const ahead = T0 + 24 * 60 * MIN;
-    const p = recordTripFinished(recordTripFinished(progress(), settings(), ahead), settings(), ahead + MIN);
+    const p = recordTripFinished(recordTripFinished(progress(), two(), ahead), two(), ahead + MIN);
     expect(canStartTrip(p, ahead + 2 * MIN)).toBe(false);
     expect(canStartTrip(p, T0)).toBe(true);
   });
@@ -43,14 +45,22 @@ describe('trips per sitting', () => {
     expect(canStartTrip(progress(), 0)).toBe(true);
   });
 
-  it('by default: two trips, then the road rests for ten minutes', () => {
-    let p = recordTripFinished(progress(), settings(), T0);
+  it('by default the road never rests', () => {
+    let p = progress();
+    for (let i = 0; i < 12; i++) {
+      p = recordTripFinished(p, settings(), T0 + i * 8 * MIN);
+      expect(canStartTrip(p, T0 + i * 8 * MIN)).toBe(true);
+    }
+  });
+
+  it('with a limit of two: two trips, then the road rests for ten minutes', () => {
+    let p = recordTripFinished(progress(), two(), T0);
     expect(p.tripsCompleted).toBe(1);
     expect(p.sitting).toEqual({ count: 1, lastEndedAt: T0, restUntil: 0 });
     expect(canStartTrip(p, T0 + 1)).toBe(true);
 
     const end2 = T0 + 8 * MIN;
-    p = recordTripFinished(p, settings(), end2);
+    p = recordTripFinished(p, two(), end2);
     expect(p.tripsCompleted).toBe(2);
     expect(p.sitting).toEqual({ count: 0, lastEndedAt: end2, restUntil: end2 + REST_MS });
     expect(canStartTrip(p, end2)).toBe(false);
@@ -58,14 +68,14 @@ describe('trips per sitting', () => {
   });
 
   it('the rest ends by itself after ten minutes, and a new sitting of two begins', () => {
-    let p = recordTripFinished(recordTripFinished(progress(), settings(), T0), settings(), T0 + 8 * MIN);
+    let p = recordTripFinished(recordTripFinished(progress(), two(), T0), two(), T0 + 8 * MIN);
     const restEnd = T0 + 8 * MIN + REST_MS;
     expect(canStartTrip(p, restEnd)).toBe(true);
     expect(canStartTrip(p, restEnd + 1)).toBe(true);
-    p = recordTripFinished(p, settings(), restEnd + 7 * MIN);
+    p = recordTripFinished(p, two(), restEnd + 7 * MIN);
     expect(p.sitting.count).toBe(1);
     expect(canStartTrip(p, restEnd + 7 * MIN)).toBe(true);
-    p = recordTripFinished(p, settings(), restEnd + 15 * MIN);
+    p = recordTripFinished(p, two(), restEnd + 15 * MIN);
     expect(canStartTrip(p, restEnd + 15 * MIN)).toBe(false);
     expect(p.tripsCompleted).toBe(4);
   });
@@ -88,22 +98,22 @@ describe('trips per sitting', () => {
   });
 
   it('a gap of more than 30 minutes starts a new sitting', () => {
-    let p = recordTripFinished(progress(), settings(), T0);
-    p = recordTripFinished(p, settings(), T0 + SITTING_GAP_MS + 1);
+    let p = recordTripFinished(progress(), two(), T0);
+    p = recordTripFinished(p, two(), T0 + SITTING_GAP_MS + 1);
     expect(p.sitting).toEqual({ count: 1, lastEndedAt: T0 + SITTING_GAP_MS + 1, restUntil: 0 });
     expect(canStartTrip(p, T0 + SITTING_GAP_MS + 1)).toBe(true);
   });
 
   it('a gap of exactly 30 minutes is still the same sitting', () => {
-    let p = recordTripFinished(progress(), settings(), T0);
-    p = recordTripFinished(p, settings(), T0 + SITTING_GAP_MS);
+    let p = recordTripFinished(progress(), two(), T0);
+    p = recordTripFinished(p, two(), T0 + SITTING_GAP_MS);
     expect(p.sitting.restUntil).toBe(T0 + SITTING_GAP_MS + REST_MS);
     expect(p.sitting.count).toBe(0);
   });
 
   it('the very first trip counts as a new sitting whatever the clock says', () => {
-    expect(recordTripFinished(progress(), settings(), 5).sitting.count).toBe(1);
-    expect(recordTripFinished(progress(), settings(), T0).sitting.count).toBe(1);
+    expect(recordTripFinished(progress(), two(), 5).sitting.count).toBe(1);
+    expect(recordTripFinished(progress(), two(), T0).sitting.count).toBe(1);
   });
 
   it('0 trips per sitting never rests', () => {
@@ -127,27 +137,27 @@ describe('trips per sitting', () => {
   });
 
   it('wakeRoad ends the rest and starts a new sitting', () => {
-    let p = recordTripFinished(recordTripFinished(progress(), settings(), T0), settings(), T0 + MIN);
+    let p = recordTripFinished(recordTripFinished(progress(), two(), T0), two(), T0 + MIN);
     expect(canStartTrip(p, T0 + 2 * MIN)).toBe(false);
     p = wakeRoad(p);
     expect(p.sitting).toEqual({ count: 0, lastEndedAt: T0 + MIN, restUntil: 0 });
     expect(canStartTrip(p, T0 + 2 * MIN)).toBe(true);
     expect(p.tripsCompleted).toBe(2);
     // Two more trips fit before the next rest.
-    p = recordTripFinished(p, settings(), T0 + 9 * MIN);
+    p = recordTripFinished(p, two(), T0 + 9 * MIN);
     expect(canStartTrip(p, T0 + 9 * MIN)).toBe(true);
-    p = recordTripFinished(p, settings(), T0 + 17 * MIN);
+    p = recordTripFinished(p, two(), T0 + 17 * MIN);
     expect(canStartTrip(p, T0 + 17 * MIN)).toBe(false);
   });
 
   it('wakeRoad mid-sitting also clears the count', () => {
-    const p = wakeRoad(recordTripFinished(progress(), settings(), T0));
+    const p = wakeRoad(recordTripFinished(progress(), two(), T0));
     expect(p.sitting.count).toBe(0);
   });
 
   it('nothing is mutated and everything else is carried over', () => {
     const before = deepFreeze(progress({ nextStarter: 'p1', recent: { p1: ['rainbow'], p2: [] } }));
-    const after = recordTripFinished(before, deepFreeze(settings()), T0);
+    const after = recordTripFinished(before, deepFreeze(two()), T0);
     expect(after).not.toBe(before);
     expect({ ...after, tripsCompleted: 0, sitting: before.sitting }).toEqual(before);
     expect(wakeRoad(before)).not.toBe(before);
@@ -190,7 +200,7 @@ describe('who starts next', () => {
   });
 
   it('finishing a trip does not touch the starter', () => {
-    const p = recordTripFinished(progress({ nextStarter: 'p1' }), settings(), T0);
+    const p = recordTripFinished(progress({ nextStarter: 'p1' }), two(), T0);
     expect(p.nextStarter).toBe('p1');
   });
 

@@ -123,7 +123,11 @@ export type IconName =
   | 'home'
   | 'heart'
   | 'photo'
-  | 'close';
+  | 'close'
+  | 'pause'
+  | 'play'
+  | 'again'
+  | 'back';
 
 /** A round-capped line in the icon colour. */
 const bar = (d: string, w: number): string =>
@@ -170,6 +174,12 @@ const ICONS: Record<IconName, string> = {
     '<path fill-rule="evenodd" d="M5.600 6.600H18.400A3.200 3.200 0 0 1 21.600 9.800V16.800A3.200 3.200 0 0 1 18.400 20H5.600A3.200 3.200 0 0 1 2.400 16.800V9.800A3.200 3.200 0 0 1 5.600 6.600ZM12 9.600A3.700 3.700 0 1 0 12 17A3.700 3.700 0 0 0 12 9.600Z"/>' +
     '<circle cx="12" cy="13.300" r="1.700"/>',
   close: bar('M6.200 6.200L17.800 17.800M17.800 6.200L6.200 17.800', 3.400),
+  // two chunky bars
+  pause: bar('M8.400 6.200V17.800M15.600 6.200V17.800', 4.600),
+  play: soft('M8 5.600L18.600 12L8 18.400Z', 3.200),
+  // an arrow that comes round to where it began
+  again: bar('M18.600 9.200A7.600 7.600 0 1 0 19.600 13.400', 3) + soft('M20.400 4.200V9.800H14.800Z', 1.800),
+  back: bar('M19 12H7.600', 3.400) + soft('M10.400 6.400L4.400 12L10.400 17.600Z', 2.200),
 };
 
 /** Simple one-colour icons, viewBox "0 0 24 24", drawn with currentColor. */

@@ -13,6 +13,11 @@
   z-index: var(--z-scene);
   touch-action: none;
 }
+/* Effective touch-action is worked out layer by layer: every one of them says no to scrolling and zooming. */
+.act-scene *,
+.act-scene svg * {
+  touch-action: none;
+}
 .act-root,
 .act-fx {
   position: absolute;

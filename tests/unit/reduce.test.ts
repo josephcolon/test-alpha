@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { other } from '../../src/core/types';
-import type { GameEvent, GameState, Phase, PlayerId, TripDecor } from '../../src/core/types';
+import type { GameEvent, GameState, Phase, PlayerId, TripDecor, Who } from '../../src/core/types';
 import {
   PHASES,
-  SOLO_WAIT_MS,
   currentRoll,
   defaultDecor,
   initialState,
-  isAuto,
+  isCompany,
   nextStar,
   progressFraction,
   reduce,
@@ -37,12 +36,15 @@ import {
 } from './helpers';
 
 const buckle = (player: PlayerId, at: number): GameEvent => ({ type: 'BUCKLE', player, at });
+const WHO: Who[] = ['p1', 'p2', 'both'];
+const choose = (who: Who): GameEvent => ({ type: 'CHOOSE', who });
 /** Apply events in order. */
 const run = (from: GameState, ...events: GameEvent[]): GameState => events.reduce(reduce, from);
 
 describe('initial state', () => {
   it('is the title with nothing going on', () => {
     expect(initialState()).toEqual({
+      who: null,
       v: 1,
       phase: 'title',
       trip: null,
@@ -83,90 +85,91 @@ describe('initial state', () => {
   });
 });
 
+describe('who is playing', () => {
+  it('one tap chooses, and only the first of several fingers counts', () => {
+    for (const who of WHO) {
+      const s = reduce(initialState(), choose(who));
+      expect(s).toEqual({ ...initialState(), who });
+      for (const again of WHO) expect(reduce(s, choose(again))).toBe(s);
+    }
+  });
+
+  it('a change of mind goes back to a clean title, belts and all, up to the moment the trip begins', () => {
+    const fresh = initialState();
+    expect(reduce(fresh, { type: 'UNCHOOSE' })).toBe(fresh);
+    const half = run(fresh, choose('both'), buckle('p1', 5));
+    expect(reduce(half, { type: 'UNCHOOSE' })).toEqual(fresh);
+    const ready = run(half, buckle('p2', 9));
+    expect(ready.ready).not.toBeNull();
+    expect(reduce(ready, { type: 'UNCHOOSE' })).toEqual(fresh);
+    const trip = startTrip(handPlan());
+    expect(reduce(trip, { type: 'UNCHOOSE' })).toBe(trip);
+    expect(reduce(trip, choose('p1'))).toBe(trip);
+  });
+
+  it('after a change of mind any choice can be made', () => {
+    const s = run(initialState(), choose('p1'), { type: 'UNCHOOSE' }, choose('p2'), buckle('p2', 3));
+    expect(s.ready).toEqual({ solo: 'p2' });
+  });
+
+  it('nonsense is ignored', () => {
+    const s = initialState();
+    expect(reduce(s, { type: 'CHOOSE', who: 'p3' } as unknown as GameEvent)).toBe(s);
+    expect(reduce(s, { type: 'CHOOSE' } as unknown as GameEvent)).toBe(s);
+  });
+});
+
 describe('buckling up', () => {
-  it('the first tap stores the time; nobody is ready yet', () => {
-    const s = reduce(initialState(), buckle('p1', 1200));
+  const two = reduce(initialState(), choose('both'));
+
+  it('nobody buckles up before somebody has been chosen', () => {
+    const s = initialState();
+    for (const p of PLAYER_IDS) expect(reduce(s, buckle(p, 0))).toBe(s);
+  });
+
+  it('two players: the first belt stores the time; nobody is ready yet', () => {
+    const s = reduce(two, buckle('p1', 1200));
     expect(s.buckled).toEqual({ p1: 1200, p2: null });
     expect(s.ready).toBeNull();
     expect(s.phase).toBe('title');
   });
 
   it('a tap at time 0 counts', () => {
-    const s = reduce(initialState(), buckle('p2', 0));
-    expect(s.buckled.p2).toBe(0);
+    expect(reduce(two, buckle('p2', 0)).buckled.p2).toBe(0);
   });
 
-  it('both buckled, in either order, means ready for a normal trip', () => {
+  it('both buckled, in either order, means ready for a trip for two', () => {
     for (const first of PLAYER_IDS) {
-      const s = run(initialState(), buckle(first, 100), buckle(other(first), 900));
+      const s = run(two, buckle(first, 100), buckle(other(first), 900));
       expect(s.buckled[first]).toBe(100);
       expect(s.buckled[other(first)]).toBe(900);
       expect(s.ready).toEqual({ solo: null });
     }
+    expect(run(two, buckle('p1', 5), buckle('p2', 5)).ready).toEqual({ solo: null });
   });
 
-  it('both in the same instant is fine', () => {
-    expect(run(initialState(), buckle('p1', 5), buckle('p2', 5)).ready).toEqual({ solo: null });
+  it('two players: one of them never starts alone, however long and often they tap', () => {
+    const one = reduce(two, buckle('p1', 0));
+    for (const at of [0, 1, 6000, 7000, 600_000]) expect(reduce(one, buckle('p1', at))).toBe(one);
   });
 
-  it('a repeat tap before 6 seconds does nothing, and does not put the solo ride off', () => {
-    const one = reduce(initialState(), buckle('p1', 1000));
-    expect(reduce(one, buckle('p1', 1000))).toBe(one);
-    expect(reduce(one, buckle('p1', 1000 + SOLO_WAIT_MS - 1))).toBe(one);
-    // Early taps did not move the first tap's time.
-    const mashed = run(one, buckle('p1', 2000), buckle('p1', 4000), buckle('p1', 6999));
-    expect(mashed).toBe(one);
-    expect(reduce(mashed, buckle('p1', 7000)).ready).toEqual({ solo: 'p1' });
-  });
-
-  it('a repeat tap at exactly 6 seconds, or later, starts a solo ride', () => {
+  it('one player: one belt and the trip is ready, at once', () => {
     for (const player of PLAYER_IDS) {
-      const one = reduce(initialState(), buckle(player, 500));
-      expect(reduce(one, buckle(player, 500 + SOLO_WAIT_MS)).ready).toEqual({ solo: player });
-      expect(reduce(one, buckle(player, 500 + 10 * SOLO_WAIT_MS)).ready).toEqual({ solo: player });
+      const chosen = reduce(initialState(), choose(player));
+      expect(reduce(chosen, buckle(other(player), 5))).toBe(chosen);
+      const s = reduce(chosen, buckle(player, 5));
+      expect(s.ready).toEqual({ solo: player });
+      expect(s.buckled[other(player)]).toBeNull();
     }
   });
 
-  it('a solo ride keeps the buckle times as they were', () => {
-    const s = run(initialState(), buckle('p2', 500), buckle('p2', 9000));
-    expect(s.buckled).toEqual({ p1: null, p2: 500 });
-  });
-
-  it('the other player joining late still makes a normal trip', () => {
-    const s = run(initialState(), buckle('p1', 0), buckle('p2', 60_000));
-    expect(s.ready).toEqual({ solo: null });
-  });
-
-  it("the wait is the buckled player's own: the other player's first tap never starts a solo ride", () => {
-    const s = run(initialState(), buckle('p1', 0), buckle('p2', SOLO_WAIT_MS * 2));
-    expect(s.ready).toEqual({ solo: null });
-  });
-
-  it('once ready, more buckle taps are ignored', () => {
-    const both = run(initialState(), buckle('p1', 0), buckle('p2', 10));
-    for (const ev of [buckle('p1', 20), buckle('p2', 20), buckle('p1', 99_999), buckle('p2', 99_999)]) {
-      expect(reduce(both, ev)).toBe(both);
-    }
-    const solo = run(initialState(), buckle('p1', 0), buckle('p1', SOLO_WAIT_MS));
-    expect(reduce(solo, buckle('p1', 99_999))).toBe(solo);
-  });
-
-  it('a solo ride that has not started yet still takes the other player in (decision 43)', () => {
-    const solo = run(initialState(), buckle('p1', 0), buckle('p1', SOLO_WAIT_MS));
-    const joined = reduce(solo, buckle('p2', SOLO_WAIT_MS + 100));
-    expect(joined.ready).toEqual({ solo: null });
-    expect(joined.buckled).toEqual({ p1: 0, p2: SOLO_WAIT_MS + 100 });
-    // Once both are in, nothing more changes.
-    for (const ev of [buckle('p1', 99_999), buckle('p2', 99_999)]) expect(reduce(joined, ev)).toBe(joined);
-  });
-
-  it('a clock that runs backwards never starts a solo ride', () => {
-    const one = reduce(initialState(), buckle('p1', 50_000));
-    expect(reduce(one, buckle('p1', 10))).toBe(one);
+  it('once ready, more belts are ignored', () => {
+    const states = [run(two, buckle('p1', 0), buckle('p2', 10)), run(initialState(), choose('p1'), buckle('p1', 0))];
+    for (const s of states) for (const p of PLAYER_IDS) for (const at of [20, 99_999]) expect(reduce(s, buckle(p, at))).toBe(s);
   });
 
   it('nonsense taps are ignored', () => {
-    const s = initialState();
+    const s = two;
     expect(reduce(s, buckle('p1', NaN))).toBe(s);
     expect(reduce(s, buckle('p1', Infinity))).toBe(s);
     expect(reduce(s, buckle('p3' as PlayerId, 5))).toBe(s);
@@ -184,8 +187,9 @@ describe('starting a trip', () => {
     const plan = handPlan();
     const fresh = initialState();
     expect(reduce(fresh, { type: 'START', plan })).toBe(fresh);
-    const one = reduce(fresh, buckle('p1', 0));
-    expect(reduce(one, { type: 'START', plan })).toBe(one);
+    for (const one of [run(fresh, choose('p1')), run(fresh, choose('both'), buckle('p1', 0))]) {
+      expect(reduce(one, { type: 'START', plan })).toBe(one);
+    }
   });
 
   it('goes to the announcement with everything reset', () => {
@@ -214,9 +218,44 @@ describe('starting a trip', () => {
     s = playToPhase(s, 'rest');
     s = reduce(s, { type: 'REST_DONE' });
     expect(s).toEqual(initialState());
-    s = run(s, buckle('p1', 0), buckle('p2', 0), { type: 'START', plan });
+    s = run(s, choose('both'), buckle('p1', 0), buckle('p2', 0), { type: 'START', plan });
     expect(s.decor).toEqual(defaultDecor());
     expect(s).toMatchObject({ pos: 0, rollIndex: 0, starsEarned: 0, lastAssisted: null, starIndex: null });
+  });
+});
+
+describe('playing again', () => {
+  it('from the rest a new plan starts at once, with the same or other players', () => {
+    for (const [, solo] of RIDERS) {
+      const done = playToPhase(startTrip(makePlan({ seed: 1, solo })), 'rest');
+      const plan = makePlan({ seed: 2, solo });
+      expect(reduce(done, { type: 'START', plan })).toEqual(startTrip(plan));
+    }
+  });
+
+  it('RESTART: from any moment of a trip, the same road from its beginning', () => {
+    for (const [, solo] of RIDERS) {
+      const plan = makePlan({ seed: 3, solo });
+      const begun = startTrip(plan);
+      for (const s of playThrough(plan).states) {
+        const again = reduce(s, { type: 'RESTART' });
+        expect(again).toEqual(begun);
+        expect(again.trip).toBe(plan);
+      }
+    }
+    for (const s of [initialState(), readyFor(handPlan())]) expect(reduce(s, { type: 'RESTART' })).toBe(s);
+  });
+
+  it('CONTINUE: the title takes a trip up exactly where it was left; nothing else does', () => {
+    const plan = makePlan({ seed: 4 });
+    const left = playToPhase(startTrip(plan), 'activity');
+    for (const from of [initialState(), readyFor(plan), reduce(initialState(), choose('p1'))]) {
+      expect(reduce(from, { type: 'CONTINUE', state: left })).toBe(left);
+      expect(reduce(from, { type: 'CONTINUE', state: initialState() })).toBe(from);
+      expect(reduce(from, { type: 'CONTINUE' } as unknown as GameEvent)).toBe(from);
+    }
+    const trip = startTrip(plan);
+    expect(reduce(trip, { type: 'CONTINUE', state: left })).toBe(trip);
   });
 });
 
@@ -603,43 +642,54 @@ describe('stars', () => {
     expect([0, 1, 2, 3, 4].map((i) => starOwner(s, i))).toEqual(['p2', 'p1', 'p2', 'p1', 'both']);
   });
 
-  it('starOwner before a trip: the usual order, or the rider once a solo ride is ready', () => {
+  it('starOwner before a trip: the usual order, or the rider once one player is chosen', () => {
     expect([0, 1, 2, 3, 4].map((i) => starOwner(initialState(), i))).toEqual(['p2', 'p1', 'p2', 'p1', 'both']);
-    const solo = run(initialState(), buckle('p1', 0), buckle('p1', SOLO_WAIT_MS));
+    const solo = run(initialState(), choose('p1'));
     expect([0, 1, 2, 3, 4].map((i) => starOwner(solo, i))).toEqual(['p1', 'p1', 'p1', 'p1', 'p1']);
     expect(starOwner(initialState(), 9)).toBe('both');
   });
 });
 
 describe('solo rides', () => {
-  it('isAuto is true only for the absent player', () => {
-    expect(isAuto(initialState(), 'p1')).toBe(false);
-    expect(isAuto(initialState(), 'p2')).toBe(false);
+  it('isCompany is true only for the friend who rides along', () => {
+    expect(isCompany(initialState(), 'p1')).toBe(false);
+    expect(isCompany(initialState(), 'p2')).toBe(false);
     const normal = startTrip(makePlan());
-    expect(PLAYER_IDS.map((p) => isAuto(normal, p))).toEqual([false, false]);
+    expect(PLAYER_IDS.map((p) => isCompany(normal, p))).toEqual([false, false]);
     for (const rider of PLAYER_IDS) {
       const s = startTrip(makePlan({ solo: rider }));
-      expect(isAuto(s, rider)).toBe(false);
-      expect(isAuto(s, other(rider))).toBe(true);
+      expect(isCompany(s, rider)).toBe(false);
+      expect(isCompany(s, other(rider))).toBe(true);
       const ready = readyFor(makePlan({ solo: rider }));
       expect(ready.ready).toEqual({ solo: rider });
-      expect(isAuto(ready, other(rider))).toBe(true);
+      expect(isCompany(ready, other(rider))).toBe(true);
     }
   });
 
   it("the trip's own solo flag wins over how the title was left", () => {
     // Both buckled, but the plan handed in is a solo plan.
     const s = reduce(readyFor(makePlan()), { type: 'START', plan: makePlan({ solo: 'p2' }) });
-    expect(isAuto(s, 'p1')).toBe(true);
+    expect(isCompany(s, 'p1')).toBe(true);
   });
 
-  it("the absent player's character still takes its turns, and all stars are the rider's", () => {
-    const plan = makePlan({ solo: 'p1', firstRoller: 'p2' });
-    const { states } = playThrough(plan);
-    const rollers = states.filter((s) => s.phase === 'rolling').map((s) => s.turn);
-    expect(rollers).toEqual(plan.rolls.map((r) => r.player));
-    expect(rollers).toContain('p2');
-    expect([0, 1, 2, 3, 4].map((i) => starOwner(states[0], i))).toEqual(['p1', 'p1', 'p1', 'p1', 'p1']);
+  it('every roll, every hop and every star is the rider\'s, whoever the plan says goes first', () => {
+    for (const rider of PLAYER_IDS) {
+      for (let seed = 0; seed < 30; seed++) {
+        const plan = makePlan({ seed, solo: rider, firstRoller: other(rider), style: STYLES[seed % 3] });
+        const { states, events } = playThrough(plan);
+        expect(new Set(states.map((s) => s.turn))).toEqual(new Set([rider]));
+        expect(new Set(states.map((s) => s.leader))).toEqual(new Set([rider]));
+        for (const ev of events) if (ev.type === 'GO' || ev.type === 'HOP') expect(ev.player).toBe(rider);
+        expect(plan.stars.map((st) => st.owner)).toEqual([rider, rider, rider, rider, rider]);
+      }
+    }
+  });
+
+  it('the friend can neither roll nor hop', () => {
+    const go = playToPhase(startTrip(makePlan({ solo: 'p1' })), 'awaitGo');
+    expect(reduce(go, { type: 'GO', player: 'p2' })).toBe(go);
+    const hop = playToPhase(go, 'awaitHop');
+    expect(reduce(hop, { type: 'HOP', player: 'p2' })).toBe(hop);
   });
 });
 
@@ -770,7 +820,7 @@ describe('JSON round trip', () => {
   });
 
   it('the title states round-trip too', () => {
-    for (const s of [initialState(), reduce(initialState(), buckle('p1', 3)), readyFor(handPlan())]) {
+    for (const s of [initialState(), reduce(reduce(initialState(), choose('both')), buckle('p1', 3)), readyFor(handPlan())]) {
       expect(viaJson(s)).toEqual(s);
       expect(reduce(viaJson(s), buckle('p2', 9))).toEqual(reduce(s, buckle('p2', 9)));
     }

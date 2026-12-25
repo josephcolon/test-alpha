@@ -2,7 +2,7 @@
  * Touch input. Everything acts on pointer down, every finger counts
  * (multi-touch), and nothing ever needs a swipe, drag, double tap or long
  * press - except the shared breath and the grown-up lock, which are holds.
- * Dragging (`onDrag`) is only ever a second way to do what a tap does.
+ * Dragging (`onDrag`, `onFingers`) is only ever a second way to do what a tap does.
  */
 import { idleMs, Scope } from './time';
 
@@ -76,40 +76,128 @@ export interface DragOpts {
   onUp?(ev: PointerEvent | null): void;
 }
 
+export interface FingerOpts {
+  /** A finger landed on the node (or inside it). Answer true to follow it. */
+  down(ev: PointerEvent): boolean;
+  /** A followed finger moved: every place it passed since the last time (screen pixels), the newest last. */
+  move(ev: PointerEvent, path: ReadonlyArray<{ x: number; y: number }>): void;
+  /**
+   * A followed finger is gone: lifted, taken away by the system (a call, a
+   * gesture of the phone), or never heard of again. `ev` is null for the last.
+   */
+  up?(id: number, ev: PointerEvent | null): void;
+  /** A finger nobody here follows moves while down (it landed before we listened). Answer true to follow it from now on. */
+  join?(ev: PointerEvent): boolean;
+}
+
+/** Where a finger has been since the last event: phones report several places at once. */
+function pathOf(ev: PointerEvent): Array<{ x: number; y: number }> {
+  const all = typeof ev.getCoalescedEvents === 'function' ? ev.getCoalescedEvents() : [];
+  const path = all.map((e) => ({ x: e.clientX, y: e.clientY }));
+  const end = path[path.length - 1];
+  if (!end || end.x !== ev.clientX || end.y !== ev.clientY) path.push({ x: ev.clientX, y: ev.clientY });
+  return path;
+}
+
 /**
- * Follow one finger that starts on `node`, wherever it goes, until it lifts.
+ * Follow any number of fingers that land on `node`, wherever they go, until
+ * each is gone. A followed finger always ends exactly once: on lifting, on
+ * `pointercancel`, when the page is hidden, and also when the phone never said
+ * that it lifted (which shows when a new touch is alone on the glass, or when the
+ * last touch ends).
+ */
+export function onFingers(node: Element, opts: FingerOpts, scope: Scope): void {
+  /** Followed fingers and their kind of pointer. */
+  const held = new Map<number, string>();
+  const end = (id: number, ev: PointerEvent | null): void => {
+    if (held.delete(id)) opts.up?.(id, ev);
+  };
+  const lost = (type?: string): void => {
+    for (const [id, t] of [...held]) if (!type || t === type) end(id, null);
+  };
+  const follow = (ev: PointerEvent): void => {
+    held.set(ev.pointerId, ev.pointerType);
+    try {
+      // Held by the node, which stays, and not by a piece on it that may be taken away.
+      node.setPointerCapture(ev.pointerId);
+    } catch {
+      /* synthetic events cannot be captured; the window listeners below follow them */
+    }
+  };
+  // The same finger cannot land twice without having lifted.
+  let newest = -1;
+  scope.listen(
+    window,
+    'pointerdown',
+    (ev: PointerEvent) => {
+      newest = ev.pointerId;
+      end(ev.pointerId, null);
+    },
+    { capture: true },
+  );
+  // A touch that is alone on the glass means that every earlier one is gone.
+  scope.listen(
+    window,
+    'touchstart',
+    (ev: TouchEvent) => {
+      if (ev.touches.length !== 1) return;
+      for (const [id, t] of [...held]) if (t === 'touch' && id !== newest) end(id, null);
+    },
+    { capture: true },
+  );
+  scope.listen(node, 'pointerdown', (ev: PointerEvent) => {
+    if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+    if (opts.down(ev)) follow(ev);
+  });
+  scope.listen(window, 'pointermove', (ev: PointerEvent) => {
+    if (held.has(ev.pointerId)) opts.move(ev, pathOf(ev));
+    else if (opts.join && ev.buttons & 1 && opts.join(ev)) follow(ev);
+  });
+  scope.listen(window, 'pointerup', (ev: PointerEvent) => end(ev.pointerId, ev));
+  scope.listen(window, 'pointercancel', (ev: PointerEvent) => end(ev.pointerId, ev));
+  for (const type of ['touchend', 'touchcancel']) {
+    scope.listen(window, type, (ev: TouchEvent) => {
+      if (ev.touches.length === 0) lost('touch');
+    });
+  }
+  // A finger that was down when the app went away never reports lifting.
+  scope.listen(document, 'visibilitychange', () => {
+    if (document.hidden) lost();
+  });
+}
+
+/**
+ * Follow one finger that starts on `node`, wherever it goes, until it is gone.
  * Further fingers on the node are ignored while one is followed. An optional
  * extra: whatever a drag does must also happen on a tap.
  */
 export function onDrag(node: Element, opts: DragOpts, scope: Scope): void {
-  let id: number | null = null;
-  const end = (ev: PointerEvent | null): void => {
-    if (id === null) return;
-    id = null;
-    opts.onUp?.(ev);
-  };
-  scope.listen(node, 'pointerdown', (ev: PointerEvent) => {
-    if (id !== null || (ev.pointerType === 'mouse' && ev.button !== 0)) return;
-    id = ev.pointerId;
-    try {
-      (node as HTMLElement).setPointerCapture(ev.pointerId);
-    } catch {
-      /* synthetic events cannot be captured; the window listeners below follow them */
-    }
-    opts.onDown?.(ev);
-  });
-  scope.listen(window, 'pointermove', (ev: PointerEvent) => {
-    if (ev.pointerId === id) opts.onMove(ev);
-  });
-  scope.listen(window, 'pointerup', (ev: PointerEvent) => {
-    if (ev.pointerId === id) end(ev);
-  });
-  scope.listen(window, 'pointercancel', (ev: PointerEvent) => {
-    if (ev.pointerId === id) end(ev);
-  });
-  // A finger that was down when the app went away never reports lifting.
-  scope.listen(document, 'visibilitychange', () => {
-    if (document.hidden) end(null);
+  let busy = false;
+  onFingers(
+    node,
+    {
+      down(ev) {
+        if (busy) return false;
+        busy = true;
+        opts.onDown?.(ev);
+        return true;
+      },
+      move: (ev) => opts.onMove(ev),
+      up(_, ev) {
+        busy = false;
+        opts.onUp?.(ev);
+      },
+    },
+    scope,
+  );
+}
+
+/** Enter or Space on a focused element (pointer taps on it are handled elsewhere). */
+export function onKey(node: Element, fn: () => void, scope: Scope): void {
+  scope.listen(node, 'keydown', (ev: KeyboardEvent) => {
+    if (ev.key !== 'Enter' && ev.key !== ' ') return;
+    ev.preventDefault();
+    if (!ev.repeat) fn();
   });
 }
 

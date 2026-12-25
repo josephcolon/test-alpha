@@ -44,8 +44,8 @@ export const starAnnounce: PhaseDef = {
     hud.hand.stop();
     hud.caption.hide();
     hud.halves.setActive(null);
-    hud.go.p1.setState('asleep');
-    hud.go.p2.setState('asleep');
+    g.sleep('p1');
+    g.sleep('p2');
     s.add(() => hud.card.hideNow());
 
     audio.sfx('starStop');
@@ -79,8 +79,8 @@ export const activity: PhaseDef = {
     hud.hand.stop();
     hud.caption.hide();
     hud.halves.setActive(null);
-    hud.go.p1.setState('asleep');
-    hud.go.p2.setState('asleep');
+    g.sleep('p1');
+    g.sleep('p2');
     hud.banner.show(star.owner, 'star');
     // The star of a resumed activity waits above the convoy.
     if (cold) void board.liftStar(index);
@@ -133,8 +133,8 @@ export const starAward: PhaseDef = {
   async enter(g, s, cold) {
     const { hud, board } = g;
     const { index, star } = starOf(g.state);
-    hud.go.p1.setState('asleep');
-    hud.go.p2.setState('asleep');
+    g.sleep('p1');
+    g.sleep('p2');
     if (!cold) {
       hud.banner.show(star.owner, 'star');
       await s.wait(450);

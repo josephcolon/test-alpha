@@ -14,6 +14,7 @@ import { audio } from '../../audio';
 import { animate, EASE, motion } from '../../core/anim';
 import { fabric, piece } from '../../core/creations';
 import { U } from '../../core/dom';
+import { onFingers, onKey } from '../../core/input';
 import { ms } from '../../core/time';
 import type { DyeColor, OutfitSlot, Piece } from '../../core/types';
 import { sideOf } from '../../state';
@@ -21,7 +22,7 @@ import { bounce } from '../../ui/fx';
 import { FIELD } from '../../world/layout';
 import { archBox, finalColours, nextColour, paintTarget, rainbowCloudsSvg, RAINBOW_ARCH, RAINBOW_CLASSIC, rainbowOutlineSvg, rainbowStripeSvg, stripePoint, STRIPES } from '../draw-lina-b';
 import { BOWL, bowlMixedSvg, bowlPaintSvg, bowlSvg, giftSvg, potSvg, spoonSvg } from '../draw-one';
-import { fitParts, makePart, tapButton, workAll } from '../hands';
+import { fitParts, makePart, tapButton, WAY_ROUND, workAll } from '../hands';
 import { box, PLAY, progressed, row, stepAside, type ActivityDef, type Point } from '../kit';
 import { pickOne, prance, sheet, unicorn, wearInCorner } from '../one';
 import { dyeOf, MIXES, type Mix } from '../plan-one';
@@ -101,6 +102,8 @@ const def: ActivityDef = {
             return true;
           },
           hold() {},
+          stride: 90,
+          way: WAY_ROUND,
         },
       ]);
       audio.sfx('sparkle');
@@ -162,18 +165,47 @@ const def: ActivityDef = {
         },
       });
       let lastAt = -Infinity;
-      making.scope.listen(pad, 'pointerdown', (ev: PointerEvent) => {
-        if (ev.pointerType === 'mouse' && ev.button !== 0) return;
-        ev.preventDefault();
-        // Ten fingers landing together count as one stroke.
-        if (performance.now() - lastAt < ms(140)) return;
-        lastAt = performance.now();
+      const pointOf = (x: number, y: number): Point => {
         const o = root.getBoundingClientRect();
         const u = o.width / FIELD.w || 1;
-        const pt = ev.clientX || ev.clientY ? { x: (ev.clientX - o.left) / u, y: (ev.clientY - o.top) / u } : null;
+        return { x: (x - o.left) / u, y: (y - o.top) / u };
+      };
+      /** How far each finger has slid since its last stroke. */
+      const sliding = new Map<number, { at: Point; gone: number }>();
+      onFingers(pad, {
+        down(ev) {
+          ev.preventDefault();
+          const pt = pointOf(ev.clientX, ev.clientY);
+          sliding.set(ev.pointerId, { at: pt, gone: 0 });
+          // Ten fingers landing together count as one stroke.
+          if (performance.now() - lastAt >= ms(140)) {
+            lastAt = performance.now();
+            making.touch();
+            stroke(paintTarget(ARCH, pt.x, pt.y, painted), pt);
+          }
+          return true;
+        },
+        // A brush that keeps sliding goes on to the stripes that are still pale; it never changes a painted one.
+        move(ev) {
+          const f = sliding.get(ev.pointerId);
+          if (!f) return;
+          const pt = pointOf(ev.clientX, ev.clientY);
+          f.gone += Math.hypot(pt.x - f.at.x, pt.y - f.at.y);
+          f.at = pt;
+          if (f.gone < 60 || performance.now() - lastAt < ms(200)) return;
+          const i = pale().length ? paintTarget(ARCH, pt.x, pt.y, painted) : -1;
+          if (i < 0 || painted[i] !== null) return;
+          f.gone = 0;
+          lastAt = performance.now();
+          making.touch();
+          stroke(i, pt);
+        },
+        up: (id) => void sliding.delete(id),
+      }, making.scope);
+      onKey(pad, () => {
         making.touch();
-        stroke(pt ? paintTarget(ARCH, pt.x, pt.y, painted) : (pale()[0] ?? 0), pt ?? undefined);
-      });
+        stroke(pale()[0] ?? 0);
+      }, making.scope);
       await making.finished;
       pad.dataset.filled = 'true';
       for (const i of pale()) {

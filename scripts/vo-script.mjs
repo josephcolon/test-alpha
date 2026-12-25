@@ -22,9 +22,9 @@ const SECTIONS = [
   {
     title: 'Starting',
     has: (id) =>
-      ['title', 'buckle_up', 'pick_ride', 'ride_alone', 'off_we_go'].includes(id) || /^(starts|next)_/.test(id),
+      ['title', 'who_rides', 'trip_continue', 'buckle_up', 'pick_ride', 'off_we_go'].includes(id) || /^(starts|next)_/.test(id),
   },
-  { title: 'Turns', has: (id) => /^turn_p\d$/.test(id) || ['tap_go', 'tap_to_hop'].includes(id) },
+  { title: 'Turns', has: (id) => /^turn_p\d$/.test(id) || ['tap_go', 'tap_to_hop', 'tap_anywhere'].includes(id) },
   { title: 'Counting', has: (id) => ['one', 'two', 'three', 'four', 'five'].includes(id) },
   {
     title: 'Stars',
@@ -38,8 +38,12 @@ const SECTIONS = [
       [
         'almost_home',
         'arrive',
+        'park_p1',
         'park_p2',
         'stable_p1',
+        'stable_p2',
+        'play_again',
+        'play_change',
         'tucked_in',
         'crown_up',
         'stars_home',
@@ -47,6 +51,7 @@ const SECTIONS = [
         'all_done',
       ].includes(id) || id.startsWith('treehouse_'),
   },
+  { title: 'The menu', has: (id) => id.startsWith('menu_') || id === 'grown_ups' },
 ];
 const OTHER = 'Other';
 

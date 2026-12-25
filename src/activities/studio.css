@@ -60,7 +60,7 @@
 .act-work.studio-part.is-hint::after {
   display: none;
 }
-/* A colour or cloth carried by a finger. */
+/* Something in the hand, in front of everything. */
 .studio-carry {
   z-index: 6;
   pointer-events: none;

@@ -91,7 +91,7 @@ export const reference: ActivityDef = {
         caption: 'tighten_bolts',
         icon: TOOL_PICTURES.spanner(),
         async run() {
-          const bolts = places.map((p) => makeFastener(ctx, ctx.root, { x: p.x + 36, y: p.y + 23, size: 84, turns: 4, noHole: true }));
+          const bolts = places.map((p) => makeFastener(ctx, ctx.root, { x: p.x + 36, y: p.y + 23, size: 84, noHole: true }));
           // Learning inside the job: the bolts are counted as they go home.
           await workAll(ctx, bolts, { onDone: (b, k) => ctx.count(k, b.el) });
           bolts.forEach((b) => wagon.append(b.el));

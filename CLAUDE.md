@@ -2,7 +2,7 @@
 
 Road Home is a calm, cooperative board game for two small players sharing one phone held sideways. Lina rides a unicorn (player one track: letters, words, sums). Jojo drives a truck (player two track: colours, shapes, counting, his printed name). They travel as one convoy along a winding road to their house, taking turns to roll and hop, stopping at five stars for little projects. They always arrive, together. Nobody can lose and there is no score.
 
-The game has one job: **a calm ten minutes that two tired children can share without fighting.** They clash when bored or competing and get along when each has their own job inside one shared goal. Every choice serves that. Read `PLAN.md` for the architecture and `DECISIONS.md` for calls already made (add to it when you make a new one).
+The game has one job: **a calm ten minutes that two tired children can share without fighting.** They clash when bored or competing and get along when each has their own job inside one shared goal. Every choice serves that. One player may also ride alone: then the whole trip is theirs and the friend comes along as company (never a robot that takes turns). Read `PLAN.md` for the architecture and `DECISIONS.md` for calls already made (add to it when you make a new one).
 
 ## Feel (never break these)
 
@@ -36,8 +36,9 @@ The game has one job: **a calm ten minutes that two tired children can share wit
 
 - iPhone Safari 16+, **landscape only**, installed to the Home Screen as a PWA. 667x375 up to 932x430 CSS px, scaling cleanly to 1920x1080. Portrait shows a "turn me sideways" picture.
 - Layout uses design units: the play field is 694 x 390 units, always fully visible and centred; **1rem = 10 units** (`U(n)` in `src/core/dom.ts`). All controls live inside the field; wider screens show scenery bleed only, which keeps controls clear of the notch. Keep controls at least 24 units above the bottom edge (home-indicator strip; see `--safe-b`).
-- Touch: Pointer Events, true multi-touch, act on pointer down (`onTap`). Real sizes: targets >= 72 px, GO buttons >= 96 px, >= 16 px apart. The smallest screen scales units by 0.96, so in design units use **targets >= 80, GO >= 104, gaps >= 18**. The grown-up panel is the only exception (>= 44 px).
-- **A tap always works**, for every step. Dragging or turning with a finger may be offered as a second way to do the same thing: never required, never punished, with generous snapping and a gentle glide back. No double tap and no long press: the shared breath and the grown-up lock are the only holds.
+- Touch: Pointer Events, true multi-touch, act on pointer down (`onTap`). Real sizes: targets >= 72 px, GO buttons >= 96 px, >= 16 px apart. The smallest screen scales units by 0.96, so in design units use **targets >= 80, GO >= 104, gaps >= 18**. The grown-up panel, the lock and the menu button are the only exceptions (>= 44 px).
+- **A tap always works**, for every step. Dragging or turning with a finger may be offered as a second way to do the same thing: never required, never punished, and any honest movement counts (DECISIONS 130 on): a part let go anywhere goes to its place, and only a wrong choice glides back. No double tap, and no long press is ever required: the shared breath and the grown-up lock are the only steps that need a hold (holding a screw also turns it, as an extra).
+- **Never stuck, never lost.** The menu button is on every screen of a trip. One stray tap loses nothing: leaving keeps the trip, and starting again asks once more. After the rest, "play again" is offered calmly and never presses itself. A trip limit is off unless a grown-up sets one, and a resting road says how to wake it.
 - Mashing, resting palms and ten fingers at once must never break state or skip a turn: every input becomes an engine event, and invalid events are ignored.
 - Zoom, text selection, callouts, pull-to-refresh and rubber-banding are disabled (`installGuards`).
 - Fully offline: everything is precached, fonts and audio included. **No network calls at runtime**, no analytics, no external fonts or CDNs, no links out, no ads.

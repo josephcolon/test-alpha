@@ -62,5 +62,5 @@ export interface ShopPlan {
 }
 export function planShop(level: number, low: LowSlot, high: HighSlot): ShopPlan {
   const lv = Math.min(3, Math.max(1, Math.round(level) || 1));
-  return { low, high, turns: 3 + lv };
+  return { low, high, turns: 3 };
 }

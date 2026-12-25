@@ -7,8 +7,8 @@ import { describe, expect, it } from 'vitest';
 import { makeRng, type Rng } from '../../src/core/rng';
 import { other } from '../../src/core/types';
 import type { GameEvent, GameState, TripPlan } from '../../src/core/types';
-import { PHASES, SOLO_WAIT_MS, currentRoll, initialState, progressFraction, reduce, simulate } from '../../src/engine';
-import { LEADS_TO, PLAYER_IDS, RIDERS, STYLES, everyEvent, makePlan, nextEvent, shouldAccept, viaJson } from './helpers';
+import { PHASES, currentRoll, initialState, progressFraction, reduce, simulate } from '../../src/engine';
+import { LEADS_TO, PLAYER_IDS, RIDERS, STYLES, everyEvent, makePlan, nextEvent, readyFor, shouldAccept, startTrip, viaJson } from './helpers';
 
 const SEEDS = 300;
 const MAX_STEPS = 20000;
@@ -43,7 +43,7 @@ function checkInvariants(s: GameState, plan: TripPlan, seed: number, step: numbe
   const atStar = s.phase === 'starAnnounce' || s.phase === 'activity' || s.phase === 'starAward';
   if (atStar ? s.starIndex !== s.starsEarned : s.starIndex !== null) bad('starIndex out of step');
   // Turn order and the size of the roll.
-  if (s.turn !== (s.rollIndex % 2 === 0 ? plan.firstRoller : other(plan.firstRoller))) bad('turn order broken');
+  if (s.turn !== (plan.solo ?? (s.rollIndex % 2 === 0 ? plan.firstRoller : other(plan.firstRoller)))) bad('turn order broken');
   const roll = currentRoll(s);
   if (!roll || roll.player !== s.turn) bad('roll does not belong to the turn');
   if (s.hopsLeft + s.hopsDone > roll!.value) bad('more hops than the roll');
@@ -55,10 +55,13 @@ function checkInvariants(s: GameState, plan: TripPlan, seed: number, step: numbe
   if (!(f >= 0 && f <= 1)) bad('progress out of range');
 }
 
-/** A proper step for the title: buckle up (a lone rider waits and taps again), then start. */
+/** A proper step for the title: say who is playing (the plan's riders, whatever mashing chose), buckle up, start. */
 function titleEvent(s: GameState, plan: TripPlan, clock: number): GameEvent {
+  const who = plan.solo ?? 'both';
+  if (s.who === null) return { type: 'CHOOSE', who };
+  if (s.who !== who) return { type: 'UNCHOOSE' };
   if (s.ready) return { type: 'START', plan };
-  if (plan.solo) return { type: 'BUCKLE', player: plan.solo, at: s.buckled[plan.solo] === null ? clock : clock + SOLO_WAIT_MS };
+  if (plan.solo) return { type: 'BUCKLE', player: plan.solo, at: clock };
   return { type: 'BUCKLE', player: s.buckled.p1 === null ? 'p1' : 'p2', at: clock };
 }
 
@@ -140,12 +143,12 @@ describe('random play', () => {
     for (let seed = 0; seed < 100; seed++) {
       const rng = makeRng(seed).fork('reset');
       const plan = makePlan({ seed });
-      let s = reduce(reduce(reduce(initialState(), { type: 'BUCKLE', player: 'p1', at: 0 }), { type: 'BUCKLE', player: 'p2', at: 0 }), { type: 'START', plan });
+      let s = startTrip(plan);
       const steps = rng.int(0, 150);
       for (let i = 0; i < steps && s.phase !== 'rest'; i++) s = reduce(s, nextEvent(s));
       s = reduce(s, { type: 'RESET' });
       expect(s).toEqual(initialState());
-      s = reduce(reduce(s, { type: 'BUCKLE', player: 'p2', at: 5 }), { type: 'BUCKLE', player: 'p1', at: 6 });
+      s = readyFor(plan);
       expect(reduce(s, { type: 'START', plan }).phase).toBe('announce');
     }
   });

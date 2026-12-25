@@ -14,13 +14,14 @@ import { animate, EASE, EASE_OUT, motion } from '../../core/anim';
 import { fabric, NO_TRIM, piece } from '../../core/creations';
 import { el, sprite, U } from '../../core/dom';
 import { onDrag, onTap } from '../../core/input';
+import { nearestBox } from '../gesture';
 import type { DyeColor, OutfitSlot, Piece } from '../../core/types';
 import { ms } from '../../core/time';
 import { state } from '../../state';
 import { bounce, popIn } from '../../ui/fx';
 import type { Rect } from '../../world/layout';
 import { arrowSvg, bowlBackSvg, bowlFrontSvg, dropSvg, lineSvg, missingSvg, mixedDiscSvg, paintDiscSvg, plusSvg, potSvg, spoonSvg, STEP_PICTURES, thoughtSvg } from '../draw-studio';
-import { makeRegion, tapButton, workAll, type Handy } from '../hands';
+import { makeRegion, tapButton, WAY_ROUND, workAll, type Handy } from '../hands';
 import { box, choice, chooseOne, pickAny, PLAY, progressed, row, tapEach, type ActivityCtx, type ActivityDef, type ActivityOutcome, type Point } from '../kit';
 import { openMaking, project, type Step } from '../project';
 import { mx, openStudio, parade } from '../studio';
@@ -172,27 +173,9 @@ function makeBowl(ctx: ActivityCtx): Bowl {
         },
         hold() {},
         at: () => ({ x: BOWL_AT.x + BOWL_AT.w / 2 + 30, y: BOWL_AT.y + 40 }),
-        follow(s, stepped) {
-          // Going round with a finger stirs too: half a round is a turn of the spoon.
-          let last: Point | null = null;
-          let gone = 0;
-          const c = { x: BOWL_AT.x + BOWL_AT.w / 2, y: BOWL_AT.y + 32 };
-          const u = (): number => root.getBoundingClientRect().width / 694 || 1;
-          onDrag(button, {
-            onDown(ev) {
-              last = { x: ev.clientX, y: ev.clientY };
-              gone = 0;
-            },
-            onMove(ev) {
-              if (!last) return;
-              gone += Math.hypot(ev.clientX - last.x, ev.clientY - last.y) / u();
-              last = { x: ev.clientX, y: ev.clientY };
-              if (gone < 110) return;
-              gone = 0;
-              stepped(c);
-            },
-          }, s);
-        },
+        // Any way round, or to and fro: about half a round is a turn of the spoon.
+        stride: 90,
+        way: WAY_ROUND,
       };
       (one.firstElementChild as HTMLElement).style.opacity = '0';
       await workAll(ctx, [handy]);
@@ -423,6 +406,23 @@ const def: ActivityDef = {
               lastAt = performance.now();
               plunge(v);
             }, making.scope);
+          // The thing on the line may be pulled down into a pot as well.
+          let began = false;
+          onDrag(root, {
+            onDown(ev) {
+              began = !(ev.target instanceof Element && ev.target.closest('[data-tap]'));
+            },
+            onMove() {},
+            onUp(ev) {
+              if (!began || !ev) return;
+              const boxes = vats.map((v) => v.el.getBoundingClientRect()).map((r) => ({ x: r.x, y: r.y, w: r.width, h: r.height }));
+              const v = vats[nearestBox({ x: ev.clientX, y: ev.clientY }, boxes)];
+              if (!v || performance.now() - lastAt < ms(200)) return;
+              lastAt = performance.now();
+              making.touch();
+              plunge(v);
+            },
+          }, making.scope);
           await making.finished;
           moves += 1;
           for (const n of [line, holder, ...vats.map((v) => v.el)]) void animate(n, [{ opacity: 1 }, { opacity: 0 }], { duration: 300 }, scope).then(() => n.remove());

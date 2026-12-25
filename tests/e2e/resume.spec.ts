@@ -118,8 +118,9 @@ test('reloading at every kind of moment resumes the same turn, and the trip comp
 
   await testInfo.attach('resume.json', { body: JSON.stringify(report, null, 2), contentType: 'application/json' });
   expect(logs.errors, 'no page or console errors').toEqual([]);
-  // The rest hands back to the title by itself, and the title is never resumed.
-  await page.waitForFunction(() => document.documentElement.dataset.phase === 'title', null, { timeout: 30_000 });
+  // The rest stays until somebody chooses; the title it leads to is never resumed.
+  await page.waitForSelector('[data-tap="play-change"]', { timeout: 30_000 });
+  await expect.poll(async () => { await tap(page, '[data-tap="play-change"]'); return (await hooks(page)).phase; }).toBe('title');
   expect(await savedSession(page)).toBeNull();
 });
 
