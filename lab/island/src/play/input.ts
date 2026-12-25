@@ -1,0 +1,87 @@
+/**
+ * Fingers. Put one down and your hero goes that way; tap a place or a thing
+ * and it goes there. With two players each half of the screen belongs to one
+ * child (unicorn left, truck right); with one player the whole screen steers.
+ */
+import { other, type Who } from '../core/types.ts';
+import type { CameraRig } from './camera.ts';
+import type { Character } from './character.ts';
+
+interface Finger {
+  id: number; x: number; y: number; sx: number; sy: number; t: number; far: number; who: Who;
+  /** Seconds since it last moved. */ quiet: number;
+  /** A palm, a thumb holding the phone, or a finger a newer one took over from: ignored until it really moves. */ rest: boolean; rx: number; ry: number;
+}
+/** Contacts wider than this (CSS px) are palms. A finger this quiet for so long has probably been lost by the browser. */
+const PALM = 64, LOST = 14, WAKE = 22;
+/** kind says how the child did it; amount 1 is about three taps, one good swipe or a second of holding. */
+export type WorkFn = (amount: number, kind: 'tap' | 'swipe' | 'hold') => void;
+const g = { x: 0, z: 0 }, s = { x: 0, y: 0, z: 0 };
+export class Input {
+  private readonly fingers: Finger[] = []; private readonly keys = new Set<string>(); private readonly work = new Map<Who, WorkFn>();
+  private readonly cam: CameraRig; private readonly heroes: Record<Who, Character>;
+  count: 1 | 2 = 1; lead: Who = 'truck'; on = false;
+  onTap: (who: Who, x: number, y: number) => void = () => {}; /** Where a finger leads its hero, every step (for the ring on the ground). */ onLead: (who: Who, x: number, z: number) => void = () => {}; onTouch: () => void = () => {}; onKeyAct: (who: Who, down: boolean) => void = () => {};
+  constructor(el: HTMLElement, cam: CameraRig, heroes: Record<Who, Character>) {
+    this.cam = cam; this.heroes = heroes;
+    el.addEventListener('pointerdown', (e) => { this.onTouch(); if (!this.on) return; const r = el.getBoundingClientRect(); // The first finger of a new touch means every earlier one is gone, whatever the browser forgot to say.
+      if (e.isPrimary && e.pointerType === 'touch' && e.isTrusted) for (let i = this.fingers.length - 1; i >= 0; i--) this.up(this.fingers[i]!.id, true);
+      this.down(e.pointerId, e.clientX - r.left, e.clientY - r.top, Math.max(e.width || 0, e.height || 0)); try { el.setPointerCapture(e.pointerId); } catch { /* the pointer is gone already */ } });
+    el.addEventListener('pointermove', (e) => { const r = el.getBoundingClientRect(); this.move(e.pointerId, e.clientX - r.left, e.clientY - r.top); });
+    const up = (e: PointerEvent): void => this.up(e.pointerId, e.type === 'pointercancel'); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
+    window.addEventListener('keydown', (e) => { if (e.repeat) return; this.onTouch(); this.keys.add(e.code); if (e.code === 'Space' || e.code === 'Enter') this.onKeyAct(this.count === 2 ? 'truck' : this.lead, true); if (e.code === 'KeyE') this.onKeyAct(this.count === 2 ? 'unicorn' : this.lead, true); });
+    window.addEventListener('keyup', (e) => { this.keys.delete(e.code); if (e.code === 'Space' || e.code === 'Enter') this.onKeyAct(this.count === 2 ? 'truck' : this.lead, false); if (e.code === 'KeyE') this.onKeyAct(this.count === 2 ? 'unicorn' : this.lead, false); });
+    window.addEventListener('blur', () => this.clear());
+  }
+  /** Whose finger is this? */
+  owner(x: number, y = -1): Who {
+    if (this.count === 1) return this.lead; const mine: Who = x < this.cam.width / 2 ? 'unicorn' : 'truck', friend = other(mine);
+    // Two hands in one half: the second one, put down right on the friend, is the friend's.
+    if (y >= 0 && this.active(mine) && !this.touching(friend)) { const h = this.heroes[friend]; this.cam.toScreen(h.pos.x, h.pos.y + 1, h.pos.z, s); if (Math.hypot(s.x - x, s.y - y) < 78) return friend; }
+    return mine;
+  }
+  private active(who: Who): boolean { for (let i = 0; i < this.fingers.length; i++) if (this.fingers[i]!.who === who && !this.fingers[i]!.rest) return true; return false; }
+  /** Every finger up (menu, background, change of players). */
+  clear(): void { this.fingers.length = 0; this.keys.clear(); }
+  /**
+   * While a hero works on something (a bolt, a rope), any gesture of its child
+   * counts as work instead of steering. Returns a function that ends it. Also
+   * lock the hero with hold().
+   */
+  startWork(who: Who, fn: WorkFn): () => void { this.work.set(who, fn); return () => { if (this.work.get(who) === fn) this.work.delete(who); }; }
+  working(who: Who): boolean { return this.work.has(who); }
+  touching(who: Who): boolean { for (let i = 0; i < this.fingers.length; i++) if (this.fingers[i]!.who === who) return true; return false; }
+  down(id: number, x: number, y: number, size = 0): void {
+    this.up(id, true); if (this.fingers.length > 9) return; const who = this.owner(x, y), palm = size > PALM;
+    if (!palm) for (let i = 0; i < this.fingers.length; i++) { const f = this.fingers[i]!; if (f.who === who) { f.rest = true; f.rx = f.x; f.ry = f.y; } }
+    this.fingers.push({ id, x, y, sx: x, sy: y, t: 0, far: 0, who, quiet: 0, rest: palm, rx: x, ry: y }); if (palm) return; this.heroes[who].idle = 0;
+    this.cam.release(); this.calm = 0; const w = this.work.get(who); if (w) w(0.34, 'tap');
+  }
+  move(id: number, x: number, y: number): void {
+    for (const f of this.fingers) if (f.id === id) { const d = Math.hypot(x - f.x, y - f.y); f.x = x; f.y = y; f.far = Math.max(f.far, Math.hypot(x - f.sx, y - f.sy)); if (d > 0.7) f.quiet = 0; if (f.rest) { if (Math.hypot(x - f.rx, y - f.ry) < WAKE) continue; f.rest = false; f.sx = f.x; f.sy = f.y; for (const o of this.fingers) if (o !== f && o.who === f.who && !o.rest) { o.rest = true; o.rx = o.x; o.ry = o.y; } } const w = this.work.get(f.who); if (w && d > 0.5) w(d / 210, 'swipe'); }
+  }
+  up(id: number, lost: boolean): void {
+    for (let i = 0; i < this.fingers.length; i++) { const f = this.fingers[i]!; if (f.id !== id) continue; this.fingers.splice(i, 1); if (!lost && !f.rest && f.t < 0.36 && f.far < 22 && this.on && !this.work.has(f.who)) this.onTap(f.who, f.x, f.y); return; }
+  }
+  /** Seconds since the last finger steered. */
+  calm = 0;
+  /** Who has already found out that a finger leads the way. */
+  readonly used: Record<Who, boolean> = { truck: false, unicorn: false };
+  update(dt: number): void {
+    this.calm += dt; if (!this.on) return;
+    for (let i = 0; i < this.fingers.length; i++) {
+      const f = this.fingers[i]!, own = this.heroes[f.who], h = this.count === 1 && own.mount ? own.mount : own; f.t += dt; f.quiet += dt; if (f.quiet > LOST) { f.rest = true; f.rx = f.x; f.ry = f.y; } if (f.rest) continue; this.calm = 0; this.used[f.who] = true; own.idle = h.idle = 0;
+      const w = this.work.get(f.who); if (w) { if (f.t > 0.25) w(dt * 0.9, 'hold'); continue; }
+      if (f.t < 0.1) continue;
+      // Towards the finger. With two players a drag also reaches past the middle of the screen.
+      const boost = this.count === 2 ? 2 : 0.25; if (!this.cam.toGround(f.x + (f.x - f.sx) * boost, f.y + (f.y - f.sy) * boost, h.pos.y + 0.5, g)) continue;
+      const dx = g.x - h.pos.x, dz = g.z - h.pos.z, d = Math.hypot(dx, dz); this.onLead(f.who, d > 9 ? h.pos.x + (dx / d) * 9 : g.x, d > 9 ? h.pos.z + (dz / d) * 9 : g.z); if (d < 0.75) { h.steer(dx, dz, 0); continue; }
+      h.steer(dx, dz, Math.min(1, 0.3 + (d - 0.75) / 3.2));
+    }
+    if (this.keys.size) { this.key(this.count === 2 ? 'truck' : this.lead, 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'); this.key(this.count === 2 ? 'unicorn' : this.lead, 'KeyA', 'KeyD', 'KeyW', 'KeyS'); }
+  }
+  private key(who: Who, l: string, r: string, u: string, d: string): void {
+    const x = (this.keys.has(r) ? 1 : 0) - (this.keys.has(l) ? 1 : 0), z = (this.keys.has(d) ? 1 : 0) - (this.keys.has(u) ? 1 : 0);
+    if (x || z) { this.heroes[who].idle = 0; const w = this.work.get(who); if (w) w(0.02, 'hold'); else this.heroes[who].steer(x, z, 1); }
+  }
+}
