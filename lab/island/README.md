@@ -15,6 +15,8 @@ Road Home as five small 3D isles and a ferry between them. Nothing here is used 
 | `node tests/keep.mjs [webkit]` | saves: a new island is saved again, the clock and the evening survive a reload, bedtime, slides that begin on a button, the three-second hold |
 | `node tests/two.mjs [webkit]` | two players: nobody is taken into a workshop, out of it or onto the ferry by the other |
 | `node tests/journey.mjs truck\|unicorn\|two home snow ... [--out dir]` | real time, real touches, from the title: into a workshop, make, wear it, onto the ferry, the next isle |
+| `node tests/snow.mjs [webkit]` | every toy of the snow isle, how they work on each other, and that all of it is there tomorrow |
+| `node tests/snow-play.mjs truck\|unicorn\|two [844x390] [dir]` | its first minutes in real time with real touches: landing, a snow friend, the ice, the sled |
 | `node tests/budget.mjs [isle ...]` | the heaviest pictures of every isle at every stage, both heroes in full dress |
 | `node tests/smoke.mjs`, `toys.mjs`, `reach.mjs`, `touch.mjs`, `mash.mjs` | the seaside in depth |
 | `node tests/play.mjs truck\|unicorn\|two` | real time, real touches, from the title; nobody is placed |
@@ -81,6 +83,7 @@ Buildings (`world/buildings.ts`): `hall(wall, roof, trim)` and `barn(wall, roof)
 const shed = kit.building('garage', hall(0xcfe8fb, 0xffc94d, PAL.coral), { x, z, yaw: 0.1 });
 is.door({ id: 'garage', ...shed.front, icon: 'hammer', color: PAL.coral });
 is.bench.at(is.doors.get('garage')!, 'truck-garage');   // that is all: any project of src/bench by its id
+is.bench.at(door, ['boat-yard', 'jeweller']);            // a list: the room opens with pictures to choose from
 ```
 
 Roll in or tap. A door with a workshop takes **both** heroes in (the friend follows, or comes by bubble when it is far away; one who sits in a boat stays there). With two players the other child is asked first, see "Two children". Then the buttons go, the camera comes closer, a soft sheet closes and the bench opens over it. The isle stands still and is not drawn meanwhile. Afterwards both stand side by side in front of the door, facing away, and the door takes neither in again before they went away and let go.
@@ -264,6 +267,27 @@ Shapes: `ball`, `barrel` (long along x), `wobble`, `float` (stays upright). `sin
 - A sound you define is forgotten when the isle closes, so define it inside your toy, never at module level.
 - `is.events.on(name, fn)` (returns a function that stops it) and `emit`: painted, woke, sand, bump, splash, dressed, wish, dusk, players, hello, castle, planted, ink, door, look, worked, bloom, made, landing, bed, and at the seaside bridge:mended, bridge:piece, boat:ride. Add your own by declaration merging (see `life/made.ts`).
 - `is.tasks.after(s, fn)`, `tween(s, k => {}, done)`, `await wait(s)`, `await glide(s, k => {})`.
+
+## Learning, inside the play
+
+`src/learn`. Every isle has the learning wishes already: `installLessons` runs once when a world is built and adds them as endless wishes, as often as the grown-ups chose. For your own toy or bench:
+
+```ts
+const n = is.learn.count(who);              // how many, for this child now
+const { letter, word, twin } = is.learn.letter(who);
+const { a, b, total } = is.learn.sum(who);  // also .word .pattern .colour .shape .shapes
+is.learn.note('count', who, clean);         // it went well, or with help: the next one adapts, unseen
+```
+
+Text and dots become pictures in `labels.ts` (Andika, lowercase); `job.ts` is anything of the kind "bring these things to those places" and `asks.ts` shows six of them. `node tests/learn.mjs` plays all of them on every isle.
+
+## For grown-ups
+
+`src/shell`: settings (`is.settings.all`, `is.settings.names`, saved globally), their page behind a hold of three seconds, the evening limit, the music box, the sign that sound still sleeps. Names live only there. The link to the first game appears when the page is built with `VITE_CLASSIC=../classic/` or has `<meta name="classic" content="classic/">`. `node tests/shell.mjs` goes through it with real fingers.
+
+## Home
+
+`garden.ts` (soil, plants that also grow while they are away), `hands.ts` (carry, hug, give), `pets.ts`, `treehouse.ts` (a storey for each isle that has grown), `lawn.ts` (everything from `is.made`, to carry and set going), `gifts.ts` (window boxes, lanterns, feasts), `welcome.ts` (the first ten seconds), `life/lullaby.ts` (stars at bedtime). All loose things there are drawn by `pool.ts` in one call: `poolOf(is).slot(corners)`, then `wear(shape)` and `put(...)`.
 
 ## Travel
 

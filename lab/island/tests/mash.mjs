@@ -19,7 +19,7 @@ for (const [count, seed] of [[2, 3], [1, 4], [2, 5]]) {
     // They may have mashed their way onto the ferry: then the trip ends first, back where it began.
     let away = 0; for (; away < 400 && I.trip.phase !== 'home'; away++) { if (I.trip.phase === 'map') I.pick(null); I.step(0.1); } if (away) I.step(4);
     // Or into a workshop: the arrow leads out again.
-    if (I.app.shop.busy) { I.step(4); I.app.shop.bench?.leave(); for (let k = 0; k < 100 && I.app.shop.busy; k++) I.step(0.1); I.step(4); }
+    if (I.app.shop.busy) { I.step(4); if (I.app.shop.bench) I.app.shop.bench.leave(); else for (const t of ['pointerdown', 'pointerup']) document.querySelector('.bn-exit')?.dispatchEvent(new PointerEvent(t, { pointerId: 5, bubbles: true })); for (let k = 0; k < 100 && I.app.shop.busy; k++) I.step(0.1); I.step(4); }
     // Afterwards each hero still goes where it is told.
     const free = {}; for (const w of ['truck', 'unicorn']) { const h = is.heroes[w], x = h.pos.x, z = h.pos.z, busy = h.busy; let far = 0; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { for (let k = 0; k < 90; k++) { h.idle = 0; h.steer(dx, dz, 1); I.step(1 / 60); far = Math.max(far, Math.hypot(h.pos.x - x, h.pos.z - z)); } } free[w] = [busy, +far.toFixed(1), +is.heroes[w].rig.root.scale.x.toFixed(2)]; }
     return { odd: odd.slice(0, 3), free, worst: +worst.toFixed(1), seen: Object.keys(seen), broken: I.broken, toys: JSON.stringify(I.toys).slice(0, 900) };

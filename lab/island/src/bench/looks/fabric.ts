@@ -16,6 +16,7 @@ import {
   type Matrix4,
 } from 'three';
 import { shared } from '../../render/toy.ts';
+import { ownLayer, ownStack, type Own } from './own.ts';
 
 export const FABRICS = ['felt', 'velvet', 'knit', 'sparkle', 'silk', 'denim', 'fur'] as const;
 export type FabricId = (typeof FABRICS)[number];
@@ -24,7 +25,7 @@ export type PrintId = (typeof PRINTS)[number];
 export const FUR_SHELLS = 6;
 
 const HEAD = `
-varying vec4 vCloth; varying vec4 vPrint; varying float vShell; uniform float uTime; uniform vec3 uSky;
+varying vec4 vCloth; varying vec4 vPrint; varying float vShell; uniform float uTime; uniform vec3 uSky; uniform sampler2DArray uOwn;
 float clHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float clNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(clHash(i), clHash(i + vec2(1.0, 0.0)), f.x), mix(clHash(i + vec2(0.0, 1.0)), clHash(i + vec2(1.0, 1.0)), f.x), f.y); }
 float clEdge(float v){ float w = fwidth(v) + 1e-4; return smoothstep(-w, w, v); }
@@ -48,7 +49,7 @@ float clWeave(float f, vec2 u, out float keep){
   return 0.0;
 }`;
 const COLOR = `#include <color_fragment>
-float fab = floor(vCloth.w + 0.5); vec2 cu = vCloth.xy; if (vPrint.w > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, vPrint.rgb, clPrint(vPrint.w, cu));
+float fab = floor(vCloth.w + 0.5); vec2 cu = vCloth.xy; vec3 own16 = texture(uOwn, vec3(cu * 1.35, max(0.0, floor(vPrint.w - 8.5)))).rgb; if (vPrint.w > 8.5) diffuseColor.rgb = pow(own16, vec3(2.2)); else if (vPrint.w > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, vPrint.rgb, clPrint(vPrint.w, cu));
 float weaveK; float weave = clWeave(fab, cu, weaveK);
 #ifdef CLOTH_FUR
 { vec2 k = cu * 34.0; float h = clHash(floor(k)); float tuft = 1.0 - length(fract(k) - 0.5) * 1.5; if (vShell > 0.01 && (tuft * (0.45 + 0.55 * h) < vShell * 0.72)) discard; diffuseColor.rgb *= 0.62 + 0.5 * vShell + 0.1 * h; }
@@ -91,6 +92,7 @@ export class FabricMats {
       s.uniforms.uTime = shared.uTime;
       s.uniforms.uSky = shared.uSky;
       s.uniforms.uLag = this.lag;
+      s.uniforms.uOwn = ownStack;
       s.vertexShader = s.vertexShader
         .replace(
           '#include <common>',
@@ -130,7 +132,10 @@ export interface Dyed {
   hex: number;
   print?: PrintId;
   hex2?: number;
+  /** Cloth the children made: it brings its own colours. */ own?: Own | null;
 }
+/** Print numbers from here on are layers of own cloth. */
+const OWN = PRINTS.length;
 const col = new Color(),
   p = new Vector3(),
   nn = new Vector3();
@@ -152,7 +157,7 @@ export class ClothBuilder {
     col.setHex(d.hex);
     const a = [col.r, col.g, col.b];
     col.setHex(d.hex2 ?? 0xfff6e4);
-    return [...a, col.r, col.g, col.b, Math.max(0, PRINTS.indexOf(d.print ?? 'plain')), FABRICS.indexOf(d.fabric)];
+    return [...a, col.r, col.g, col.b, d.own ? OWN + ownLayer(d.own) : Math.max(0, PRINTS.indexOf(d.print ?? 'plain')), FABRICS.indexOf(d.fabric)];
   }
   /** A sheet: `at(i, j)` with i 0..nu, j 0..nv fills position; `lay` gives cloth measure [u, v], looseness, and the picture place (0..1, for stamps). */
   sheet(
@@ -241,6 +246,21 @@ export class ClothBuilder {
     else for (let i = 0; i < P.count; i++) this.idx.push(base + i);
     return this;
   }
+  /** A stiff model with colours of its own (jewels), worn on the cloth so that it costs no draw call. */
+  model(g: BufferGeometry): this {
+    const base = this.pos.length / 3, P = g.getAttribute('position'), N = g.getAttribute('normal'), C = g.getAttribute('color'), I = g.getIndex()!;
+    for (let i = 0; i < P.count; i++) {
+      this.pos.push(P.getX(i), P.getY(i), P.getZ(i));
+      this.nor.push(N.getX(i), N.getY(i), N.getZ(i));
+      this.colr.push(C.getX(i), C.getY(i), C.getZ(i));
+      this.cloth.push(0, 0, 0, 4); // silk: it shines
+      this.prt.push(0, 0, 0, 0);
+      this.uv.push(-1, -1);
+    }
+    for (let i = 0; i < I.count; i++) this.idx.push(base + I.getX(i));
+    g.dispose();
+    return this;
+  }
   build(shells = 1): InstancedBufferGeometry {
     const g = new InstancedBufferGeometry();
     g.instanceCount = shells;
@@ -261,4 +281,15 @@ export class ClothBuilder {
     g.computeBoundingSphere();
     return g;
   }
+}
+/** Another colour for cloth that is already sewn: the samples on the tray follow what was chosen. */
+export function retint(g: BufferGeometry, hex: number, hex2?: number): void {
+  const c = g.getAttribute('color') as BufferAttribute, q = g.getAttribute('print') as BufferAttribute;
+  col.setHex(hex);
+  for (let i = 0; i < c.count; i++) c.setXYZ(i, col.r, col.g, col.b);
+  c.needsUpdate = true;
+  if (hex2 === undefined) return;
+  col.setHex(hex2);
+  for (let i = 0; i < q.count; i++) q.setXYZW(i, col.r, col.g, col.b, q.getW(i));
+  q.needsUpdate = true;
 }

@@ -2,11 +2,12 @@
  * The end of the day. When the lanterns are up, a bed appears over the house at home (on the other
  * isles: over the ferry, which leads there). Nobody has to go: everybody may stay up as long as they
  * like. Whoever touches it brings both to bed: he rolls into his garage, she goes into her tower, the
- * windows stay warm, and the picture rests. A big calm sun waits for the morning and never presses
+ * windows stay warm, a few stars want to be touched (lullaby.ts), and the picture rests. A big calm sun waits for the morning and never presses
  * itself, so this is also a good moment to put the phone away.
  */
 import type { Who } from '../core/types.ts';
 import type { InstallToy } from '../island.ts';
+import { Lullaby } from './lullaby.ts';
 import { addIcon } from '../ui/icons.ts';
 
 declare module '../core/events.ts' {
@@ -29,13 +30,15 @@ const BEDS: Readonly<Record<Who, string>> = { truck: 'garage', unicorn: 'tower' 
 export const installBedtime: InstallToy = (is) => {
   const home = is.id === 'home';
   let evening = 0, offered = false, asleep = false, dream = 0;
-  let sun: (() => void) | null = null;
+  let sun: (() => void) | null = null, song: Lullaby | null = null;
 
   const garage = is.doors.get(BEDS.truck), tower = is.doors.get(BEDS.unicorn);
 
   const morning = (): void => {
     sun = null;
     asleep = false;
+    song?.close();
+    song = null;
     is.sound.play('chime');
     is.day.to(0, is.reduced ? 3 : 6);
     is.session.play = 0;
@@ -51,6 +54,8 @@ export const installBedtime: InstallToy = (is) => {
       is.input.on = !is.ui.paused;
     });
   };
+
+  const wake = (): void => { if (asleep && !sun) sun = is.ui.offer('sun', 'good morning', morning); };
 
   const goToBed = (): void => {
     if (asleep || is.doors.busy || !garage || !tower) return;
@@ -68,7 +73,11 @@ export const installBedtime: InstallToy = (is) => {
       dream = 1.4;
       is.sound.play('chime', { gain: 0.6, pitch: 0.75 });
       is.events.emit('bed', { on: true });
-      is.tasks.after(3.4, () => { sun = is.ui.offer('sun', 'good morning', morning); });
+      // Higher up now, so that there is a sky for the stars.
+      is.camera.shot = { x: house!.x, y: 5.6, z: house!.z + 2.5, dist: 25, pitch: 0.1, yaw: 0 };
+      is.tasks.after(2.4, () => { song = new Lullaby(is, wake); });
+      // Whoever does not care for stars can get up all the same.
+      is.tasks.after(12, wake);
     }));
   };
 
@@ -99,7 +108,7 @@ export const installBedtime: InstallToy = (is) => {
     if (!e.on && offered && !asleep) is.wishes.drop('bed');
     offered = false;
   });
-  is.onLeave(() => sun?.());
+  is.onLeave(() => { sun?.(); song?.close(); });
 
   return {
     id: 'bedtime',
@@ -107,6 +116,7 @@ export const installBedtime: InstallToy = (is) => {
       if (is.day.night > 0.6 && !asleep) evening += dt;
       if (!offered && evening > LATER && !is.camera.staged && (!home || (garage && tower))) offer();
       if (!asleep) return;
+      song?.update(dt);
       // Somebody dreams: now and then a little star over a roof.
       dream -= dt;
       if (dream > 0) return;
@@ -114,6 +124,6 @@ export const installBedtime: InstallToy = (is) => {
       const p = is.rng.next() < 0.5 ? is.def.places.garage! : is.def.places.tower!;
       is.fx.burst('star', p.x, is.ground.height(p.x, p.z) + 5.6, p.z, { n: 2, color: [0xffe9b0, 0xc9b6ff], size: 0.24, out: 0.4, up: 0.9, fall: -0.03, life: 2.6 });
     },
-    state: () => ({ evening: +evening.toFixed(1), offered, asleep, sun: sun !== null }),
+    state: () => ({ evening: +evening.toFixed(1), offered, asleep, sun: sun !== null, song: song?.state() ?? null }),
   };
 };

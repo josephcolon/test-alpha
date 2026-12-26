@@ -22,6 +22,7 @@ const g = { x: 0, z: 0 }, s = { x: 0, y: 0, z: 0 };
 export class Input {
   private readonly fingers: Finger[] = []; private readonly keys = new Set<string>(); private readonly work = new Map<Who, WorkFn>();
   private readonly cam: CameraRig; private heroes: Record<Who, Character> | null = null;
+  /** Whose half of the screen is the left one (a setting for grown-ups). */ left: Who = 'unicorn';
   count: 1 | 2 = 1; lead: Who = 'truck'; on = false;
   onTap: (who: Who, x: number, y: number) => void = () => {}; /** Where a finger leads its hero, every step (for the ring on the ground). */ onLead: (who: Who, x: number, z: number) => void = () => {}; onTouch: () => void = () => {}; onKeyAct: (who: Who, down: boolean) => void = () => {};
   /** The heroes of the isle that is open; null while they sail, and then no finger leads anybody. */
@@ -39,7 +40,7 @@ export class Input {
   }
   /** Whose finger is this? */
   owner(x: number, y = -1): Who {
-    if (this.count === 1) return this.lead; const mine: Who = x < this.cam.width / 2 ? 'unicorn' : 'truck', friend = other(mine);
+    if (this.count === 1) return this.lead; const mine: Who = x < this.cam.width / 2 ? this.left : other(this.left), friend = other(mine);
     // Two hands in one half: the second one, put down right on the friend, is the friend's.
     if (y >= 0 && this.active(mine) && !this.touching(friend)) { const h = this.heroes?.[friend]; if (!h) return mine; this.cam.toScreen(h.pos.x, h.pos.y + 1, h.pos.z, s); if (Math.hypot(s.x - x, s.y - y) < 78) return friend; }
     return mine;

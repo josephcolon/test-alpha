@@ -7,6 +7,7 @@ import { Euler, Matrix4, Quaternion, SphereGeometry, Vector3 } from 'three';
 import { clamp, clamp01, lerp, smoothstep } from '../../core/math.ts';
 import { shapeBadge, tubeAlong, SHAPE_IDS, type ShapeId } from '../shapes.ts';
 import { ClothBuilder, FABRICS, PRINTS, type Dyed, type FabricId, type PrintId } from './fabric.ts';
+import { readOwn, type Own } from './own.ts';
 
 export const GARMENTS = ['cape', 'dress', 'saddle', 'tutu', 'coat'] as const;
 export type GarmentKind = (typeof GARMENTS)[number];
@@ -33,12 +34,14 @@ export interface Garment {
   trim: TrimId | null;
   trimHex: number;
   sewn: Sewn[];
+  /** Cut from cloth the children made. */ own?: Own | null;
 }
 export interface Extra {
   fabric: FabricId;
   hex: number;
   print: PrintId;
   hex2: number;
+  own?: Own | null;
 }
 export const COLLARS = ['ruff', 'bow', 'scarf'] as const;
 export type CollarId = (typeof COLLARS)[number];
@@ -316,7 +319,7 @@ export function addTrim(b: ClothBuilder, g: Garment, t0 = 0, t1 = 1): void {
     }
   }
 }
-const dyed = (g: Extra): Dyed => ({ fabric: g.fabric, hex: g.hex, print: g.print, hex2: g.hex2 });
+const dyed = (g: Extra): Dyed => ({ fabric: g.own ? g.own.fabric : g.fabric, hex: g.hex, print: g.print, hex2: g.hex2, own: g.own });
 /** The whole garment. `trim` false leaves the trim out (the bench sews it on separately). */
 export function buildGarment(b: ClothBuilder, g: Garment, trim = true, small = false): void {
   const c = CUTS[g.kind],
@@ -457,19 +460,21 @@ export function buildWarmer(b: ClothBuilder, e: Extra): void {
       o.set(Math.cos(a) * r, y, Math.sin(a) * r);
     },
     (u, v) => [u * 1.3, v * 0.42, 0],
-    { ...dyed(e), fabric: e.fabric },
+    dyed(e),
   );
 }
 const oneOf = <T extends string>(list: readonly T[], x: unknown, d: T): T => (list.includes(x as T) ? (x as T) : d),
   num = (x: unknown, d: number): number => (typeof x === 'number' && Number.isFinite(x) ? x : d);
 export function readExtra(d: unknown): Extra | null {
   if (!d || typeof d !== 'object') return null;
-  const x = d as Partial<Extra>;
+  const x = d as Partial<Extra>,
+    own = readOwn(x.own);
   return {
     fabric: oneOf(FABRICS, x.fabric, 'felt'),
     hex: num(x.hex, 0xff9fc4),
     print: oneOf(PRINTS, x.print, 'plain'),
     hex2: num(x.hex2, 0xfff6e4),
+    ...(own ? { own } : {}),
   };
 }
 export function readGarment(d: unknown): Garment | null {

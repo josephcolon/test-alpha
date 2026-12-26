@@ -16,6 +16,26 @@ export const PLACES = {
   lantern: { x: 8.4, z: 6.8 },
 } as const;
 
+/** In the garden: how high its soil lies, the cart of seeds, and where the little cloud sleeps. */
+export const GARDEN = {
+  level: 1.32,
+  cart: { x: -5, z: 3.4 },
+  cloud: { x: -10.4, z: 3 },
+} as const;
+
+/** Where made things stand: the shelf, and free places on the grass before it. */
+export const LAWN = {
+  shelf: { x: 18.2, z: -4 },
+  spots: [{ x: 15.4, z: -2.6 }, { x: 18.2, z: -0.6 }, { x: 13.6, z: -0.6 }, { x: 21, z: -1.8 }, { x: 16, z: 0.8 }, { x: 15.2, z: -5 }, { x: 21.2, z: -4.6 }, { x: 19.6, z: 1.8 }],
+} as const;
+
+/** The nest, and where the eggs lie: the first in the flowers, the others where the ferry brings them. */
+export const NEST = {
+  x: 12.4,
+  z: 7.6,
+  eggs: [{ x: 5.4, z: 9.6 }, { x: 19.4, z: 8.2 }, { x: 20.8, z: 7.2 }, { x: 18.2, z: 9.2 }, { x: 21, z: 4 }],
+} as const;
+
 export const ROADS: readonly Road[] = [
   [[22, 5], [16, 4], [9, 2], [1, 1.4], [-6.5, 1], [-13, 1.2], [-20, -1]],
   [[0, -3.6], [1, 1.4]],

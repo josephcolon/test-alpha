@@ -14,7 +14,8 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 .act.on.down{transform:translateY(5px) scale(.95);transition-duration:.08s}
 .act::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 0 0 7px var(--c)}
 .act.truck{right:calc(max(18px,var(--r)) + 4px);--c:#ffc94d}.act.unicorn{right:calc(max(18px,var(--r)) + 4px);--c:#ffa9ca}
-.two .act.unicorn{right:auto;left:calc(max(18px,var(--l)) + 4px)}
+.two .act.unicorn,.two.swapped .act.truck{right:auto;left:calc(max(18px,var(--l)) + 4px)}
+.two.swapped .act.unicorn{left:auto;right:calc(max(18px,var(--r)) + 4px)}
 #ui .swap{position:absolute;left:calc(max(16px,var(--l)) + 2px);bottom:calc(max(18px,var(--b)) + 4px);width:78px;height:78px;border-radius:50%;background:var(--paper);box-shadow:0 6px 0 rgba(74,64,96,.12),0 10px 22px rgba(74,64,96,.16);overflow:hidden;opacity:0;visibility:hidden;transition:opacity .3s,transform .12s}
 .playing:not(.two) .swap{opacity:1!important;visibility:visible!important}
 .swap.down{transform:scale(.93)}.swap .face{width:92%;height:92%}
@@ -69,7 +70,7 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 .hand.unicorn i{box-shadow:0 0 0 5px rgba(255,159,196,.8)}
 .hand svg{width:54px;height:54px;}
 .hand span{position:absolute;left:0;top:0;width:54px;height:54px;animation:lead 2.8s ease-in-out infinite}
-@keyframes lead{0%{transform:translate(0,10px) scale(1.08);opacity:0}14%{transform:translate(0,0) scale(1);opacity:1}24%{transform:translate(0,0) scale(.92);opacity:1}70%{transform:translate(84px,16px) scale(.92);opacity:1}84%{transform:translate(84px,16px) scale(1.06);opacity:1}100%{transform:translate(84px,10px) scale(1.08);opacity:0}}
+@keyframes lead{0%{transform:translate(0,10px) scale(1.08);opacity:0}14%{transform:translate(0,0) scale(1);opacity:1}24%{transform:translate(0,0) scale(.92);opacity:1}70%{transform:translate(var(--hx,84px),var(--hy,16px)) scale(.92);opacity:1}84%{transform:translate(var(--hx,84px),var(--hy,16px)) scale(1.06);opacity:1}100%{transform:translate(var(--hx,84px),var(--hy,16px)) scale(1.06);opacity:0}}
 @media (prefers-reduced-motion:reduce){.hand span{animation-duration:6s}}
 
 /* A wish beyond the edge of the picture: a smaller bubble with an arrow that points the way. */
@@ -85,6 +86,8 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 #ui .invite svg{width:58px;height:58px;pointer-events:none}
 .invite.truck{right:calc(max(18px,var(--r)) + 5px);--c:#ffc94d}
 .invite.unicorn{left:calc(max(18px,var(--l)) + 5px);--c:#ffa9ca}
+.swapped .invite.truck{right:auto;left:calc(max(18px,var(--l)) + 5px)}
+.swapped .invite.unicorn{left:auto;right:calc(max(18px,var(--r)) + 5px)}
 .sailing .invite{display:none!important}
 @keyframes invite{50%{transform:scale(1.07)}}
 @media (prefers-reduced-motion:reduce){.bubble.far i::after,#ui .invite{animation:none}}
@@ -93,3 +96,13 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 #ui .offer{position:absolute;left:50%;bottom:max(26px,calc(var(--b) + 12px));width:112px;height:112px;margin-left:-56px;border-radius:50%;background:var(--paper);box-shadow:0 12px 30px rgba(74,64,96,.3);animation:dawn 1.6s ease-in-out both}
 #ui .offer svg{width:78px;height:78px;pointer-events:none}
 @keyframes dawn{from{opacity:0;transform:translateY(16px)}}
+/* Stars over the sleeping house (life/lullaby.ts). */
+#ui .lullaby{position:absolute;left:50%;top:max(10px,env(safe-area-inset-top));width:min(66%,560px);height:44%;transform:translateX(-50%);pointer-events:none}
+#ui .lullaby .line{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#ui .lullaby polyline{fill:none;stroke:#ffe9b0;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;opacity:.65}
+#ui .lullaby button{position:absolute;width:72px;height:72px;margin:-36px 0 0 -36px;padding:0;border:0;background:none;pointer-events:auto;touch-action:none;animation:dawn 1.6s ease-in-out both}
+#ui .lullaby button svg{width:40px;height:40px;margin:16px;fill:#fff;opacity:.72;pointer-events:none;transition:transform .5s ease-in-out,opacity .5s ease-in-out}
+#ui .lullaby button.lit svg{fill:#ffe28a;opacity:1;transform:scale(1.25)}
+#ui .lullaby button.sung svg{animation:sung .6s ease-in-out}
+#ui .lullaby.whole polyline{opacity:1}
+@keyframes sung{50%{transform:scale(1.7)}}

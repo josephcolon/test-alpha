@@ -15,8 +15,9 @@ import {
 } from 'three';
 import { PAL } from '../render/palette.ts';
 import { Builder, toyMat } from '../render/toy.ts';
+import { MORE_ROOMS } from './moreRooms.ts';
 import { prism, tubeThrough } from './shapes.ts';
-import type { Half } from './types.ts';
+import type { Half, RoomId } from './types.ts';
 
 export interface Room {
   root: Group;
@@ -32,7 +33,7 @@ export interface Room {
 const HALF = Math.PI / 2;
 
 /** Bunting between two points, hanging a little. */
-function bunting(b: Builder, x0: number, x1: number, y: number, z: number, n: number): void {
+export function bunting(b: Builder, x0: number, x1: number, y: number, z: number, n: number): void {
   const cols = [PAL.coral, PAL.sun, PAL.mint, PAL.sky, PAL.pink, PAL.lilac],
     sag = (u: number): number => y - Math.sin(u * Math.PI) * 0.34;
   b.add(
@@ -59,7 +60,7 @@ function bunting(b: Builder, x0: number, x1: number, y: number, z: number, n: nu
     });
   }
 }
-function windowTo(b: Builder, x: number, y: number, z: number, w: number, h: number, sky: number, hill: number): void {
+export function windowTo(b: Builder, x: number, y: number, z: number, w: number, h: number, sky: number, hill: number): void {
   b.box(w + 0.24, h + 0.24, 0.12, 0.1, PAL.cream, { at: [x, y, z], seg: 2 }).box(w, h, 0.1, 0.06, sky, {
     at: [x, y, z + 0.035],
   });
@@ -77,7 +78,7 @@ function windowTo(b: Builder, x: number, y: number, z: number, w: number, h: num
     .box(w, 0.06, 0.1, 0.03, PAL.cream, { at: [x, y, z + 0.06] })
     .box(w + 0.44, 0.1, 0.26, 0.05, PAL.wood, { at: [x, y - h / 2 - 0.14, z + 0.1] });
 }
-const lamp = (b: Builder, x: number, y: number, z: number, c: number): void => {
+export const lamp = (b: Builder, x: number, y: number, z: number, c: number): void => {
   b.tube(0.012, 0.012, 1.4, PAL.ink, { at: [x, y + 0.8, z], seg: 5 })
     .lathe(
       [
@@ -91,7 +92,7 @@ const lamp = (b: Builder, x: number, y: number, z: number, c: number): void => {
     )
     .ball(0.13, 0xfff2c0, { at: [x, y - 0.06, z], seg: 12, pat: 'glow', color2: 0xffe6a0 });
 };
-const jar = (b: Builder, x: number, y: number, z: number, c: number, k = 1): void => {
+export const jar = (b: Builder, x: number, y: number, z: number, c: number, k = 1): void => {
   b.tube(0.12 * k, 0.12 * k, 0.22 * k, PAL.cream, { at: [x, y + 0.11 * k, z], seg: 14 })
     .tube(0.125 * k, 0.125 * k, 0.1 * k, c, { at: [x, y + 0.1 * k, z], seg: 14 })
     .tube(0.105 * k, 0.105 * k, 0.03 * k, c, { at: [x, y + 0.225 * k, z], seg: 14 });
@@ -254,10 +255,12 @@ function kitchen(b: Builder): void {
     .tube(1.55, 1.55, 0.13, 0xfff6e4, { at: [0, 0.865, 0], seg: 36, pat: 'checks', color2: 0xffd9d0 })
     .tube(0.2, 0.3, 0.84, PAL.woodDark, { at: [0, 0.42, 0], seg: 14 });
 }
-export function buildRoom(id: 'garage' | 'tower' | 'kitchen'): Room {
+export function buildRoom(id: RoomId): Room {
   const root = new Group(),
     b = new Builder();
-  ({ garage, tower, kitchen })[id](b);
+  const more = MORE_ROOMS[id];
+  if (more) more.build(b);
+  else ({ garage, tower, kitchen })[id as 'garage' | 'tower' | 'kitchen'](b);
   const m = b.mesh(toyMat, false);
   m.renderOrder = -3;
   root.add(m);
@@ -283,18 +286,19 @@ export function buildRoom(id: 'garage' | 'tower' | 'kitchen'): Room {
   }
   mat.dispose();
   const q = new Quaternion();
-  const friend =
-    id === 'garage'
+  const friend = more
+    ? more.friend
+    : id === 'garage'
       ? { x: -0.35, z: -2.62, yaw: 1.05, scale: 0.6 }
       : id === 'tower'
         ? { x: -2.05, z: -0.75, yaw: 0.7, scale: 0.5 }
         : { x: -1.95, z: -0.95, yaw: 0.65, scale: 0.62 };
   return {
     root,
-    back: id === 'garage' ? 0xfff0da : id === 'tower' ? 0xffe4ec : 0xfff0d8,
+    back: more ? more.back : id === 'garage' ? 0xfff0da : id === 'tower' ? 0xffe4ec : 0xfff0d8,
     glow: 0.35,
     friend,
-    aside: id === 'garage' ? [-1.5, 0.5] : [0, 0],
+    aside: more ? more.aside : id === 'garage' ? [-1.5, 0.5] : [0, 0],
     halo(half, at, size, cam, strength = 1, time = 0) {
       const h = halos[half]!,
         mm = h.material as MeshBasicMaterial;

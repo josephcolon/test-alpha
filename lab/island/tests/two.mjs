@@ -75,7 +75,9 @@ ok('a door asks the other child first', r.asking && r.invite && !r.carried && r.
 r = await q.evaluate(() => {
   const el = document.querySelector('.invite'), b = el.getBoundingClientRect(), left = b.left + b.width / 2 < innerWidth / 2;
   el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 9 })); el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 9 }));
-  __island.step(7);
+  __island.step(4);
+  document.querySelector('.bn-choice')?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 9 }));
+  __island.step(3);
   return { left, size: b.width, asking: __island.island.together.asking, inside: __island.island.doors.get('garage').inside, open: __island.app.shop.busy };
 });
 ok('its button is on her side and big, and a tap takes both in', r.left && r.size >= 72 && !r.asking && r.inside && r.open, JSON.stringify(r));

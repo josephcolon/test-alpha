@@ -103,7 +103,7 @@ const v = new Vector3(),
 export function planJobs(b: Pick<Bench, 'vary' | 'order' | 'used' | 'store' | 'level'>): ModuleId[] {
   const kept = b.store['~plan'] as ModuleId[] | undefined;
   if (Array.isArray(kept) && kept.length && kept.every((j) => MODULES.includes(j))) return kept;
-  const room = [4, 4, 5, 5, 6][b.level - 1] ?? 4;
+  const room = [5, 5, 5, 6, 6][b.level - 1] ?? 5;
   const jobs = new Set<ModuleId>(b.vary('big', ['wheels', 'engine', 'plank'] as const));
   // A sawn plank becomes a roof rack, so a roof thing would take it off again.
   jobs.add(jobs.has('plank') ? 'paint' : b.vary('make', ['paint', 'gadget'] as const)[0]!);
@@ -1039,7 +1039,8 @@ export const garage: ProjectDef = {
         paint(b, {
           id: 'paint',
           icon: 'bn:spray',
-          shot: whole,
+          // Nearer than the whole room: small fingers paint what they can see.
+          shot: { ...whole, at: [0, 1.2 + y, 0.05], w: 3.3, h: 2.05 },
           target,
           colors: hues.map((id) => ({ id, hex: hexOf(id) })),
           items: () =>

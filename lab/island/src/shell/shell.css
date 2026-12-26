@@ -1,0 +1,54 @@
+/* What grown-ups see, and the few signs of the shell. Real sizes, because nothing here belongs to a child's play. */
+#ui .hold{pointer-events:auto;display:flex;align-items:center;gap:8px;border-radius:30px;padding:0;color:var(--ink)}
+.hold .dial{position:relative;width:44px;height:44px;display:grid;place-items:center;flex:none}
+#ui .hold .dial svg{width:24px;height:24px;pointer-events:none}
+#ui .hold .dial svg.round{position:absolute;inset:0;width:44px;height:44px;transform:rotate(-90deg)}
+.round circle{fill:none;stroke:rgba(74,64,96,.14);stroke-width:5}
+.round .full{stroke:#8fdcb4;stroke-width:6;stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100}
+.hold em{font-style:normal;font-size:14px;line-height:1.2;text-align:left}
+
+#ui .gate{position:absolute;right:max(12px,var(--r));top:max(12px,var(--t));background:rgba(255,250,240,.88);padding:2px;opacity:0;visibility:hidden;transition:opacity .3s;z-index:3}
+#ui .title.on~.gate{opacity:1;visibility:visible}
+.panel .gate2{position:absolute;right:max(12px,var(--r));top:max(12px,var(--t))}
+#ui .panel .gate2{background:var(--paper);padding:3px 14px 3px 3px}
+.panel:not(.on) .hold{pointer-events:none!important}
+
+.grown{position:absolute;inset:0;z-index:20;display:grid;place-items:center;background:rgba(74,64,96,.42);opacity:0;visibility:hidden;transition:opacity .25s,visibility 0s .25s;pointer-events:auto}
+.grown.on{opacity:1;visibility:visible;transition-delay:0s}
+.sheet{position:relative;display:grid;grid-template-columns:132px 1fr;width:min(760px,calc(100vw - max(16px,var(--l)) - max(16px,var(--r))));height:min(372px,calc(100% - 14px));background:var(--paper);border-radius:28px;box-shadow:0 14px 40px rgba(74,64,96,.3);overflow:hidden}
+.side{display:flex;flex-direction:column;gap:6px;padding:12px 8px;background:#f1eaf7}
+#ui .tab{display:flex;align-items:center;justify-content:flex-start;gap:8px;min-height:48px;flex:1;max-height:62px;padding:0 10px;border-radius:18px;font-size:15px}
+#ui .tab svg{width:26px;height:26px}.tab em{font-style:normal}
+#ui .tab.sel{background:var(--paper);font-weight:700}
+.page{padding:14px 74px 12px 20px;display:flex;flex-direction:column;justify-content:safe center;gap:9px;font-size:15px;min-width:0}
+.page p{margin:2px 0;line-height:1.35;font-size:14px;color:#6d6384}
+#ui .shut{position:absolute;right:12px;top:12px;width:50px;height:50px;border-radius:50%;background:#6cc99a}
+#ui .shut svg{width:30px;height:30px}
+.line{display:flex;align-items:center;gap:12px;min-height:46px}
+.line>span{width:124px;flex:none}
+.opts{display:flex;flex-wrap:wrap;gap:8px;flex:1}
+#ui .opt{pointer-events:auto;min-width:46px;height:44px;padding:0 13px;border-radius:16px;background:#ece4f3;font-size:15px;color:var(--ink);text-decoration:none;display:grid;place-items:center}
+#ui .opt.sel,#ui .letter.sel{background:#8fdcb4;font-weight:700}
+.page input{pointer-events:auto;-webkit-user-select:text;user-select:text;width:100%;max-width:280px;height:44px;border:2px solid #dccfe8;border-radius:16px;background:#fff;color:var(--ink);font:400 17px Andika,sans-serif;padding:0 14px;outline:none}
+.page input:focus{border-color:#8fdcb4}
+/* Thirteen in a row: the one place where buttons are narrower than a thumb, and only grown-ups come here. */
+.letters{display:grid;grid-template-columns:repeat(13,1fr);gap:4px}
+#ui .letter{height:44px;border-radius:12px;background:#ece4f3;font-size:20px;line-height:1}
+#ui .page .hold.wide{background:#ece4f3;padding:0 14px 0 0;height:48px}
+.how b{font-weight:700}
+#ui .share{display:inline-block;width:20px;height:20px;vertical-align:-3px}
+
+/* The day is over: only when a grown-up has set a limit. */
+.rest{position:absolute;inset:0;z-index:15;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#463d63;color:#fff6e4;opacity:0;visibility:hidden;transition:opacity 2.4s ease-in-out,visibility 0s 2.4s;pointer-events:auto;font-size:24px}
+.rest.on{opacity:.96;visibility:visible;transition-delay:0s}
+#ui .rest>svg{width:150px;height:150px}
+.rest p{margin:0 0 14px}
+#ui .rest .hold{background:var(--paper);padding:3px 16px 3px 3px}
+
+/* No sound yet, because the phone wants a touch first. */
+#ui .hush{position:absolute;right:calc(max(12px,var(--r)) + 58px);top:calc(max(12px,var(--t)) + 1px);width:46px;height:46px;border-radius:50%;background:rgba(255,250,240,.82);opacity:0;visibility:hidden;transition:opacity .4s}
+#ui .hush svg{width:28px;height:28px}
+#ui.playing:not(.sailing) .hush.on{opacity:1;visibility:visible}
+
+/* Less motion, by the phone's setting or by the panel. */
+#ui.calm .bubble b,#ui.calm .act.on.hey,#ui.calm .invite,#ui.calm .bubble.far i::after{animation:none}

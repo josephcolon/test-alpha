@@ -24,6 +24,8 @@ import type { Day } from './render/day.ts';
 import type { Fx, Tracks } from './render/fx.ts';
 import type { GroundPaint } from './render/groundpaint.ts';
 import type { Sound } from './sound/sound.ts';
+import type { Learn } from './learn/learn.ts';
+import type { Settings } from './shell/settings.ts';
 import type { Ui } from './ui/ui.ts';
 import type { Door, DoorSpec, Doors } from './world/doors.ts';
 import type { Ground } from './world/ground.ts';
@@ -50,6 +52,8 @@ export interface Island {
   readonly session: Session;
   /** Saved for the whole journey: the heroes, things made, settings. */
   readonly global: Save;
+  /** What the grown-ups have set: names, letters, how much learning, sound. */
+  readonly settings: Settings;
 
   // ---- Lives as long as this isle is open ----
   readonly id: IsleId;
@@ -90,6 +94,8 @@ export interface Island {
   readonly doors: Doors;
   /** A door to drive into, on any building. */
   door(spec: DoorSpec): Door;
+  /** Something to learn that fits this child just now: is.learn.count(who), .letter(who), .word(who), .sum(who) ... */
+  readonly learn: Learn;
   /** Workshops: is.bench.at(door, project) puts one behind a door, is.bench.open(project, who, door) goes in. */
   readonly bench: IsleBench;
   /** What the heroes wear from the workshops. */

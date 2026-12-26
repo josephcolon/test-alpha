@@ -42,6 +42,8 @@ export interface BenchHost {
   /** Drafts and "what was drawn lately" live here. */
   save: { get<T>(key: string, fallback: T): T; set(key: string, value: unknown): void };
   readonly reduced: boolean;
+  /** Which animals live on the isle outside: they are the customers of the fashion house. */
+  friends?(): string[];
 }
 
 export interface OpenOpts {
@@ -144,6 +146,9 @@ export interface StepDef {
   make(): Step;
 }
 
+/** rooms.ts has the first three, moreRooms.ts the others: these look along -z from the front (camera yaw 0), about 7 wide. */
+export type RoomId = 'garage' | 'tower' | 'kitchen' | 'barn' | 'boathouse' | 'snowshed' | 'hall' | 'den' | 'wool' | 'salon' | 'gems';
+
 /** A project on the bench. */
 export interface Project {
   steps: StepDef[];
@@ -159,12 +164,20 @@ export interface ProjectDef {
   id: string;
   /** Whose trade it is: the other one watches and helps when nobody plays it. */
   who: Who;
-  room: 'garage' | 'tower' | 'kitchen';
+  room: RoomId;
   /** Under which word the made thing is kept in is.made ('truck', 'outfit', 'cake'). Left out: the id. */
   kind?: string;
   /** The result is a look for this hero, who is on the table: it is put on and worn everywhere. */
   wears?: Who;
+  /** The isle where a toy of its own puts the result to use (src/toys/machines): there it is not also shown beside the door. */
+  outside?: string;
   /** Builds the made thing again to stand beside the door, from the result. About 1.2 units wide, feet at y = 0. It may be odd: check it. */
   show?(choices: Record<string, unknown>): Object3D;
+  /** Its picture where a door offers several projects: any model, at its best; it is made as big as it should be. Left out: `show({})`, or the hero who `wears` it. */
+  poster?(host: BenchHost): Object3D;
+  /** Button picture, only used when there is neither `poster` nor `show`. */
+  icon?: string;
+  /** Takes the result out into the world itself, so that somebody wears it (is.looks.set, is.folk.dress). Called once, before the heroes come out. Returns the hero who wears it, if one does. */
+  home?(is: import('../island.ts').Island, result: unknown): Who | null;
   build(b: import('./bench.ts').Bench): Project;
 }

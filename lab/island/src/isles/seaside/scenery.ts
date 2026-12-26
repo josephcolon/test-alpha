@@ -38,7 +38,7 @@ export function buildSeaside(is: BuildSite): SeasideScenery {
   HOUSES.forEach((h, i) => kit.house('house' + i, h));
 
   const G = PLACES.garage, shed = kit.building('garage', hall(0xcfe8fb, 0xffc94d, PAL.coral), { x: G.x, z: G.z });
-  is.bench.at(is.door({ id: 'garage', ...shed.front, icon: 'hammer', color: PAL.coral }), 'truck-garage');
+  is.bench.at(is.door({ id: 'garage', ...shed.front, icon: 'hammer', color: PAL.coral }), ['boat-yard', 'jeweller']);
 
   // The lighthouse waits, grey, across the water.
   const L = PLACES.lighthouse, lm = lighthouseModel(), lh = new Mesh(lm.geometry, bigMat), ly = ground.height(L.x, L.z) - 0.1;

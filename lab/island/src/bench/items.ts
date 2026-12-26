@@ -18,7 +18,9 @@ export const HUES = [
 ] as const;
 export type HueId = (typeof HUES)[number]['id'];
 export const HUE_IDS = HUES.map((h) => h.id) as HueId[];
-export const hexOf = (id: string): number => HUES.find((h) => h.id === id)?.hex ?? 0xffffff;
+/** Also understands colours the children mixed themselves: 'x' and six hex digits. */
+export const hexOf = (id: string): number => HUES.find((h) => h.id === id)?.hex ?? (/^x[0-9a-f]{6}$/.test(id) ? Number.parseInt(id.slice(1), 16) : 0xffffff);
+export const mixedId = (hex: number): string => 'x' + hex.toString(16).padStart(6, '0');
 const tilt = [0.28, -0.22, 0] as const;
 
 /** A glass of paint. */

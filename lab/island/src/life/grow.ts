@@ -43,6 +43,11 @@ export interface EndlessTemplate {
 
 /** Share of a stage's wishes that makes it bloom: most, so nobody has to find the last one. */
 const MOST = 0.6;
+/**
+ * And so many wishes of any kind, the passing ones included, since the last bloom: the first bloom comes soon, the
+ * later ones have more play in between. While hand-made wishes run low the endless templates fill in.
+ */
+const ENOUGH = [4, 7, 10] as const;
 /** Endless wishes open at the same time, and the pause before a new one. */
 const OPEN = 2;
 const PAUSE = 4;
@@ -64,12 +69,19 @@ export class Grow {
   private made = 0;
   /** Seconds until the bloom that is due begins; below 0 when none is. */
   private due = -1;
+  /** Wishes that came true since the last bloom. */
+  private since: number;
 
   constructor(is: Island, def: IsleDef) {
     this.is = is;
     this.def = def;
     this.now = grownIn(is.global, def.id);
-    is.events.on('wish', () => this.count(2.6));
+    const n = Number(is.save.get<unknown>('since', 0));
+    this.since = Number.isFinite(n) && n > 0 ? n : 0;
+    is.events.on('wish', () => {
+      is.save.set('since', ++this.since);
+      this.count(2.6);
+    });
   }
 
   /** How far this isle has grown. */
@@ -117,6 +129,7 @@ export class Grow {
     const all = slotOf(this.is.global);
     all[this.def.id] = this.now;
     this.is.global.set('grow', all);
+    this.is.save.set('since', (this.since = 0));
     const mine = this.parts.filter((p) => p.stage === this.now);
     this.show(mine.map((p) => p.g));
     return true;
@@ -126,7 +139,9 @@ export class Grow {
     const want = this.def.wishes[this.now];
     if (this.now >= 3 || !want?.length || this.due >= 0) return;
     const had = wishesIn(this.is.save), n = want.filter((id) => had.includes(id)).length;
-    if (n >= Math.ceil(want.length * MOST)) this.due = delay;
+    if (n < Math.ceil(want.length * MOST)) return;
+    // At night no passing wishes come, and an isle without templates has none: then the hand-made ones are enough.
+    if (this.since >= ENOUGH[this.now as 0 | 1 | 2] || !this.templates.length || this.is.day.night > 0.5) this.due = delay;
   }
 
   private build(g: Growth, again: boolean): Object3D[] {
@@ -185,10 +200,12 @@ export class Grow {
       if (this.due < 0) this.bloom();
       return;
     }
-    if (!this.full || !this.templates.length || is.day.night > 0.5) return;
+    if (!this.templates.length || is.day.night > 0.5) return;
     this.wait -= dt;
     if (this.wait > 0) return;
     this.wait = PAUSE;
+    // The evening that came meanwhile, or an old save.
+    this.count(1);
     let open = 0;
     for (let i = 0; i < is.wishes.list.length; i++) if (!is.wishes.list[i]!.granted) open++;
     if (open < OPEN) this.another();
@@ -209,6 +226,6 @@ export class Grow {
   }
 
   state(): unknown {
-    return { stage: this.now, full: this.full, due: this.due, passing: this.made };
+    return { stage: this.now, since: this.since, full: this.full, due: this.due, passing: this.made };
   }
 }

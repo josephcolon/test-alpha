@@ -66,6 +66,10 @@ export class Sound {
       this.sea = this.kit.loop(480, 0.5); this.wash = this.kit.loop(1500, 0.6); void ac.resume().catch(() => {});
     } catch { this.ac = null; this.kit = null; }
   }
+  /** Whether anything can be heard yet: browsers wait for a touch, and phones take the sound away now and then. */
+  get awake(): boolean { return this.ac?.state === 'running'; }
+  /** Where something that plays for long may plug in (the music box). Null until there is sound. */
+  get line(): { ac: AudioContext; out: AudioNode } | null { return this.ac && this.master && this.ac.state === 'running' ? { ac: this.ac, out: this.master } : null; }
   setMuted(m: boolean): void { this.muted = m; if (this.ac && this.master) this.master.gain.setTargetAtTime(m ? 0 : 0.9, this.ac.currentTime, 0.05); }
   sleep(on: boolean): void { if (!this.ac) return; (on ? this.ac.suspend() : this.ac.resume()).catch(() => {}); }
   listen(x: number, z: number): void { this.lx = x; this.lz = z; }

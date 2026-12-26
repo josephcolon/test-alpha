@@ -1,6 +1,8 @@
 /** window.__island: what tests and curious grown-ups can ask and do. It stays the same object on every isle. */
+import { projectIds, projectOf } from '../bench/index.ts';
 import type { Who } from '../core/types.ts';
 import { ISLES, type IsleId } from '../isles/types.ts';
+import { lesson } from '../learn/lessons.ts';
 import * as asks from '../life/asks.ts';
 import { grownIn } from '../life/grow.ts';
 import type { Character } from '../play/character.ts';
@@ -24,6 +26,14 @@ export function installHooks(app: App): void {
     get isle(): IsleId { return app.world.def.id; },
     /** The ready-made wishes, to try one on any isle. */
     asks,
+    /** One learning wish by name (haul, sameSound, twoLoads, bunting, matching, namePlate), at the first free friend. */
+    lesson: (name: string) => {
+      const { is } = app.world, f = asks.idleFriend(is), a = f && lesson(is, name, f);
+      if (a) is.wishes.add({ ...a, id: 'lesson-' + name, passing: true });
+      return a !== null;
+    },
+    /** The projects of the workshops: ids, and one by id. */
+    projects: { get ids() { return projectIds(); }, of: projectOf },
     get grow() { return app.world.is.grow; },
     get trip() { return app.trip.state(); },
     /** The workshop: phase, project, and the bench's own state while somebody works. window.__island.app.shop.bench is the bench. */

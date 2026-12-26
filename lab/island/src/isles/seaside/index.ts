@@ -18,6 +18,7 @@ import { PLACES, ROADS, land } from './land.ts';
 import { installResidents } from './residents.ts';
 import { buildSeaside } from './scenery.ts';
 import { installStages } from './stages.ts';
+import { installOwnBoat } from '../../toys/machines/sail.ts';
 import { installBoat } from './toys/boat.ts';
 import { installPond } from './toys/pond.ts';
 import { installSeesaw } from './toys/seesaw.ts';
@@ -58,7 +59,7 @@ export const seaside: IsleDef = {
     if (stage > 2) b.tube(3, 3, 3, 0xfffaf0, { at: [8, high(8, -13) + 1.5, -13], seg: 10 }).cone(4.4, 3, 0xffb95e, { at: [8, high(8, -13) + 4.4, -13], seg: 14 });
   },
   toys: [
-    ['bridge', together('bridge', ['span', installSpan], ['boat', installBoat])],
+    ['bridge', together('bridge', ['span', installSpan], ['boat', installBoat], ['own', installOwnBoat(0)])],
     ['dig', together('dig', ['shovel', installShovel], ['pond', installPond], ['castles', installCastles], ['seesaw', installSeesaw], ['kick', installKick])],
     ['paint', together('paint', ['brush', installBrush({ x: -2.4, z: 0 })], ['seeds', installSeeds({ x: 3.2, z: 4.9 })])],
     ['dress', installDress({ hats: { x: -9.6, z: 4.6 }, capes: { x: -6.4, z: 0.5 }, arch: { x: 2.15, z: -7.4 } })],

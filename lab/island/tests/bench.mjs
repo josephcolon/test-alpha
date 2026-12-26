@@ -191,8 +191,20 @@ const PROJECTS = {
     'gems',
     'twirl',
   ],
-  cake: ['glaze', 'ice', 'beads', 'candles', 'wish'],
+  cake: ['eggs', 'batter', 'tin', 'bake', 'layers', 'spread', 'pipe', 'deco', 'candles', 'cut', 'eat'],
+  weaving: ['thing', 'card', 'spin', 'dye', 'weave', 'stitch', 'tassels', 'try'],
+  knitting: ['thing', 'wind', 'knit', 'sew', 'wrap', 'snip', 'buttons', 'try'],
+  'fashion-house': ['customer', 'measure', 'draw', 'cloth', 'scissors', 'machine', 'trim', 'extras', 'runway'],
+  jeweller: ['shape', 'geode', 'polish', 'beat', 'bend', 'thread', 'enamel', 'engrave', 'gems', 'wear'],
+  'tractor-shop': ['gears', 'crank', 'pipes', 'wheels', 'seat', 'paint', 'outfit', 'test'],
+  'boat-yard': ['plane', 'planks', 'caulk', 'paint', 'winch', 'outfit', 'chocks', 'test'],
+  'snow-machine': ['dig', 'links', 'lamps', 'paint', 'tool', 'pump', 'cord', 'test'],
+  'tall-machine': ['tower', 'booms', 'rivets', 'weights', 'paint', 'heads', 'haul'],
+  workbench: ['idea', 'cut', 'parts', 'join', 'paint', 'odds', 'try'],
 };
+// BENCH_ONLY=cake,weaving plays just those.
+const ONLY = process.env.BENCH_ONLY?.split(',');
+if (ONLY) for (const k of Object.keys(PROJECTS)) if (!ONLY.includes(k)) delete PROJECTS[k];
 
 /** Visit after visit until every step of a project has come by, always with the same kind of hand. */
 async function everyStep(kind, sides) {
@@ -213,6 +225,7 @@ async function everyStep(kind, sides) {
       for (const s of r.log) {
         seen.set(s.id, Math.max(seen.get(s.id) ?? 0, s.t));
         off += s.off;
+        if (s.off) fail.off = [...(fail.off ?? []), s.id];
         if (!s.done) fail.push(`${s.id} (${s.moves} moves)`);
       }
       if (!r.over) fail.push('visit not over');
@@ -229,7 +242,7 @@ async function everyStep(kind, sides) {
     ok(
       `   what to touch is always in the picture, plans change`,
       off === 0 && (project === 'cake' || same === 0),
-      `${off} off, ${same} equal in a row`,
+      `${off} off ${fail.off ?? ''}, ${same} equal in a row`,
     );
   }
   ok(`   no errors (${kind})`, !page.bad.length, page.bad[0] ?? '');
@@ -535,6 +548,7 @@ if (wants('budget'))
             [project, players, level, seed],
           );
           for (const s of r) {
+            if (s.calls > 60 && process.env.LIST) console.log('     ', project, s.id, s.calls, 'players', players, 'level', level, 'seed', seed);
             if (s.calls > calls) {
               calls = s.calls;
               where = `${project} ${s.id}`;
@@ -636,7 +650,7 @@ if (wants('live'))
       page = await ctx.newPage(),
       bad = [];
     page.on('pageerror', (e) => bad.push(e.message));
-    await page.goto(`${BASE}?keep&q=0.3&project=truck-garage&seed=3&level=1`);
+    await page.goto(`${BASE}?keep&q=0.3&project=truck-garage&seed=13&level=1`);
     await page.waitForFunction(() => window.__bench.b?.phase === 'work', null, { timeout: 60000 });
     const cdp = await ctx.newCDPSession(page);
     const where = () =>

@@ -460,3 +460,6 @@ export const test = (b: Bench, o: TestOpts): StepDef => ({
   shot: o.shot,
   make: () => new TestStep(b, o),
 });
+export { drive, type DriveSpec, type DriveOpts, type Drive } from './drive.ts';
+export { cover, tint, type CoverOpts, type TintOpts, type TintPart } from './surface.ts';
+export { pipes, pipeWay, wires, Cables, type PipeOpts, type WireOpts } from './links.ts';

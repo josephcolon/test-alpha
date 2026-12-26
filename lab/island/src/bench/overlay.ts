@@ -166,9 +166,13 @@ export class Overlay {
     this.also.classList.toggle('on', h !== null);
     if (h !== null) this.also.classList.toggle('right', h === 1);
   }
+  private readonly tickSpot = { x: 0, y: 0 };
   tickAt(h: Half): { x: number; y: number } {
     const r = this.ticks[h]!.getBoundingClientRect();
-    return { x: r.left - this.left + r.width / 2, y: r.top - this.top + r.height / 2 };
+    // The same object every time: this is asked in every frame while the hand points at the tick.
+    this.tickSpot.x = r.left - this.left + r.width / 2;
+    this.tickSpot.y = r.top - this.top + r.height / 2;
+    return this.tickSpot;
   }
   /** The little hand shows the motion of a hint over and over; `t` is how long it has been showing. */
   hand(h: Half, hint: Hint | null, t: number): void {

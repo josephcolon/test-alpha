@@ -12,6 +12,8 @@ import { CameraRig } from '../play/camera.ts';
 import { Input } from '../play/input.ts';
 import { noiseTexture } from '../render/noise.ts';
 import { Quality } from '../render/quality.ts';
+import { Settings } from '../shell/settings.ts';
+import { Shell } from '../shell/shell.ts';
 import { Sound } from '../sound/sound.ts';
 import { Stage } from '../ui/stage.ts';
 import { Ui } from '../ui/ui.ts';
@@ -39,6 +41,8 @@ export class App {
   readonly sound = new Sound();
   readonly camera = new CameraRig();
   readonly book: SaveBook;
+  readonly settings: Settings;
+  readonly shell: Shell;
   readonly ui: Ui;
   readonly input: Input;
   readonly quality: Quality;
@@ -51,7 +55,8 @@ export class App {
   readonly seed: number;
   /** The menu or the title is open. */
   paused = true;
-  reduced: boolean;
+  /** The phone itself asks for less motion. */
+  private phoneCalm: boolean;
   world!: World;
 
   private readonly root: HTMLElement;
@@ -72,7 +77,7 @@ export class App {
 
   constructor(root: HTMLElement, canvas: HTMLCanvasElement, uiRoot: HTMLElement, reduced: boolean, o: Options) {
     this.root = root;
-    this.reduced = reduced;
+    this.phoneCalm = reduced;
     this.seed = o.seed;
     const r = (this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', alpha: false, stencil: false }));
     r.outputColorSpace = SRGBColorSpace;
@@ -81,6 +86,7 @@ export class App {
     r.shadowMap.type = PCFShadowMap;
     r.info.autoReset = false;
     this.book = new SaveBook(o.save);
+    this.settings = new Settings(this.book.global);
     this.input = new Input(canvas, this.camera);
     this.input.onTouch = () => this.sound.unlock();
     this.ui = this.makeUi(uiRoot, canvas);
@@ -88,6 +94,7 @@ export class App {
     this.cards = new Stage(uiRoot);
     this.trip = new Trip(this, uiRoot);
     this.shop = new Workshop(this, root);
+    this.shell = new Shell(this, uiRoot);
     this.quality = new Quality(r, o.ratio, () => this.size());
 
     const last = this.book.global.get<unknown>('isle', null), known = ISLES.find((id) => id === last);
@@ -98,6 +105,7 @@ export class App {
     this.camera.shot = { ...s };
     this.camera.snap(s.x, s.y, s.z, s.dist + 4, s.pitch + 0.06, s.yaw + 0.18);
     this.world.is.party.set(1, 'truck');
+    this.world.restoreSpots();
     this.takeClock(o.day);
 
     new ResizeObserver(() => this.size()).observe(root);
@@ -145,11 +153,13 @@ export class App {
         sound.unlock();
         if (this.trip.away) return;
         this.play(count, lead);
+        if (count === 2) this.sideBySide();
         const { heroes } = this.world.is;
         if (count === 2) for (const w of WHO) heroes[w].cheer();
         else heroes[lead].cheer();
         sound.play('chime');
-        this.lookRound();
+        // The very first time there is something nearer to look at (isles/home/welcome.ts).
+        if (this.book.global.get('begun', false)) this.lookRound();
       },
       menu: (open) => {
         this.paused = open;
@@ -169,7 +179,7 @@ export class App {
         const r = canvas.getBoundingClientRect();
         input.stick(id, who, x0 - r.left, y0 - r.top, x - r.left, y - r.top);
       },
-      mute: () => { sound.unlock(); sound.setMuted(!sound.muted); return sound.muted; },
+      mute: () => { sound.unlock(); this.settings.set({ sound: !this.settings.all.sound }); return !this.settings.all.sound; },
       dusk: () => {
         if (this.trip.away) return false;
         const { day } = this.world.is, evening = !(day.t > 0.6);
@@ -181,6 +191,15 @@ export class App {
     });
   }
 
+  /** Two children begin: each hero stands on the side of its own thumbs, so nobody reaches across the other. */
+  private sideBySide(): void {
+    const { truck, unicorn } = this.world.is.heroes, a = truck.pos, b = unicorn.pos, left = this.settings.left === 'truck';
+    if (a.x < b.x === left || truck.carried || unicorn.carried || Math.hypot(a.x - b.x, a.z - b.z) > 7 || Math.abs(a.y - b.y) > 0.5) return;
+    const { x, z } = a;
+    truck.put(b.x, b.z);
+    unicorn.put(x, z);
+  }
+
   /** No workshop in the first picture? Then one wide look that has the nearest one and the heroes in it. A finger ends it. */
   private lookRound(): void {
     const { doors, party, heroes } = this.world.is, { x, z } = heroes[party.lead].pos;
@@ -188,6 +207,10 @@ export class App {
     const d = doors.nearest(x, z);
     if (d) this.camera.glance((x + d.x) / 2, (z + d.z) / 2 - 1, 3.4, 33);
   }
+
+  /** Fewer particles, no sweeping cameras: the phone or a grown-up asks for it. */
+  get reduced(): boolean { return this.phoneCalm || this.settings.all.calm; }
+  set reduced(v: boolean) { this.phoneCalm = v; this.shell?.calm(); }
 
   /** Begin: who plays, and who leads. */
   play(count: 1 | 2, lead: Who): void {
@@ -229,7 +252,7 @@ export class App {
   }
 
   /** This isle starts again from the beginning. Heroes keep their looks, and the other isles stay as they are. */
-  private fresh(): void {
+  fresh(): void {
     const id = this.world.def.id, all = this.book.global.record<unknown>('grow');
     delete all[id];
     this.trip.renew(() => {
@@ -256,6 +279,7 @@ export class App {
   /** One step of the game, 1/60 s or a little more. */
   step(dt: number): void {
     this.ui.tick(dt);
+    this.shell.tick(dt);
     this.trip.update(dt);
     this.shop.update(dt);
     // Time at the workbench counts as play, so that the evening still comes when it should.

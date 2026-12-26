@@ -30,6 +30,11 @@ const bench = openBench(host, {
 Call `dispose()` on the next step, not inside `done` or `leave`.
 
 In the game all of this is done by `src/app/workshop.ts`; an isle only writes `is.bench.at(door, projectId)`.
+Several projects behind one door: `is.bench.at(door, ['truck-garage', 'workbench'])`. The room then opens with each of them on a
+round stand (`chooser.ts`), one touch takes one, the half-made one comes first. Ids that are not registered are left out with a
+warning. `poster(host)` of a `ProjectDef` is its model there (any size); without it `show({})` is taken, so **`show` must look good
+with an empty object**, or the hero who `wears` the result; `icon` is the last resort.
+
 Three optional fields of a `ProjectDef` tell the game what to do with a result: `kind` (its name in `is.made`; default the
 project id), `wears` (`'truck'` or `'unicorn'`: the result is a look for that hero) and `show(result)` (an object to stand beside
 the door). `made(result)` in the options comes at the start of the good-bye, so that a page closed right then loses nothing.
@@ -126,6 +131,27 @@ What every kind gives you without asking:
   arrow (`data-tap="bench-exit-too"`) on its side; pressing it, or 5 s of rest, agrees; working on, by whoever asked, takes it back.
 - **Free steps** end with the green tick; with two, both say so, or one does and the other has stopped for a while.
 
+### More kinds, for machines
+
+| Kind | The job | File |
+| --- | --- | --- |
+| `drive` | turn a wheel (`turn`), work a lever (`rock`), pull and let spring back (`pull`), `need` times | `steps/drive.ts` |
+| `cover` | plane, sweep, spread: every place the hand has been is done | `steps/surface.ts` |
+| `tint` | a pot in the hand, and whole parts take the colour | `steps/surface.ts` |
+| `pipes` | turn pieces until water runs from end to end | `steps/links.ts` |
+| `wires` | plugs into lamps, each lights up in the colour of its plug | `steps/links.ts` |
+
+`pieces.ts` has gears, pipes, cables, `flatten` and `scrap`, and readers for odd saves; `kit.ts` more tools for the hand; `moreRooms.ts`
+the barn, boathouse, snow shed, hall and den. `b.friend.seat = object` makes the friend hop on and ride along (null lets it off).
+What only one machine needs (gearbox, water, grabbers) is in `projects/machines/`.
+
+### Machines outside
+
+`outside: 'farm'` in a project says that a toy of that isle uses the result, so it is not also shown beside the door.
+`src/toys/machines/` has them: `ride.ts` is a made machine that can be driven by either hero, `index.ts` what it does on the way
+(tractor: ploughs, sows, waters, harvests; snow machine: prints its pictures; crane: lifts what lies about), and `sail.ts` puts
+the made boat in the place of a boat of the scenery. Each costs one drawing call and about 1200 triangles (prints: one more a kind).
+
 ## Trying it
 
 ```sh
@@ -139,3 +165,34 @@ a reload), `calm` (reduced motion), `idle` (opens nothing), `manual` (no clock; 
 `node tests/bench.mjs [part ...]` plays everything with real pointer events: `tap swipe scribble hold drop two idle draft
 mash budget live`. `BENCH_BROWSER=webkit` runs it in WebKit (not `budget` and `live`). Every kind of hand must finish every step of every project. `idle` touches nothing, except one tap at a time where a choice waits for more than a minute.
 `BENCH_URL` is the page, by default `http://127.0.0.1:6102/bench-dev.html`. The margins are thin: 60 of 60 calls (garage, paint) and 79k of 80k triangles (tower, hat). A new project is added to `PROJECTS` there.
+
+## Crafts: cloth, clothes, jewels, cake
+
+`projects/crafts.ts` lists `weaving`, `knitting`, `fashion-house` and `jeweller`; `cake` stands beside them. Each is a plan of
+4 to 7 jobs drawn by `planJobs(b, all, always, [n per level])` (`crafts/parts.ts`), kept in the draft.
+
+**Own cloth.** What is woven or knitted is a small picture of stitches (`looks/own.ts`: `Own { id, fabric, w, h, px, hues }`) and goes
+onto a shelf shared by all projects, at most twelve, newest first (`fabrics.ts`):
+
+| | |
+|---|---|
+| `ownFabrics(save)`, `keepFabric(save, own)` | read the shelf, put cloth on it (`b.host.save`, or `is.global` outside) |
+| `ownChoice(b, n)` | up to `n` of them, the same ones again when a draft is taken up |
+| `ownSwatch(own, mats)` | a cushion for the tray, id `own:<id>` |
+| `garment.own`, `collar.own`, `outfit.own` | cut from it; it wins over `fabric`, `hex` and `print`. Set it to `null` when another cloth is chosen |
+| `ownBoard`, `hanging`, `stitched` | show it: outside in toy material, on the bench as real cloth, on any surface |
+
+**Who wears it.** `ProjectDef.home(is, result)` is called once when the work is kept. It dresses somebody and may return the hero to
+look at. Friends: `is.folk.dress(kind, outfit)` (`looks/outfit.ts`, kept for the journey, no extra draw call, light clothes when the
+camera is far away). Heroes: `is.looks.set(who, withCraft(is.looks.get(who), { cap | neck | tiara | flag }), true)`.
+`b.host.friends?.()` names the friends of this isle; ask for them first, so that the result is met outside the door.
+
+**Steps** of these projects, free for others (`steps/`): `loom`, `knit` (grid.ts), `profile` (pull a line into shape, `twin` mirrors it),
+`scribe` (scratch lines that repeat round a middle), both draw.ts, and `mix` (drops and a spoon make a new colour; `mixedId(hex)` turns
+it into a hue id that `hexOf` understands).
+
+**Helpers** (`crafts/`): `Animal` and `Hero` stand on the bench and wear things, `finale` is the last step (one touch, it is worn, all
+are glad), `tintTray(b, ['fab'], hex, hex2)` lets the samples in the tray take the chosen colour, `bakery.ts` builds cakes and slices,
+`stones.ts` geodes, dull shells and bending wire, `atelier.ts` paper patterns, bolts and the sewing machine. Rooms: `wool`, `salon`, `gems`.
+
+`BENCH_ONLY=cake,weaving node tests/bench.mjs tap` plays only those; `node tests/crafts.mjs` makes each in the real game and looks who wears it.

@@ -109,6 +109,9 @@ export class Ui {
   sailing(on: boolean): void { this.root.classList.toggle('sailing', on); }
   showTitle(on: boolean): void { this.title.classList.toggle('on', on); this.playing = !on; this.root.classList.toggle('playing', !on); this.hooks.menu(on); }
   openMenu(on: boolean): void { this.panel.classList.toggle('on', on); this.panel.querySelector('.sure')?.classList.remove('on'); this.hooks.menu(on); }
+  setMuted(on: boolean): void { this.muteB.innerHTML = icon(on ? 'soundOff' : 'soundOn'); }
+  /** Buttons have moved (the children changed sides): look again where they are. */
+  measureAgain(): void { this.w = 0; }
   setDusk(on: boolean): void { this.duskB.innerHTML = icon(on ? 'sun' : 'moon'); }
   players(count: 1 | 2, lead: Who): void { this.w = 0; this.count = count; this.lead = lead; this.root.classList.toggle('two', count === 2); this.swapB.replaceChildren(this.face(other(lead))); this.shown.truck = this.shown.unicorn = ''; this.acts.truck.classList.remove('on'); this.acts.unicorn.classList.remove('on'); }
   /** Pictures over things: a wish, a hint. Returns a handle; set on = false to hide it. */
@@ -140,16 +143,30 @@ export class Ui {
   /** What the bubbles must not cover: the corners with buttons. Measured again when the screen or the players change. */
   private w = 0; private h = 0; private low = 0; private left = 0; private right = 0; private top = 0; private menuX = 0;
   private measure(): void {
-    this.w = this.cam.width; this.h = this.cam.height; const o = this.root.getBoundingClientRect(), a = this.acts.truck.getBoundingClientRect(), m = this.menuB.getBoundingClientRect(), c = (this.count === 2 ? this.acts.unicorn : this.swapB).getBoundingClientRect();
+    this.w = this.cam.width; this.h = this.cam.height; const o = this.root.getBoundingClientRect(), swapped = this.root.classList.contains('swapped'), a = this.acts[this.count === 2 && swapped ? 'unicorn' : 'truck'].getBoundingClientRect(), m = this.menuB.getBoundingClientRect(), c = (this.count === 2 ? this.acts[swapped ? 'truck' : 'unicorn'] : this.swapB).getBoundingClientRect();
     this.low = Math.min(a.top + a.height / 2 - 50, c.top + c.height / 2 - 50) - o.top; this.right = a.left + a.width / 2 - 50 - o.left; this.left = c.left + c.width / 2 + 50 - o.left; this.menuX = m.left - o.left; this.top = m.bottom - o.top;
   }
   private time = 0;
   /** A little hand shows how a finger leads: once, beside each hero that has not moved yet. Set by the game. */
   learnt: Record<Who, boolean> = { truck: false, unicorn: false }; private readonly hands: Record<Who, HTMLElement> = { truck: el('hand truck', HAND), unicorn: el('hand unicorn', HAND) }; private waited = 0;
+  /** Where the hand leads each hero, in pixels from its head: the first game points it at something lovely. Set by the game. */
+  readonly guideTo: Record<Who, { x: number; y: number }> = { truck: { x: 84, y: 16 }, unicorn: { x: 84, y: 16 } };
   private guide(dt: number): void {
     this.waited = this.playing ? this.waited + dt : 0;
-    for (let i = 0; i < 2; i++) { const w = WHO[i]!, e = this.hands[w], f = this.faceAt[i]!, on = this.waited > 1.7 && !this.learnt[w] && (this.count === 2 || w === this.lead) && f.z > 0; if (!e.parentNode) this.layer.append(e); if (on !== e.classList.contains('on')) e.classList.toggle('on', on); const half = this.count === 2, lo = half && w === 'truck' ? this.w / 2 + 24 : 20, hi = half && w === 'unicorn' ? this.w / 2 - 150 : this.w - 170; if (on) e.style.transform = `translate(${Math.round(Math.max(lo, Math.min(hi, f.x - 10)))}px,${Math.round(Math.min(this.h - 110, f.y + 48))}px)`; }
+    for (let i = 0; i < 2; i++) {
+      const w = WHO[i]!, e = this.hands[w], f = this.faceAt[i]!, go = this.guideTo[w], half = this.count === 2, right = half && this.root.classList.contains('swapped') !== (w === 'truck');
+      const on = this.waited > 1.2 && !this.learnt[w] && (half || w === this.lead) && f.z > 0;
+      if (!e.parentNode) this.layer.append(e);
+      if (on !== e.classList.contains('on')) e.classList.toggle('on', on);
+      if (!on) continue;
+      // It stays on this child's own half, all the way.
+      const lo = (right ? this.w / 2 + 14 : 14) - Math.min(0, go.x), hi = (half && !right ? this.w / 2 - 66 : this.w - 72) - Math.max(0, go.x);
+      e.style.setProperty('--hx', go.x + 'px');
+      e.style.setProperty('--hy', go.y + 'px');
+      e.style.transform = `translate(${Math.round(Math.max(lo, Math.min(hi, f.x - 10)))}px,${Math.round(Math.max(8 - Math.min(0, go.y), Math.min(this.h - 64 - Math.max(0, go.y), f.y + 40)))}px)`;
+    }
   }
+
   /** The wish that calls from beyond the edge, when none is in sight. */
   private far: Bubble | null = null; private lonely = 0;
   private inSight(b: Bubble): boolean { this.cam.toScreen(b.x, b.y + 0.45, b.z, s); return s.z > 0 && s.x > -26 && s.x < this.w + 26 && s.y > -40 && s.y < this.h + 60; }

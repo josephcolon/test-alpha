@@ -3,6 +3,7 @@ import { InstancedMesh, Matrix4, Mesh, type Object3D } from 'three';
 import { Builder, instances, toyMat, type PatternId } from '../../render/toy.ts';
 import type { HeroRig } from '../types.ts';
 import { Coat, type CoatPattern } from './coat.ts';
+import { buildCap, buildFlag, buildNeck, buildTiara, readCrafts, type Crafts } from './craft.ts';
 import { gadgetOf, wheelOf, type GadgetSlot } from './truckparts.ts';
 
 export interface TruckLook {
@@ -17,6 +18,7 @@ export interface TruckLook {
   patterns: CoatPattern;
   /** What runs under the cab: only seen in the garage. */
   engine: string[];
+  /** Knitted and jewelled things (craft.ts). */ craft?: Crafts | null;
 }
 export const plainTruck = (): TruckLook => ({
   v: 1,
@@ -36,6 +38,8 @@ export function readTruck(d: unknown): TruckLook {
   o.roof = gadgetOf('roof', x.roof)?.id ?? null;
   o.nose = gadgetOf('nose', x.nose)?.id ?? null;
   o.tail = gadgetOf('tail', x.tail)?.id ?? null;
+  const craft = readCrafts(x.craft);
+  if (craft) o.craft = craft;
   if (typeof x.spray === 'string') o.spray = x.spray;
   if (x.patterns && typeof x.patterns === 'object')
     for (const [k, p] of Object.entries(x.patterns))
@@ -155,8 +159,17 @@ export class TruckDress {
     for (const k of Object.keys(this.things)) delete this.things[k as GadgetSlot];
     const all = new Builder();
     let any = false;
+    const made = this.look.craft;
+    if (made) {
+      if (made.cap) buildCap(all, made.cap, 2.12, 0.52, 1.35);
+      else if (made.tiara) buildTiara(all, made.tiara, 2.14, 0.52, 1.5);
+      if (made.neck) buildNeck(all, 'truck', made.neck);
+      if (made.flag) buildFlag(all, made.flag);
+      any = !!(made.cap || made.tiara || made.neck || made.flag);
+    }
     for (const s of SLOTS) {
-      const g = gadgetOf(s, this.look[s]);
+      // Whatever sits on the roof last is what everybody sees.
+      const g = s === 'roof' && (made?.cap || made?.tiara) ? null : gadgetOf(s, this.look[s]);
       if (!g) continue;
       if (this.split) {
         const b = new Builder();

@@ -79,6 +79,22 @@ const VOICES: Record<string, BenchVoice> = {
     k.hiss(t, 0.16, 0.05 * o.gain, 2600, 0.7, 4200);
     k.bell(t + 0.08, 659 * o.pitch, 0.06 * o.gain, 0.5);
   },
+  clank: (k, t, o) => {
+    k.tone(t, 1250 * o.pitch, 0.16, 0.05 * o.gain, 'triangle', 1190 * o.pitch);
+    k.tone(t + 0.01, 610 * o.pitch, 0.1, 0.06 * o.gain, 'sine', 560 * o.pitch);
+  },
+  tick: (k, t, o) => {
+    k.tone(t, 1400 * o.pitch, 0.04, 0.06 * o.gain, 'triangle', 900 * o.pitch);
+    k.hiss(t, 0.025, 0.05 * o.gain, 3400, 1.6);
+  },
+  plop: (k, t, o) => k.tone(t, 330 * o.pitch, 0.14, 0.15 * o.gain, 'sine', 760 * o.pitch),
+  crunch: (k, t, o) => {
+    for (let i = 0; i < 3; i++) k.hiss(t + i * 0.05, 0.04, 0.05 * o.gain, (1900 + i * 500) * o.pitch, 1.2);
+    k.tone(t, 420 * o.pitch, 0.08, 0.06 * o.gain, 'sine', 300 * o.pitch);
+  },
+  ding: (k, t, o) => k.bell(t, 1318 * o.pitch, 0.1 * o.gain, 1.2),
+  pop: (k, t, o) => k.tone(t, 480 * o.pitch, 0.09, 0.12 * o.gain, 'sine', 900 * o.pitch),
+  whoosh: (k, t, o) => k.hiss(t, 0.32, 0.05 * o.gain, 900 * o.pitch, 0.8, 2600 * o.pitch),
 };
 const ROW = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.7, 1318.5];
 export function defineSounds(h: BenchHost): void {

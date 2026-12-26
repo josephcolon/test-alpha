@@ -23,3 +23,6 @@
 .bn-also.right{left:auto;right:calc(max(12px,env(safe-area-inset-right,0px)));top:calc(max(10px,env(safe-area-inset-top,0px)))}
 .bn-also.on{visibility:visible;opacity:1;animation:bn-breathe 1.5s ease-in-out infinite}
 .bn-also.right svg{transform:scaleX(-1)}
+.bn button.bn-choice{background:none;box-shadow:none;border-radius:32px;transition:none}
+.bn button.bn-choice svg{width:min(70%,120px);height:auto}
+.bn-plan:empty{display:none}

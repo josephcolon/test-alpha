@@ -51,9 +51,11 @@ const LOOK: Record<string, () => Look> = {
 };
 /** Make a new kind of animal known, once per page, from any module. */
 export function defineFriend(kind: Kind, look: () => Look): void { LOOK[kind] = look; }
+/** A fresh model of an animal, for the workshop; null when nobody knows this kind. */
+export function lookOf(kind: Kind): Look | null { return LOOK[kind]?.() ?? null; }
 const m4 = new Matrix4(), e4 = new Matrix4(), v = new Vector3(), spot = { x: 0, z: 0 };
 export class Friend {
-  readonly root = new Group(); private readonly body: Mesh; readonly head: Mesh; readonly look: Look; readonly kind: Kind; private readonly is: Island; readonly spot: Collider;
+  readonly root = new Group(); readonly body: Mesh; readonly head: Mesh; readonly look: Look; readonly kind: Kind; private readonly is: Island; readonly spot: Collider;
   x: number; z: number; y: number; heading = 0; homeX: number; homeZ: number;
   /** 0 or more hops left; each hop takes about half a second. */
   private hops = 0; private hopT = 0; private squash = 0; private joyT = 0; private blink = 1; private yaw = 0; private nod = 0; private wait = 3; private near = 99; private said = 0; readonly t0: number;

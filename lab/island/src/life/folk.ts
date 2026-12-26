@@ -14,6 +14,7 @@ import { Builder, toyMat } from '../render/toy.ts';
 import { ink } from '../toys/build/shared.ts';
 import type { Paintable } from '../world/paintable.ts';
 import { Eyes, Friend, MAX_FRIENDS, type Kind } from './friends.ts';
+import { Wardrobe } from './wear.ts';
 import { newGoal, type Goal, type Wish, type WishSpec } from './wishes.ts';
 
 type Point = { x: number; y: number; z: number };
@@ -40,6 +41,8 @@ export class Folk {
   puddle: Spot | null = null;
   /** Paint this very thing (set by the brush), whatever else stands near. */
   brush: ((who: Who, thing: Paintable) => void) | null = null;
+  /** Clothes the children made for the friends: is.folk.dress(kind, outfit). */
+  readonly wardrobe: Wardrobe;
   private readonly errands: Record<Who, Errand | null> = { truck: null, unicorn: null };
   private readonly is: Island;
   private readonly eyes: Eyes;
@@ -51,6 +54,7 @@ export class Folk {
   constructor(is: Island) {
     this.is = is;
     this.eyes = new Eyes(is, this.friends);
+    this.wardrobe = new Wardrobe(is);
     is.sound.define('hum', (k, t, o) => {
       k.tone(t, 330 * o.pitch, 0.12, 0.09 * o.gain, 'triangle', 440 * o.pitch);
       k.tone(t + 0.12, 440 * o.pitch, 0.17, 0.08 * o.gain, 'triangle', 390 * o.pitch);
@@ -76,7 +80,14 @@ export class Folk {
     if (this.friends.length >= MAX_FRIENDS) throw new Error('too many friends on one isle');
     const f = new Friend(this.is, kind, x, z, heading);
     this.friends.push(f);
+    this.wardrobe.wear(f);
     return f;
+  }
+
+  /** Dress the friends of this kind in an `Outfit` (bench/looks/outfit.ts); null takes it off. They keep it on this isle. */
+  dress(kind: Kind, outfit: unknown): void {
+    this.wardrobe.keep(kind, outfit);
+    for (const f of this.friends) if (f.kind === kind) this.wardrobe.wear(f);
   }
 
   /** While `when` is true a tap on this friend is left to your own Thing. */
@@ -311,6 +322,7 @@ export class Folk {
 
   update(dt: number): void {
     const t = this.is.time;
+    this.wardrobe.update(this.is.camera.dist);
     this.keepErrands(dt);
     for (let i = 0; i < this.friends.length; i++) this.friends[i]!.update(dt);
     for (let i = 0; i < this.swaying.length; i++) {

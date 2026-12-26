@@ -1,5 +1,5 @@
 /** The other hero keeps a child company who plays alone: watches, hops for joy, and lends a hand when nothing happens for a while. */
-import { Vector3 } from 'three';
+import { Vector3, type Object3D } from 'three';
 import { Spring, clamp, damp, turn } from '../core/math.ts';
 import type { Who } from '../core/types.ts';
 import { applyLook, type LookHandle } from './looks/index.ts';
@@ -23,6 +23,9 @@ export class Friend {
   private helping = 0;
   private spark = 0;
   private readonly who: Who;
+  /** Set by a project: hops onto this (a boat, a wagon) and rides along. */
+  seat: Object3D | null = null;
+  private sat = 0;
   constructor(b: Bench, who: Who, at: { x: number; z: number; yaw: number; scale: number }) {
     this.b = b;
     this.who = who;
@@ -81,10 +84,24 @@ export class Friend {
     }
     const k = this.aside * this.aside * (3 - 2 * this.aside);
     r.root.position.set(this.at.x + this.b.room.aside[0] * k, up, this.at.z + this.b.room.aside[1] * k);
+    if (this.seat) {
+      const was = this.sat;
+      this.sat = Math.min(1, this.sat + dt * 1.3);
+      this.seat.getWorldPosition(p);
+      const e = this.sat * this.sat * (3 - 2 * this.sat);
+      r.root.position.lerp(p, e);
+      r.root.position.y += Math.sin(this.sat * Math.PI) * 0.8;
+      if (was < 1 && this.sat >= 1) this.squash.v = -4;
+    }
     r.body.scale.set(1 - q * 0.05, 1 + q * 0.06 + Math.sin(t * 1.7) * 0.008, 1 - q * 0.05);
     const want = this.home + (this.helping ? -0.25 : Math.sin(t * 0.35) * 0.18);
     this.yaw += turn(this.yaw, want) * (1 - Math.exp(-4 * dt));
     r.root.rotation.y = this.yaw;
+    if (this.seat) {
+      // Looks where the ride goes, and a little to the child.
+      this.seat.getWorldDirection(p);
+      r.root.rotation.y += turn(this.yaw, Math.atan2(p.x, p.z) * 0.8) * this.sat;
+    }
     const head = r.parts.head;
     if (head && this.who === 'unicorn') {
       head.rotation.z = Math.sin(t * 0.8) * 0.06;

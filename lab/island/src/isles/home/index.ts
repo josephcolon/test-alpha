@@ -1,11 +1,13 @@
-/** Home: one house with a truck garage on one side and a dressing tower on the other, a garden, a treehouse. */
+/**
+ * Home: one house with a truck garage on one side and a dressing tower on the other, a garden, a
+ * treehouse, a lawn for everything the children made. garden.ts grows, hands.ts carries, gifts.ts and
+ * lawn.ts take; pool.ts draws all of it in one call.
+ */
 import { Mesh } from 'three';
 import '../../life/animals.ts';
-import { bring, carry, commonEndless, dig } from '../../life/asks.ts';
 import { installBedtime } from '../../life/bedtime.ts';
 import { installEvening } from '../../life/evening.ts';
 import { installPulls } from '../../life/pulls.ts';
-import type { InstallToy } from '../../island.ts';
 import { PAL } from '../../render/palette.ts';
 import { Builder, toyMat } from '../../render/toy.ts';
 import { installCastles } from '../../toys/build/castle.ts';
@@ -20,32 +22,33 @@ import { Kit } from '../../world/kit.ts';
 import { GOLDEN, SUMMER } from '../looks.ts';
 import { miniHouse } from '../mini.ts';
 import type { BuildSite, IsleDef } from '../types.ts';
-import { RISES, installStages } from './stages.ts';
-import { PLACES, ROADS, land } from './land.ts';
-import { shelf, treehouse, vegetables } from './models.ts';
+import { RISES, installNeighbours, installStages } from './stages.ts';
+import { LAWN, PLACES, ROADS, land } from './land.ts';
+import { shelf, vegetables } from './models.ts';
+import { installGarden } from './garden.ts';
+import { installHands } from './hands.ts';
+import { installLawn } from './lawn.ts';
+import { installGifts } from './gifts.ts';
+import { installPets } from './pets.ts';
+import { installTreehouse } from './treehouse.ts';
+import { installWelcome } from './welcome.ts';
+import { installPool } from './pool.ts';
 
 function build(is: BuildSite): ReturnType<Kit['finish']> {
   const kit = new Kit(is, { round: 18, pine: 16, palm: 1, flowers: 190, tufts: 200, bushes: 30 });
-  const { house, garage, tower: T, tree, lawn } = PLACES;
+  const { house, garage, tower: T } = PLACES;
 
   // The house in the middle, its two workshops left and right, all three of one family.
   kit.building('home', townhouse(0xfff0d6, 0xff9a86, 2, 0), { x: house.x, z: house.z });
   const shed = kit.building('garage', hall(0xcfe8fb, 0xffc94d, PAL.coral), { x: garage.x, z: garage.z, yaw: 0.1 });
-  is.bench.at(is.door({ id: 'garage', ...shed.front, icon: 'hammer', color: PAL.coral }), 'truck-garage');
+  is.bench.at(is.door({ id: 'garage', ...shed.front, icon: 'hammer', color: PAL.coral }), ['truck-garage', 'workbench']);
   const high = kit.building('tower', tower(0xffe0ec, 0xb99aee, PAL.sun), { x: T.x, z: T.z, yaw: -0.1 });
-  is.bench.at(is.door({ id: 'tower', ...high.front, icon: 'cape', color: PAL.lilac }), 'dressing-tower');
-
-  // The treehouse is only scenery for now: solid trunk, room all round it.
-  const ty = is.ground.height(tree.x, tree.z) - 0.1, crown = treehouse().mesh(toyMat, false);
-  crown.position.set(tree.x, ty, tree.z);
-  kit.still.add(crown);
-  kit.shade.tube(0.8, 1.2, 3, 0, { at: [tree.x, ty + 1.5, tree.z], seg: 8 }).ball(2.6, 0, { at: [tree.x, ty + 5, tree.z - 0.6], seg: 10 });
-  is.ground.addCollider({ id: 'treehouse', x: tree.x, z: tree.z, r: 1.35, top: 5, onBump: (_w, _x, _z, f) => { kit.shake('tree', tree.x, ty + 5, tree.z, f); } });
+  is.bench.at(is.door({ id: 'tower', ...high.front, icon: 'cape', color: PAL.lilac }), ['dressing-tower', 'jeweller']);
 
   const rack = shelf().mesh(toyMat, false);
-  rack.position.set(lawn.x + 3.2, is.ground.height(lawn.x + 3.2, lawn.z - 2.6), lawn.z - 2.6);
+  rack.position.set(LAWN.shelf.x, is.ground.height(LAWN.shelf.x, LAWN.shelf.z), LAWN.shelf.z);
   kit.still.add(rack);
-  kit.wall('shelf', lawn.x + 3.2, lawn.z - 2.6, 0, 4.3, 1.1, 2.2);
+  kit.wall('shelf', LAWN.shelf.x, LAWN.shelf.z, 0, 4.3, 1.1, 2.2);
   const veg = vegetables().mesh(toyMat, false);
   veg.position.set(-20.4, is.ground.height(-19, 0.6), 0.4);
   kit.still.add(veg);
@@ -78,17 +81,6 @@ function build(is: BuildSite): ReturnType<Kit['finish']> {
   is.ground.addCollider({ id: 'post', x: 2.6, z: -0.8, r: 0.35, top: 1.4 });
   return kit.finish();
 }
-
-/** The puppy of the house, and the sheep who would like to see the treehouse. */
-const installNeighbours: InstallToy = (is) => {
-  const { folk } = is, dog = folk.add('dog', 5.2, 3.6, 0.2);
-  folk.wish(dog, { id: 'fetch', ...bring(is, dog, ['ball0', 'ball1'], 'ball') });
-  folk.wish(dog, { id: 'bone', ...dig(is, dog, { x: -9, z: 7.4 }, 'scoop') });
-  const sheep = folk.add('sheep', 12.6, 1.8, -0.4);
-  folk.wish(sheep, { id: 'treetrip', ...carry(is, sheep, { x: 16, z: -5.6 }, 'ride|heart') });
-  commonEndless(is);
-  return { id: 'neighbours', state: () => is.grow.state() };
-};
 
 export const home: IsleDef = {
   id: 'home',
@@ -125,13 +117,21 @@ export const home: IsleDef = {
     ['dig', together('dig', ['shovel', installShovel], ['castles', installCastles], ['kick', installKick])],
     ['paint', together('paint', ['brush', installBrush({ x: -12.6, z: -2.2 })], ['seeds', installSeeds({ x: 9.6, z: -1.6 })])],
     ['dress', installDress({ hats: { x: 11.4, z: -4.2 }, capes: { x: 4.4, z: -2.8 } })],
+    ['hands', installHands],
+    ['garden', installGarden],
+    ['lawn', installLawn],
+    ['pets', installPets],
+    ['treehouse', installTreehouse],
+    ['gifts', installGifts],
     ['neighbours', installNeighbours],
     ['stages', installStages],
     ['pulls', installPulls],
     ['ending', installEvening],
     ['bedtime', installBedtime],
+    ['welcome', installWelcome],
+    ['pool', installPool],
   ],
-  wishes: [['fetch', 'bone', 'treetrip'], ['flowerhouse', 'sniff', 'carrots'], ['cottage', 'rabbitball', 'cathop']],
+  wishes: [['snack', 'fetch', 'bone', 'treetrip', 'egg'], ['flowerhouse', 'bouquet', 'windows', 'cosy'], ['cottage', 'giant', 'lanterns', 'sunny']],
   dock: { x: 23, z: 6.5, yaw: 0.9, length: 5.5 },
   title: { x: 0.4, y: 1.9, z: -1, dist: 19, pitch: 0.2, yaw: 0.05 },
   lantern: PLACES.lantern,

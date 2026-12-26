@@ -107,6 +107,12 @@ for (const [i, isle] of isles.entries()) {
   const inside = await drive(leader, door, 14, `__island.shop.phase !== 'out'`);
   ok(`${isle}: ${leader} leads into the ${id} with a finger`, inside, await p.evaluate(() => __island.state.truck));
   if (!inside) { await shot(`${isle}-stuck`); break; }
+  // Several projects behind one door: a finger on the first picture.
+  if (await until(() => document.querySelector('.bn-choice') || __island.shop.bench, 6)) {
+    await p.waitForTimeout(900);
+    const c = await p.evaluate(() => { const r = document.querySelector('.bn-choice')?.getBoundingClientRect(); return r && [r.x + r.width / 2, r.y + r.height / 2]; });
+    if (c) await p.touchscreen.tap(c[0], c[1]);
+  }
   await until(() => __island.shop.bench?.phase === 'work', 12);
   await shot(`${isle}-bench`);
   const both = await p.evaluate(() => __island.app.shop.bench?.players);

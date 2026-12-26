@@ -38,7 +38,7 @@ export function touchMesh(b: Bench, meshes: readonly Mesh[], x: number, y: numbe
   }
   return false;
 }
-abstract class FreeStep implements Step {
+export abstract class FreeStep implements Step {
   readonly end = 'tick' as const;
   readonly b: Bench;
   made = 0;

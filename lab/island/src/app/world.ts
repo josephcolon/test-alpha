@@ -16,6 +16,8 @@ import { WHO, other, type Who } from '../core/types.ts';
 import type { Island, Toy } from '../island.ts';
 import type { IsleDef } from '../isles/types.ts';
 import { toss } from '../life/asks.ts';
+import { installLessons } from '../learn/lessons.ts';
+import { Learn } from '../learn/learn.ts';
 import { Folk } from '../life/folk.ts';
 import { Grow } from '../life/grow.ts';
 import { HeroLooks } from '../life/looks.ts';
@@ -88,7 +90,7 @@ export class World {
     this.rigs = { truck: truckRig(), unicorn: unicornRig() };
     const world = this;
     this.b = {
-      renderer: app.renderer, camera: app.camera, sound: app.sound, ui: app.ui, input: app.input, session: app.session, global: app.book.global,
+      renderer: app.renderer, camera: app.camera, sound: app.sound, ui: app.ui, input: app.input, session: app.session, global: app.book.global, settings: app.settings,
       id: def.id, def, look: def.look,
       get time() { return world.time; },
       get reduced() { return app.reduced; },
@@ -138,6 +140,7 @@ export class World {
     b.grow = new Grow(b, def);
     b.wishes.stage = () => b.grow.stage;
     b.made = new MadeBox(b.global, events, def.id);
+    b.learn = new Learn(b.global, app.settings, rng.fork(77));
     b.folk = new Folk(b);
     b.wishes.onGrant = (x, y, z) => {
       b.sound.play('chime');
@@ -158,7 +161,8 @@ export class World {
     b.scenery = def.build(b);
     b.rng = rng.fork(9);
     yield;
-    for (const [name, install] of def.toys) {
+    // Every isle has the learning wishes; its own folder need not know.
+    for (const [name, install] of [...def.toys, ['lessons', installLessons] as const]) {
       try {
         this.toys.push(install(b));
       } catch (e) {
@@ -172,7 +176,33 @@ export class World {
     b.ground.collidersChanged();
     bake(b.scene);
     this.models = new FarModels(b.scene, WHO.map((w) => this.rigs[w].root));
+    b.save.onWrite(() => this.keepSpots());
     this.ready = true;
+  }
+
+  /** Where both stand, for the next time the page is opened. */
+  private keepSpots(): void {
+    const { heroes, save, ground } = this.is, out: Record<string, number[]> = {};
+    for (const w of WHO) {
+      const h = heroes[w], { x, z } = h.pos;
+      // Not from inside a house, from a boat or out at sea: then the last good place counts.
+      if (!h.carried && !h.busy && ground.open(x, z, h.pos.y, h.feel.r * 0.8)) out[w] = [+x.toFixed(1), +z.toFixed(1), +h.heading.toFixed(2)];
+    }
+    if (Object.keys(out).length) save.set('heroes', { ...save.record('heroes'), ...out });
+  }
+
+  /** Opened again: they stand where they were left. After a trip they come from the ferry instead. */
+  restoreSpots(): void {
+    const { heroes, save, ground } = this.is, had = save.record<unknown>('heroes');
+    for (const w of WHO) {
+      const v = had[w], at = Array.isArray(v) && v.length === 3 && v.every((n) => typeof n === 'number' && Number.isFinite(n)) ? (v as number[]) : null;
+      if (at && ground.open(at[0]!, at[1]!, ground.height(at[0]!, at[1]!), heroes[w].feel.r * 0.8)) heroes[w].put(at[0]!, at[1]!, at[2]!);
+    }
+    // Together, however far apart the last visit ended for a child who played alone.
+    const lead = heroes[this.is.party.lead].pos, mate = heroes[other(this.is.party.lead)], spot = { x: 0, z: 0 };
+    if (Math.hypot(mate.pos.x - lead.x, mate.pos.z - lead.z) < 14) return;
+    ground.nearestOpen(lead.x - 2.6, lead.z + 1, mate.feel.r, spot);
+    mate.put(spot.x, spot.z);
   }
 
   private restoreGround(): void {

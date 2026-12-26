@@ -1,4 +1,6 @@
 /** Dressing tower: the child's own unicorn on a round stage before a mirror. Everything is free choosing and making. */
+import { ownChoice, ownSwatch } from '../fabrics.ts';
+import { tintTray } from '../crafts/parts.ts';
 import { Color, Group, Mesh, Vector3 } from 'three';
 import { Spring, clamp, damp, easeInOut, turn } from '../../core/math.ts';
 import { PAL } from '../../render/palette.ts';
@@ -785,7 +787,8 @@ export const tower: ProjectDef = {
       two ? 3 : Math.min(4, 2 + Math.ceil(L / 2)),
     ) as FabricId[];
     if (jobs.includes('cloth')) {
-      const hs = hue('cloth-hue', two ? 3 : 3 + (L > 3 ? 0 : 1));
+      const own = ownChoice(b, 1),
+        hs = hue('cloth-hue', two ? 3 : 3 + (L > 3 ? 0 : 1));
       add(
         cloth(b, {
           id: 'cloth',
@@ -795,14 +798,25 @@ export const tower: ProjectDef = {
           at: [0.5, 1.0, -0.2],
           items: () =>
             pair(
-              fabs.map((f) => swatch('fab:' + f, { fabric: f, hex: garment.hex }, mats)),
+              [
+                ...fabs.slice(0, fabs.length - own.length).map((f) => swatch('fab:' + f, { fabric: f, hex: garment.hex }, mats)),
+                // Cloth from the loom or the needles lies among the others.
+                ...own.map((o) => ownSwatch(o, mats)),
+              ],
               hs.map((h) => drop(h)),
             ),
           enter: ensure,
           show: (id, now) => {
             ensure();
-            if (id.startsWith('fab')) garment.fabric = word(id) as FabricId;
-            else garment.hex = hexes(id);
+            const mine = id.startsWith('own:') ? own.find((o) => o.id === word(id)) : undefined;
+            garment.own = mine ?? null;
+            if (mine) garment.fabric = mine.fabric;
+            else if (id.startsWith('fab')) garment.fabric = word(id) as FabricId;
+            else {
+              garment.hex = hexes(id);
+              // The samples take the colour on, so that they show what one gets.
+              if (!now) tintTray(b, ['fab'], garment.hex);
+            }
             renew();
             if (!now) flourish();
           },
@@ -831,9 +845,11 @@ export const tower: ProjectDef = {
           enter: ensure,
           show: (id, now) => {
             ensure();
+            garment.own = null;
             if (id.startsWith('print')) garment.print = word(id) as PrintId;
             else {
               garment.hex2 = hexes(id);
+              if (!now) tintTray(b, ['print'], garment.hex, garment.hex2);
               if (garment.print === 'plain') garment.print = ps[0]!;
             }
             renew();
@@ -1159,7 +1175,7 @@ export const tower: ProjectDef = {
       test(b, {
         id: 'twirl',
         icon: 'bn:twirl',
-        shot: { ...body, at: [0.2, 1.75, 0], w: 4.7, h: 3.5 },
+        shot: { ...body, at: [0.1, 1.62, 0], w: 4.0, h: 3.1 },
         lever: {
           on: bell,
           at: [0, 0.22, 0],

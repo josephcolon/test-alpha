@@ -137,7 +137,7 @@ for (const id of isles) {
       for (let k = 0; k < 8 && !inside; k++) T.lead(w, s.x + Math.sin(s.facing) * 0.6, s.z + Math.cos(s.facing) * 0.6, 1, 0.2);
       I.step(4);
       // A workshop stays open until its arrow is pressed; the rest of its checks are in work.mjs.
-      if (I.app.shop.bench) {
+      if (I.app.shop.inside) {
         for (const t of ['pointerdown', 'pointerup']) document.querySelector('.bn-exit').dispatchEvent(new PointerEvent(t, { pointerId: 5, bubbles: true }));
         I.step(4);
       }

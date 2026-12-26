@@ -514,7 +514,7 @@ export class Bench {
     this.time += dt;
     this.untouched[0]! += dt;
     this.untouched[1]! += dt;
-    for (const f of this.fingers.values()) if (f.hold) this.untouched[f.half] = 0;
+    if (this.fingers.size) for (const f of this.fingers.values()) if (f.hold) this.untouched[f.half] = 0;
     if (this.asked !== null && this.untouched[this.asked]! > STILL) this.leave();
     for (let i = 0; i < this.tweens.length; i++) {
       const t = this.tweens[i]!;
@@ -529,7 +529,7 @@ export class Bench {
     }
     const s = this.step;
     if (s && this.phase === 'work') {
-      for (const f of this.fingers.values()) {
+      if (this.fingers.size) for (const f of this.fingers.values()) {
         f.t += dt;
         f.still += dt;
         if (f.hold) {

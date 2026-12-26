@@ -19,6 +19,7 @@ import {
 } from './garments.ts';
 import { Hair, STYLES, type HairLook } from './hair.ts';
 import { gem, gemAt, hatOf } from './hats.ts';
+import { buildCap, buildNeck, buildTiara, readCrafts, type Crafts } from './craft.ts';
 
 export interface UnicornLook {
   v: 1;
@@ -28,6 +29,7 @@ export interface UnicornLook {
   hair: HairLook | null;
   hat: string | null;
   gems: (number | null)[];
+  /** Knitted and jewelled things (craft.ts). A cap or a tiara takes the place of the hat. */ craft?: Crafts | null;
 }
 export const plainUnicorn = (): UnicornLook => ({
   v: 1,
@@ -63,6 +65,8 @@ export function readUnicorn(d: unknown): UnicornLook {
       tip: typeof h.tip === 'number' ? h.tip : null,
     };
   o.hat = hatOf(x.hat)?.id ?? null;
+  const craft = readCrafts(x.craft);
+  if (craft) o.craft = craft;
   if (Array.isArray(x.gems)) o.gems = x.gems.slice(0, 8).map((g) => (typeof g === 'number' ? g : null));
   return o;
 }
@@ -130,6 +134,7 @@ export class UnicornDress {
     }
     return null;
   }
+  private onlyBeads = false;
   /** Garment, collar and leg warmers again, after a change. */
   dress(): void {
     const l = this.look,
@@ -141,13 +146,19 @@ export class UnicornDress {
     this.legs = this.drop(this.legs) as null;
     if (l.garment) {
       const g = l.garment;
-      if (g.fabric === 'fur') {
+      if (g.fabric === 'fur' && !g.own) {
         buildGarment(fur, { ...g, sewn: [] }, false);
         const top = { ...g };
         sewnOnly(flat, top, this.trim);
       } else buildGarment(flat, g, this.trim);
     }
-    if (l.collar) buildCollar(into(l.collar.fabric), l.collar.id, l.collar);
+    if (l.collar) buildCollar(into(l.collar.own ? l.collar.own.fabric : l.collar.fabric), l.collar.id, l.collar);
+    this.onlyBeads = flat.empty && !fur.empty;
+    if (l.craft?.neck) {
+      const beads = new Builder();
+      buildNeck(beads, 'unicorn', l.craft.neck);
+      flat.model(beads.build().geometry);
+    }
     if (!flat.empty) {
       const m = new Mesh(flat.build(), this.mats.flat);
       m.receiveShadow = true;
@@ -180,6 +191,8 @@ export class UnicornDress {
     const g = this.fur?.geometry as InstancedBufferGeometry | undefined;
     if (g?.isInstancedBufferGeometry) g.instanceCount = on ? 2 : FUR_SHELLS;
     if (this.hat) this.hat.castShadow = !on;
+    // Beads over fur are a mesh of their own: a few pixels from there, so they save their draw call.
+    if (this.cloth && this.onlyBeads) this.cloth.visible = !on;
   }
   /** What stamps can be pressed on. */
   get sheets(): Mesh[] {
@@ -209,11 +222,14 @@ export class UnicornDress {
   hats(): void {
     this.hat = this.drop(this.hat);
     const h = hatOf(this.look.hat),
-      s = this.rig.slots.hat;
-    if (!h || !s) return;
-    const b = new Builder();
-    h.build(b);
-    h.gems.forEach((g, i) => {
+      s = this.rig.slots.hat,
+      made = this.look.craft,
+      b = new Builder();
+    if (!s || !(h || made?.cap || made?.tiara)) return;
+    if (made?.cap) buildCap(b, made.cap, 0, 0, 1);
+    else if (made?.tiara) buildTiara(b, made.tiara, 0, 0, 1);
+    else h!.build(b);
+    if (h && !made?.cap && !made?.tiara) h.gems.forEach((g, i) => {
       const c = this.look.gems[i];
       if (typeof c !== 'number') return;
       const p = gemAt(h, i);

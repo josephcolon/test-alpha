@@ -3,12 +3,13 @@
  * is not drawn, the bench takes the whole picture, and what was made there goes home with the heroes.
  *
  *   is.bench.at(door, 'truck-garage');            // what lies behind a door
+ *   is.bench.at(door, ['truck-garage', 'workbench']); // several: the room opens with things to choose from
  *   is.bench.open('truck-garage', 'truck', door); // the same by hand
  *
  * Workshop lives as long as the page, like Trip. IsleBench is the part one isle can see.
  */
 import { other, type Who } from '../core/types.ts';
-import { openBench, projectOf, type Bench, type BenchHost, type HeroRig, type ProjectDef } from '../bench/index.ts';
+import { Chooser, hasDraft, openBench, projectOf, type Bench, type BenchHost, type HeroRig, type ProjectDef } from '../bench/index.ts';
 import type { Island } from '../island.ts';
 import type { Made } from '../life/made.ts';
 import { HATS } from '../toys/dress/hats.ts';
@@ -29,10 +30,13 @@ declare module '../core/events.ts' {
 
 /** The sheet's CSS transition takes a little less. */
 const SHUT = 0.4;
-type Phase = 'out' | 'closing' | 'in' | 'leaving';
+type Phase = 'out' | 'closing' | 'choosing' | 'in' | 'leaving';
 
 interface Job {
+  /** What is made: while they still choose, the first one. */
   def: ProjectDef;
+  /** Everything behind this door. More than one: they choose first. */
+  all: ProjectDef[];
   who: Who;
   door: Door | null;
 }
@@ -40,6 +44,8 @@ interface Job {
 export class Workshop {
   /** The bench while somebody works there. */
   bench: Bench | null = null;
+  /** The room with things to choose from, before the bench. */
+  chooser: Chooser | null = null;
   private readonly app: App;
   private readonly layer: HTMLElement;
   private readonly host: BenchHost;
@@ -47,6 +53,8 @@ export class Workshop {
   private t = 0;
   private job: Job | null = null;
   private made: Made | null = null;
+  /** The hero who wears what was made, when the project itself does not say so. */
+  private proud: Who | null = null;
 
   constructor(app: App, stage: HTMLElement) {
     this.app = app;
@@ -76,6 +84,7 @@ export class Workshop {
         set: (key, value) => global.set(key, value),
       },
       get reduced() { return app.reduced; },
+      friends: () => app.world.is.folk.friends.map((f) => f.kind),
     };
   }
 
@@ -86,7 +95,7 @@ export class Workshop {
 
   /** The bench is drawn and stepped instead of the isle. */
   get inside(): boolean {
-    return this.bench !== null;
+    return this.bench !== null || this.chooser !== null;
   }
 
   /** A new copy of a hero with the colours and the hat of today. */
@@ -107,11 +116,12 @@ export class Workshop {
   }
 
   /** Close the sheet and open that workshop behind it. False when it cannot be done now. */
-  open(project: string, who: Who, door: Door | null): boolean {
-    const { app } = this, def = projectOf(project);
+  open(project: string | readonly string[], who: Who, door: Door | null): boolean {
+    const { app } = this, all = projectsOf(project), def = all[0];
     if (!def || this.busy || app.trip.away || app.ui.choosing || !app.world.ready) return false;
-    this.job = { def, who, door };
+    this.job = { def, all, who, door };
     this.made = null;
+    this.proud = null;
     app.world.is.together.drop();
     app.ui.openMenu(false);
     app.ui.sailing(true);
@@ -128,6 +138,24 @@ export class Workshop {
     this.t = 0;
   }
 
+  /** Several things behind one door: they stand in the room, and one touch takes one of them. */
+  private offer(): void {
+    const { job, app } = this, { party } = app.world.is, all = job!.all;
+    app.sound.hum(0, 0.1, 0, 0);
+    this.chooser = new Chooser(this.host, {
+      defs: all,
+      players: party.count,
+      waiting: all.find((d) => hasDraft(this.host, d.id))?.id ?? null,
+      pick: (id) => {
+        job!.def = projectOf(id)!;
+        job!.all = [job!.def];
+        this.layer.classList.add('shut');
+        this.go('closing');
+      },
+      leave: () => this.out(),
+    });
+  }
+
   private build(): void {
     const { app } = this, { def, who } = this.job!, { global } = app.book, { party, made } = app.world.is;
     const visits = global.record<number>('visits'), n = Number(visits[def.id]) || 0, done = made.of(def.kind ?? def.id).length;
@@ -139,8 +167,8 @@ export class Workshop {
     this.bench = openBench(this.host, {
       project: def.id,
       players: party.count,
-      // As outside: she has the left half of the picture, he the right one.
-      left: 'unicorn',
+      // As outside: she has the left half of the picture, he the right one, or as the grown-ups set it.
+      left: this.app.settings.left,
       // The hero on the table cannot also stand by and watch.
       solo: def.wears ?? who,
       seed: code + n * 131 + app.seed,
@@ -155,6 +183,8 @@ export class Workshop {
   private keep(result: unknown): void {
     const { is } = this.app.world, { def } = this.job!;
     if (def.wears) is.looks.set(def.wears, result, true);
+    // Somebody else wears it: a friend, or the hero whom it was made for.
+    try { this.proud = def.home?.(is, result) ?? null; } catch (e) { console.error('cannot wear ' + def.id, e); }
     this.made = is.made.add(def.kind ?? def.id, result as Record<string, unknown>);
     this.app.book.flush();
   }
@@ -170,10 +200,14 @@ export class Workshop {
     this.t += dt;
     try {
       if (this.phase === 'closing' && this.t > SHUT) {
-        this.build();
+        this.dropChooser();
+        const many = this.job!.all.length > 1;
+        if (many) this.offer();
+        else this.build();
         this.layer.classList.remove('shut');
-        this.go('in');
+        this.go(many ? 'choosing' : 'in');
       }
+      this.chooser?.update(dt);
       this.bench?.update(dt);
     } catch (e) {
       // Never stuck: whatever went wrong in there, the way out is always open.
@@ -187,7 +221,7 @@ export class Workshop {
   private home(): void {
     const { app } = this, { is } = app.world, { def, who, door } = this.job!, thing = this.made;
     this.clear();
-    if (thing && def.wears) app.faces();
+    if (thing && (def.wears || this.proud)) app.faces();
     app.input.on = !app.paused;
     this.go('out');
     this.job = null;
@@ -195,11 +229,18 @@ export class Workshop {
     this.layer.classList.remove('on');
     if (door) door.leave();
     else app.ui.sailing(false);
-    is.bench.back(def, who, door, thing);
+    is.bench.back(this.proud ? { ...def, wears: this.proud } : def, who, door, thing);
+  }
+
+  private dropChooser(): void {
+    const c = this.chooser;
+    this.chooser = null;
+    c?.dispose();
   }
 
   private clear(): void {
     const b = this.bench;
+    this.dropChooser();
     this.bench = null;
     try { b?.dispose(); } catch (e) { console.error('workshop did not tidy up', e); }
     this.layer.firstElementChild!.replaceChildren();
@@ -211,16 +252,29 @@ export class Workshop {
   }
 
   resize(): void {
+    this.chooser?.resize();
     this.bench?.resize();
   }
 
   draw(): void {
+    this.chooser?.draw();
     this.bench?.draw();
   }
 
   state(): unknown {
-    return { phase: this.phase, project: this.job?.def.id ?? null, bench: this.bench?.state() ?? null };
+    return { phase: this.phase, project: this.job?.def.id ?? null, bench: this.bench?.state() ?? null, choosing: this.chooser?.state() ?? null };
   }
+}
+
+/** The known ones of these projects. One that is not there (yet) is left out with a word on the console: a door is never dead because of it. */
+function projectsOf(ids: string | readonly string[]): ProjectDef[] {
+  const out: ProjectDef[] = [];
+  for (const id of typeof ids === 'string' ? [ids] : ids) {
+    const def = projectOf(id);
+    if (def) out.push(def);
+    else console.warn('no project ' + id);
+  }
+  return out;
 }
 
 /** What an isle knows of the workshops: is.bench. */
@@ -240,17 +294,22 @@ export class IsleBench {
   }
 
   /** Go to work. With a door, its door.leave() is called afterwards. False when that is not possible now. */
-  open(project: string, who: Who, door: Door | null = null): boolean {
+  open(project: string | readonly string[], who: Who, door: Door | null = null): boolean {
     return this.shop.open(project, who, door);
   }
 
-  /** This workshop lies behind this door from now on. */
-  at(door: Door, project: string): void {
-    const def = projectOf(project);
-    if (!def) throw new Error('no project ' + project);
+  /** This workshop lies behind this door from now on. Several projects: the children choose when they come in. */
+  at(door: Door, project: string | readonly string[]): void {
+    const defs = projectsOf(project);
+    if (!defs.length) throw new Error('no project ' + String(project));
     door.open = (who) => { if (!this.open(project, who, door)) door.leave(); };
-    const last = this.is.made.last(def.kind ?? def.id);
-    if (def.show && last?.isle === this.is.id) this.exhibit(def, door, last, true);
+    // The newest thing that was made here stands beside the door.
+    let best: Made | null = null, whose: ProjectDef | null = null;
+    for (const def of defs) {
+      const last = def.show && def.outside !== this.is.id ? this.is.made.last(def.kind ?? def.id) : null;
+      if (last?.isle === this.is.id && last.id > (best?.id ?? -1)) { best = last; whose = def; }
+    }
+    if (best && whose) this.exhibit(whose, door, best, true);
   }
 
   /** @internal The heroes come out: show what they have. */
@@ -275,7 +334,7 @@ export class IsleBench {
       is.heroes[other(proud.who)].gaze(x, z, 3);
       is.fx.burst('star', x, y + 1.6, z, { n: 18, color: colors, size: 0.2, out: 2.6, up: 3, fall: 0.3, life: 1.3 });
       is.scenery.greet(x, z);
-      if (def.show && door) this.exhibit(def, door, thing, false);
+      if (def.show && door && def.outside !== is.id) this.exhibit(def, door, thing, false);
     });
   }
 
