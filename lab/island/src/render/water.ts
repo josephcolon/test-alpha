@@ -4,16 +4,17 @@
  * world/waves.ts; shore, dug pools and rings come from small textures.
  */
 import { BufferAttribute, BufferGeometry, Color, DataTexture, DataUtils, HalfFloatType, LinearFilter, Mesh, RedFormat, ShaderMaterial, Vector2, Vector4, type IUniform } from 'three';
+import type { IsleLook } from '../isles/types.ts';
 import { NX, NZ, SAND, SX, SZ, WORLD } from '../world/land.ts';
 import type { Ripples } from '../world/ripples.ts';
 import { WAVE_GLSL } from '../world/waves.ts';
 import { shared } from './toy.ts';
 
-const STEP = 1.2, IW = 68, IDN = 41, IDS = 21;
+const STEP = 1.5, IW = 54, IDN = 33, IDS = 17;
 export class WaterView {
   readonly mesh: Mesh; readonly mat: ShaderMaterial;
   private readonly ripples: Ripples; private readonly rip = new Uint16Array(NX * NZ); private readonly ripTex: DataTexture;
-  constructor(ripples: Ripples, height: DataTexture, sand: DataTexture, noise: IUniform, sun: { color: IUniform; fog: IUniform; fogRange: IUniform }) {
+  constructor(ripples: Ripples, height: DataTexture, sand: DataTexture, noise: IUniform, sun: { color: IUniform; fog: IUniform; fogRange: IUniform }, look: IsleLook['water']) {
     this.ripples = ripples;
     this.ripTex = new DataTexture(this.rip, NX, NZ, RedFormat, HalfFloatType);
     this.ripTex.magFilter = this.ripTex.minFilter = LinearFilter; this.ripTex.needsUpdate = true;
@@ -33,7 +34,7 @@ export class WaterView {
         uHeight: { value: height }, uSand: { value: sand }, uRip: { value: this.ripTex }, uNoise: noise,
         uWorld: { value: new Vector4(WORLD.x0, WORLD.z0, WORLD.w, WORLD.d) }, uSandR: { value: new Vector4(SAND.x0, SAND.z0, SAND.x1 - SAND.x0, SAND.z1 - SAND.z0) },
         uGrid: { value: new Vector4(NX, NZ, SX, SZ) }, uAt: { value: new Vector2() },
-        cShallow: { value: new Color(0x9df0dc) }, cMid: { value: new Color(0x45cce0) }, cDeep: { value: new Color(0x2a8fd4) }, cFoam: { value: new Color(0xffffff) },
+        cShallow: { value: new Color(look.shallow) }, cMid: { value: new Color(look.mid) }, cDeep: { value: new Color(look.deep) }, cFoam: { value: new Color(0xffffff) },
       },
       vertexShader: /* glsl */ `
 uniform float uTime; uniform vec2 uAt; uniform vec4 uWorld, uGrid; uniform sampler2D uHeight, uRip;
@@ -112,6 +113,7 @@ void main(){
     });
     this.mesh = new Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5;
   }
+  dispose(): void { this.mesh.geometry.dispose(); this.ripTex.dispose(); }
   sync(x: number, z: number): void {
     (this.mat.uniforms.uAt!.value as Vector2).set(Math.round(x / STEP) * STEP, Math.round(z / STEP) * STEP);
     if (this.ripples.dirty) {

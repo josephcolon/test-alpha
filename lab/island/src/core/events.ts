@@ -32,6 +32,8 @@ export class Events {
     l.push(fn as (e: never) => void);
     return () => { const i = l.indexOf(fn as (e: never) => void); if (i >= 0) l.splice(i, 1); };
   }
+  /** Forget every listener: the world they belonged to is gone. */
+  clear(): void { this.map.clear(); }
   emit<K extends keyof IslandEvents>(k: K, e: IslandEvents[K]): void {
     const l = this.map.get(k);
     if (l) for (let i = 0; i < l.length; i++) (l[i] as unknown as Fn<K>)(e);

@@ -43,6 +43,7 @@ const VOICES: Record<string, Voice> = {
   chime: (k, t, o) => { [0, 2, 4, 7].forEach((n, i) => k.bell(t + i * 0.1, note(n) * o.pitch, 0.1 * o.gain, 0.9)); },
   honk: (k, t, o) => { k.tone(t, 392 * o.pitch, 0.16, 0.08 * o.gain, 'triangle'); k.tone(t + 0.17, 523 * o.pitch, 0.24, 0.08 * o.gain, 'triangle'); },
   whinny: (k, t, o) => { for (let i = 0; i < 5; i++) k.tone(t + i * 0.07, (900 - i * 55 + (i % 2) * 130) * o.pitch, 0.08, 0.055 * o.gain, 'triangle'); },
+  boing: (k, t, o) => { k.tone(t, 210 * o.pitch, 0.34, 0.16 * o.gain, 'sine', 520 * o.pitch); k.tone(t + 0.05, 420 * o.pitch, 0.3, 0.05 * o.gain, 'triangle', 760 * o.pitch); },
   whoosh: (k, t, o) => k.hiss(t, 0.5, 0.08 * o.gain, 700 * o.pitch, 0.8, 1900),
 };
 export class Sound {
@@ -52,6 +53,8 @@ export class Sound {
   private lx = 0; private lz = 0; muted = false;
   /** Add your own: sound.define('hammer', (k, t, o) => k.tone(t, 500, .1, .2 * o.gain)). Peak gains of 0.05 to 0.2. */
   define(name: string, v: Voice): void { this.voices.set(name, v); }
+  /** Forget what the toys of an isle added: such a recipe would keep its whole isle in memory. */
+  forget(): void { this.voices.clear(); for (const [n, v] of Object.entries(VOICES)) this.voices.set(n, v); }
   get names(): string[] { return [...this.voices.keys()]; }
   /** Called from a touch: browsers only allow sound then. */
   unlock(): void {

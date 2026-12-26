@@ -1,0 +1,25 @@
+.bn{position:absolute;inset:0;z-index:20;pointer-events:auto;touch-action:none;overflow:hidden;color:#4a4060;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+.bn *{box-sizing:border-box}
+.bn button{position:absolute;border:0;margin:0;padding:0;border-radius:50%;display:grid;place-items:center;background:#fffaf0;touch-action:none;cursor:pointer;box-shadow:0 6px 0 rgba(74,64,96,.14),0 10px 22px rgba(74,64,96,.2);transition:transform .22s cubic-bezier(.3,1.5,.5,1),opacity .25s}
+.bn button svg{width:64%;height:64%;display:block;pointer-events:none}
+.bn button.down{transform:translateY(4px) scale(.94)!important}
+.bn-exit{left:calc(max(12px,env(safe-area-inset-left,0px)));top:calc(max(10px,env(safe-area-inset-top,0px)));width:76px;height:76px}
+.bn-tick{width:88px;height:88px;background:#8fdcb4!important;opacity:0;transform:scale(.4);visibility:hidden}
+.bn-tick.on{opacity:1;transform:none;visibility:visible}
+.bn-tick.said{background:#ffe6a0!important}
+.bn-tick.call{animation:bn-breathe 1.5s ease-in-out infinite}
+@keyframes bn-breathe{0%,100%{transform:none}50%{transform:scale(1.1)}}
+.bn-plan{position:absolute;left:50%;top:calc(max(8px,env(safe-area-inset-top,0px)));transform:translateX(-50%);display:flex;gap:6px;padding:5px 10px;border-radius:26px;background:rgba(255,250,240,.86);pointer-events:none;box-shadow:0 4px 12px rgba(74,64,96,.12)}
+.bn-plan i{display:block;width:30px;height:30px;opacity:.42;transform:scale(.82);transition:transform .35s cubic-bezier(.3,1.5,.5,1),opacity .3s;position:relative}
+.bn-plan i svg{width:100%;height:100%;display:block}
+.bn-plan i.now{opacity:1;transform:scale(1.18)}
+.bn-plan i.done{opacity:1;transform:scale(.82)}
+.bn-plan i.done::after{content:"";position:absolute;right:-3px;bottom:-3px;width:13px;height:13px;border-radius:50%;background:#7fcf7a;box-shadow:0 0 0 2px #fffaf0}
+.bn-hand{position:absolute;left:0;top:0;width:66px;height:66px;margin:-8px 0 0 -26px;pointer-events:none;opacity:0;transition:opacity .3s;will-change:transform}
+.bn-hand svg{width:100%;height:100%;filter:none}
+.bn-hand.on{opacity:1}
+.bn-sheet{position:absolute;inset:0;background:#fff3df;pointer-events:none;opacity:0}
+.bn-also{visibility:hidden;opacity:0;top:calc(max(10px,env(safe-area-inset-top,0px)) + 92px)}
+.bn-also.right{left:auto;right:calc(max(12px,env(safe-area-inset-right,0px)));top:calc(max(10px,env(safe-area-inset-top,0px)))}
+.bn-also.on{visibility:visible;opacity:1;animation:bn-breathe 1.5s ease-in-out infinite}
+.bn-also.right svg{transform:scaleX(-1)}

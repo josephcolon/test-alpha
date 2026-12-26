@@ -1,9 +1,9 @@
 // The whole story with real taps, inside a sandboxed frame with a strict content policy and no storage:
 // from the title to the lanterns, alone and together. node tests/story.mjs [chromium|webkit]
 import { createServer } from 'node:http'; import { readFileSync } from 'node:fs'; import { chromium, webkit } from 'playwright';
-const kind = process.argv[2] ?? 'chromium', PORT = +(process.env.STORY_PORT ?? 6013), page = readFileSync(new URL('../dist/index.html', import.meta.url)); let fail = 0; const ok = (n, v, x = '') => { if (!v) fail = 1; console.log(v ? 'ok  ' : 'FAIL', n, x); };
+const kind = process.argv[2] ?? 'chromium', PORT = +(process.env.STORY_PORT ?? 6013), page = readFileSync(process.env.ISLAND_OUT ? process.env.ISLAND_OUT + '/index.html' : new URL('../dist/index.html', import.meta.url)); let fail = 0; const ok = (n, v, x = '') => { if (!v) fail = 1; console.log(v ? 'ok  ' : 'FAIL', n, x); };
 const csp = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'", asked = [];
-const srv = createServer((q, r) => { asked.push(q.url); r.setHeader('content-type', 'text/html'); if (q.url.startsWith('/in')) { r.setHeader('content-security-policy', csp); r.end(page); } else r.end(`<body style="margin:0"><iframe sandbox="allow-scripts" src="/in?q=0.5&seed=${q.url.length}" style="border:0;width:844px;height:390px"></iframe>`); }).listen(PORT, '127.0.0.1');
+const srv = createServer((q, r) => { asked.push(q.url); r.setHeader('content-type', 'text/html'); if (q.url.startsWith('/in')) { r.setHeader('content-security-policy', csp); r.end(page); } else r.end(`<body style="margin:0"><iframe sandbox="allow-scripts" src="/in?isle=seaside&q=0.5&seed=${q.url.length}" style="border:0;width:844px;height:390px"></iframe>`); }).listen(PORT, '127.0.0.1');
 const b = await (kind === 'webkit' ? webkit : chromium).launch(kind === 'webkit' ? {} : { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 for (const count of [1, 2]) {
   asked.length = 0; const c = await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true }), p = await c.newPage(), bad = []; p.on('pageerror', (e) => bad.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') bad.push(m.text().slice(0, 200)); });
@@ -11,6 +11,8 @@ for (const count of [1, 2]) {
   const card = await f.evaluate((n) => { const r = document.querySelector(n === 2 ? '.card.both' : '.card.truck').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, count);
   await p.touchscreen.tap(...card); await p.waitForTimeout(800); const s0 = await f.evaluate(() => window.__island.state); ok(`${count} player(s): a touch on the card starts it`, !s0.paused && s0.players === count);
   const log = []; let day = 0, t = 0, taps = 0;
+  // A visit lasts about ten minutes; begin a few minutes into it, so that this test does not.
+  await f.evaluate(() => { window.__island.island.session.play = 300; });
   // Only fingers: on the wish pictures that can be seen, else somewhere on the island. Time is stepped on because drawing is slow here.
   for (let k = 0; k < 90 && day < 0.95; k++) {
     const at = await f.evaluate((k) => { const I = window.__island, is = I.island; I.draw(); const w = is.wishes.list.filter((q) => !q.granted && q.bubble?.vis); if (w.length) { const q = w[k % w.length]; return [q.bubble.px, q.bubble.py - 45, q.id]; } return [[640, 120], [200, 130], [430, 90], [700, 220], [150, 250]][k % 5]; }, k);

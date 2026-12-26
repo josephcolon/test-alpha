@@ -2,7 +2,7 @@
 import { chromium } from 'playwright';
 const who = process.argv[2] ?? 'truck', out = process.argv[3], b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const ctx = await b.newContext({ viewport: { width: 667, height: 375 }, hasTouch: true }), p = await ctx.newPage(), cdp = await ctx.newCDPSession(p); let bad = 0; const ok = (n, v, note = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', `${who}: ${n}`, note); };
-p.on('pageerror', (e) => ok('no errors', false, e.message)); await p.goto(`http://127.0.0.1:${process.env.PORT ?? 6011}/?nosave&q=0.5&seed=3`); await p.waitForFunction(() => window.__island); await p.waitForTimeout(1500);
+p.on('pageerror', (e) => ok('no errors', false, e.message)); await p.goto(`http://127.0.0.1:${process.env.PORT ?? 6011}/?isle=seaside&nosave&q=0.5&seed=3`); await p.waitForFunction(() => window.__island); await p.waitForTimeout(1500);
 const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
 const c = await p.evaluate((w) => { const e = document.querySelector('.card.' + (w === 'two' ? 'both' : w)).getBoundingClientRect(); return [e.x + e.width / 2, e.y + e.height / 2]; }, who); await p.touchscreen.tap(...c); await p.waitForTimeout(3000);
 for (const h of who === 'two' ? ['truck', 'unicorn'] : [who]) {

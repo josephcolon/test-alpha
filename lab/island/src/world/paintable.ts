@@ -72,13 +72,16 @@ export class Paintable {
     C.needsUpdate = P.needsUpdate = true;
   }
 }
+const HERO = /^(truck|unicorn):/;
 export class Paintables {
   readonly list: Paintable[] = [];
-  private readonly events: Events; private readonly save: Save;
-  constructor(events: Events, save: Save) { this.events = events; this.save = save; }
+  private readonly events: Events; private readonly save: Save; private readonly global: Save;
+  constructor(events: Events, save: Save, global: Save = save) { this.events = events; this.save = save; this.global = global; }
+  /** The heroes keep their colours on every isle; everything else belongs to its place. */
+  private drawer(id: string): Save { return HERO.test(id) ? this.global : this.save; }
   /** Register a thing. What the children did to it on an earlier visit comes back by itself. */
   add(s: PaintableSpec): Paintable {
-    const o = new Paintable(s), was = this.save.get<Record<string, Saved>>('coats', {})[s.id];
+    const o = new Paintable(s), was = this.drawer(s.id).record<Saved>('coats')[s.id];
     if (was && typeof was === 'object') { o.awake = was.awake === true || o.awake; Object.assign(o.coats, was.coats ?? {}); o.now(); }
     this.list.push(o); return o;
   }
@@ -98,6 +101,18 @@ export class Paintables {
   paint(o: Paintable, coat: Coat, by: Who | null, part: string | null = null, from: { x: number; y?: number; z: number } | null = null): void {
     o.awake = true; o.coats[part ?? o.nextPart()] = coat; o.run(from, 0.9); this.keep(o); this.events.emit('painted', { id: o.id, by });
   }
-  private keep(o: Paintable): void { const all = this.save.get<Record<string, Saved>>('coats', {}); all[o.id] = { awake: o.awake, coats: o.coats }; this.save.set('coats', all); }
+  private keep(o: Paintable): void { const d = this.drawer(o.id), all = d.record<Saved>('coats'); all[o.id] = { awake: o.awake, coats: o.coats }; d.set('coats', all); }
   update(dt: number): void { for (let i = 0; i < this.list.length; i++) this.list[i]!.step(dt); }
+}
+
+/** A second model of a hero (in a workshop) with the colours the first one has on the isles. */
+export function coatRig(rig: { skins: readonly { id: string; mesh: Mesh; model: Model }[] }, who: Who, global: Save): void {
+  const all = global.record<Partial<Saved>>('coats');
+  for (const s of rig.skins) {
+    const coats = all[`${who}:${s.id}`]?.coats;
+    if (!coats || typeof coats !== 'object') continue;
+    const o = new Paintable({ id: s.id, mesh: s.mesh, model: s.model, parts: [] });
+    Object.assign(o.coats, coats);
+    o.now();
+  }
 }

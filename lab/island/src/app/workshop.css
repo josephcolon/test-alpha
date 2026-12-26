@@ -1,0 +1,5 @@
+/* The workshop lies over the island: its own layer for the bench, and a warm sheet that hides the change of place. */
+.shop{position:absolute;inset:0;z-index:15;visibility:hidden;pointer-events:none;overflow:hidden}
+.shop.on{visibility:visible;pointer-events:auto}
+.shop-sheet{position:absolute;inset:0;z-index:30;background:#fff3df;opacity:0;transition:opacity .36s ease-in-out;pointer-events:none}
+.shop.shut .shop-sheet{opacity:1}

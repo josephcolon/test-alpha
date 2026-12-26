@@ -1,9 +1,10 @@
+/* Andika (SIL Open Font License, see assets/fonts/OFL.txt): one-storey a and g, as children learn them. */
 :root{--ink:#4a4060;--paper:#fffaf0;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#bfe9f4;touch-action:none;position:fixed;inset:0}
 #stage,#ui{position:absolute;inset:0;overflow:hidden}
 #view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
-#ui{pointer-events:none;color:var(--ink);font-family:ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold",system-ui,sans-serif}
+#ui{pointer-events:none;color:var(--ink);font-family:Andika,ui-rounded,system-ui,sans-serif}
 #ui button{pointer-events:auto;touch-action:none;border:0;padding:0;margin:0;background:none;color:inherit;font:inherit;cursor:pointer;display:grid;place-items:center}
 #ui svg{display:block;width:100%;height:100%}
 .act{position:absolute;bottom:calc(max(20px,var(--b)) + 6px);width:98px;height:98px;border-radius:50%;opacity:0;visibility:hidden;transform:scale(.5);transition:transform .32s cubic-bezier(.3,1.5,.5,1),opacity .25s,visibility 0s .3s;box-shadow:0 8px 0 rgba(74,64,96,.14),0 12px 26px rgba(74,64,96,.2)}
@@ -21,7 +22,7 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 .menu svg{width:28px!important;height:28px!important}.playing .menu{opacity:1!important;visibility:visible!important}
 .title{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(max(4vh,var(--t))) 20px calc(max(5vh,var(--b)));opacity:0;visibility:hidden;transition:opacity .45s,visibility 0s .45s}
 .title.on{opacity:1;visibility:visible;transition-delay:0s}
-.title h1{margin:0;font-size:clamp(26px,9vh,56px);font-weight:800;color:#fff;letter-spacing:.01em;text-shadow:0 3px 0 rgba(74,64,96,.28),0 6px 22px rgba(74,64,96,.32);line-height:1.05;text-align:center}
+.title h1{margin:0;padding:.12em .62em .16em;border-radius:1em;background:var(--paper);color:var(--ink);font-size:clamp(24px,8vh,50px);font-weight:700;line-height:1.12;text-align:center;box-shadow:0 5px 0 rgba(74,64,96,.14),0 12px 28px rgba(74,64,96,.2)}
 .cards{display:flex;gap:18px;align-items:flex-end;justify-content:center;max-width:100%}
 #ui .card{position:relative;box-sizing:border-box;width:min(48vh,25vw);height:min(54vh,30vw);border-radius:34px;border:11px solid var(--paper);background:none;box-shadow:0 8px 0 rgba(74,64,96,.18),0 16px 34px rgba(74,64,96,.24);transition:transform .15s;display:flex;align-items:center;justify-content:center;pointer-events:none}
 #ui .on .card{pointer-events:auto}
@@ -29,7 +30,8 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 .card.down{transform:translateY(6px) scale(.97)}
 #ui .card.unicorn{border-color:#ffe3f0}#ui .card.truck{border-color:#fff0c4}
 
-.rock{display:none;width:76px;height:76px;animation:rock 3.2s ease-in-out infinite}
+.turn{display:none;position:fixed;inset:0;z-index:50;pointer-events:auto;touch-action:none;place-items:center;background:#cdeefa}
+.turn svg{width:min(46vw,190px);height:min(46vw,190px);animation:rock 3.6s ease-in-out infinite}
 @keyframes rock{0%,20%{transform:rotate(0)}55%,80%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
 .panel{position:absolute;inset:0;display:flex;flex-direction:column;gap:16px;align-items:center;justify-content:center;background:rgba(74,64,96,.28);opacity:0;visibility:hidden;transition:opacity .25s,visibility 0s .25s}
 .panel.on{opacity:1;visibility:visible;pointer-events:auto;transition-delay:0s}
@@ -40,7 +42,12 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 .pick svg{width:46px!important;height:46px!important}.pick .face{width:46px;height:46px;grid-area:1/1;margin-right:-24px}.pick .face.unicorn{margin:0 0 0 -28px}
 #ui .pick.go{background:#8fdcb4}.pick.down{transform:scale(.94)}
 #ui .sure .pick{width:auto;padding:0 20px;display:flex;gap:10px;align-items:center;font-weight:700;font-size:18px}
-#ui .sure .yes{background:#ffd9d2}
+#ui .sure .yes{position:relative;background:#ece6ef;font-weight:400;font-size:15px;color:#7d7391}
+.yes>svg:not(.ring){opacity:.6}
+.yes .ring{position:absolute;left:17px;top:14px;width:52px!important;height:52px!important;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke:rgba(74,64,96,.12);stroke-width:5}
+.ring .fill{stroke:#ff9f8f;stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100;opacity:0}
+.yes.held .fill{opacity:1;stroke-dashoffset:0;transition:stroke-dashoffset 3s linear}
 .bubbles{position:absolute;inset:0}
 .bubble{position:absolute;left:0;top:0;width:0;height:0;opacity:0;transition:opacity .3s}
 .bubble.on{opacity:1}.bubble.on.dim{opacity:.34}
@@ -51,8 +58,8 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 .act.on.hey{animation:nudge 1.5s ease-in-out 2}
 @keyframes nudge{30%{transform:scale(1.13)}60%{transform:scale(.98)}80%{transform:scale(1.05)}}
 @keyframes bob{50%{transform:translateY(-5px)}}
-@media (prefers-reduced-motion:reduce){.bubble b,.act.on.hey{animation:none}.rock{animation-duration:9s}}
-@media (orientation:portrait){.title{justify-content:center;gap:5vh}.playing .rock{display:none}.rock{display:block}.cards{gap:8px}#ui .card{width:27vw;height:34vw}#ui .card.both{width:36vw}}
+@media (prefers-reduced-motion:reduce){.bubble b,.act.on.hey{animation:none}.turn svg{animation-duration:9s}}
+@media (orientation:portrait) and (max-width:900px){.turn{display:grid}}
 
 .hand{position:absolute;left:0;top:0;width:150px;height:90px;opacity:0;transition:opacity .5s ease;pointer-events:none}
 .hand.on{opacity:1}
@@ -64,3 +71,25 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 .hand span{position:absolute;left:0;top:0;width:54px;height:54px;animation:lead 2.8s ease-in-out infinite}
 @keyframes lead{0%{transform:translate(0,10px) scale(1.08);opacity:0}14%{transform:translate(0,0) scale(1);opacity:1}24%{transform:translate(0,0) scale(.92);opacity:1}70%{transform:translate(84px,16px) scale(.92);opacity:1}84%{transform:translate(84px,16px) scale(1.06);opacity:1}100%{transform:translate(84px,10px) scale(1.08);opacity:0}}
 @media (prefers-reduced-motion:reduce){.hand span{animation-duration:6s}}
+
+/* A wish beyond the edge of the picture: a smaller bubble with an arrow that points the way. */
+.bubble.far b{transform:scale(.86);animation:none}
+.bubble.far b::after{display:none}
+.bubble i{display:none}
+.bubble.far i{display:block;position:absolute;left:-46px;top:-96px;width:92px;height:92px;transform:rotate(var(--aim,0deg))}
+.bubble.far i::after{content:"";position:absolute;right:-2px;top:34px;border:12px solid transparent;border-left:15px solid #ffb84d;border-right:0;border-radius:4px;animation:call 1.8s ease-in-out infinite}
+@keyframes call{50%{transform:translateX(5px)}}
+
+/* Come along? On the side of the child who is asked, next to its own big button. */
+#ui .invite{position:absolute;bottom:calc(max(20px,var(--b)) + 122px);width:96px;height:96px;border-radius:50%;background:var(--paper);box-shadow:inset 0 0 0 8px var(--c),0 10px 26px rgba(74,64,96,.26);animation:invite 1.7s ease-in-out infinite}
+#ui .invite svg{width:58px;height:58px;pointer-events:none}
+.invite.truck{right:calc(max(18px,var(--r)) + 5px);--c:#ffc94d}
+.invite.unicorn{left:calc(max(18px,var(--l)) + 5px);--c:#ffa9ca}
+.sailing .invite{display:none!important}
+@keyframes invite{50%{transform:scale(1.07)}}
+@media (prefers-reduced-motion:reduce){.bubble.far i::after,#ui .invite{animation:none}}
+
+/* Good morning: one big calm sun over the sleeping house. */
+#ui .offer{position:absolute;left:50%;bottom:max(26px,calc(var(--b) + 12px));width:112px;height:112px;margin-left:-56px;border-radius:50%;background:var(--paper);box-shadow:0 12px 30px rgba(74,64,96,.3);animation:dawn 1.6s ease-in-out both}
+#ui .offer svg{width:78px;height:78px;pointer-events:none}
+@keyframes dawn{from{opacity:0;transform:translateY(16px)}}

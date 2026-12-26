@@ -17,6 +17,12 @@ export class CameraRig {
   get staged(): boolean { return this.shotT > 0; }
   /** A child wants to play on: give the view back. The title's own framing stays. */
   release(): void { if (this.shotT > 0) { this.shotT = 0; this.shot = null; } this.glanceT = 0; }
+  /**
+   * What the picture should show besides the heroes: moves the focus by (x, z) and stands at least
+   * `dist` away. The world sets it every step: towards the land when they swim, up to the signs over
+   * the doors when they stand in front of a house.
+   */
+  readonly lean = { x: 0, z: 0, dist: 0 };
   resize(w: number, h: number): void {
     this.width = w; this.height = h; const a = w / h; this.cam.aspect = a;
     // Keep the same width of world in view on narrow screens.
@@ -35,7 +41,8 @@ export class CameraRig {
       const sx = Math.abs(ax - bx), sz = Math.abs(az - bz), near = share < 0.5 ? clamp(1 - (Math.hypot(sx, sz) - 9) / 8, 0, 1) * share : share;
       x = lerp(ax, bx, near) + lerp(avx, bvx, near) * 0.42; z = lerp(az, bz, near) + lerp(avz, bvz, near) * 0.34 + 0.3; y = lerp(ay, by, near) * 0.75 + 0.6;
       const half = Math.tan((this.cam.fov * Math.PI) / 360), needX = (sx * (share < 0.5 ? near * 2 : 1) + 8.5) / (2 * half * this.cam.aspect) / 0.86, needZ = ((sz * (share < 0.5 ? near * 2 : 1)) * Math.sin(p) + 7) / (2 * half) / 0.86;
-      d = clamp(Math.max(needX, needZ), 22, 46) + Math.hypot(avx, avz) * 0.12;
+      x += this.lean.x; z += this.lean.z;
+      d = clamp(Math.max(needX, needZ, this.lean.dist), 22, 46) + Math.hypot(avx, avz) * 0.12;
     }
     const k = this.reduced ? rate * 0.6 : rate;
     this.focus.set(damp(this.focus.x, x, k, dt), damp(this.focus.y, y, k * 0.7, dt), damp(this.focus.z, z, k, dt)); this.dist = damp(this.dist, d, k * 0.6, dt); this.pitch = damp(this.pitch, p, k * 0.6, dt); this.yaw = damp(this.yaw, yaw, k * 0.6, dt); this.place();

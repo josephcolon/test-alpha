@@ -175,5 +175,9 @@ const shadeMat = new MeshBasicMaterial({ colorWrite: false, depthWrite: false })
 export const shades = (on: boolean): void => { shadeMat.visible = shadeMats.visible = on; };
 /** One round stand-in for many small things: a single draw call for all their shadows. */
 export function shadeInstances(max: number): InstancedMesh { const g = new SphereGeometry(1, 8, 5), m = new InstancedMesh(g, shadeMats, max); m.customDepthMaterial = twinDepth; m.count = 0; m.castShadow = true; m.frustumCulled = false; m.name = 'shades'; return m; }
+/** The same with unit boxes, for buildings that rise later. */
+export function shadeBoxes(max: number): InstancedMesh { const m = new InstancedMesh(new BoxGeometry(1, 1, 1), shadeMats, max); m.customDepthMaterial = twinDepth; m.count = 0; m.castShadow = true; m.frustumCulled = false; m.name = 'shades'; return m; }
 /** A plain, unseen stand-in that throws the shadow for a detailed model (which then keeps castShadow off). */
 export function shadeMesh(b: Builder): Mesh { const m = new Mesh(b.build().geometry, shadeMat); m.castShadow = true; m.receiveShadow = false; m.name = 'shade'; return m; }
+/** The materials of this module are shared by every isle and are never thrown away. */
+export const isShared = (m: unknown): boolean => m === toyMat || m === bigMat || m === leafMat || m === twinDepth || m === shadeMat || m === shadeMats || [...twins.values()].includes(m as MeshStandardMaterial);

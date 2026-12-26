@@ -8,6 +8,8 @@ export const smoothstep = (a: number, b: number, v: number): number => {
   return t * t * (3 - 2 * t);
 };
 export const easeInOut = (t: number): number => t * t * (3 - 2 * t);
+/** Fast at first, then slower and slower: something that arrives. */
+export const easeOut = (t: number): number => 1 - (1 - t) * (1 - t);
 export const easeOutBack = (t: number): number => { const u = t - 1; return 1 + 2.2 * u * u * u + 1.2 * u * u; };
 /** Frame-rate independent smoothing: rate is roughly "how many times per second". */
 export const damp = (a: number, b: number, rate: number, dt: number): number => b + (a - b) * Math.exp(-rate * dt);

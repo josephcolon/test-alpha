@@ -1,17 +1,20 @@
 /** A sack of seeds: touch it, and flowers come up wherever you ride, in the colour you carry. They stay. */
+import type { Spot } from '../../isles/types.ts';
 import type { InstallToy } from '../../island.ts';
 import { DYES, PAL } from '../../render/palette.ts';
 import { Builder, leafMat, toyMat, type Model } from '../../render/toy.ts';
 import { WHO } from '../../core/types.ts';
 import { Scatter } from '../../world/scatter.ts';
 import { aboard, ink } from '../build/shared.ts';
-const MAX = 84, HANDFUL = 14, X = 3.2, Z = 4.9;
+const MAX = 84, HANDFUL = 14;
 function tulip(): Model {
   const b = new Builder(), F = 'fixed' as const; b.tube(0.035, 0.045, 0.52, 0x62b86c, { at: [0, 0.26, 0], seg: 5, pat: F });
   for (const s of [-1, 1]) b.ball(0.2, 0x7fcf7a, { at: [s * 0.13, 0.2, 0], rot: [0, 0, -s * 0.7], scale: [0.32, 1, 0.55], seg: 6, rings: 4, pat: F });
   for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + 0.4; b.ball(0.17, 0xffffff, { at: [Math.cos(a) * 0.085, 0.66, Math.sin(a) * 0.085], rot: [Math.sin(a) * 0.22, 0, -Math.cos(a) * 0.22], scale: [0.72, 1.25, 0.72], seg: 6, rings: 4 }); } b.ball(0.09, 0xffe58a, { at: [0, 0.8, 0], seg: 6, rings: 3, pat: F }); return b.build();
 }
-export const installSeeds: InstallToy = (is) => {
+/** A sack of tulip bulbs at `at`: whoever passes takes a handful and plants them on the way. */
+export const installSeeds = (at: Spot): InstallToy => (is) => {
+  const X = at.x, Z = at.z;
   const bed = new Scatter(tulip(), MAX, leafMat, false), list: [number, number, number][] = [], have = { truck: 0, unicorn: 0 }, gone = { truck: 0, unicorn: 0 }, touching = { truck: false, unicorn: false }; let side = 1; is.scene.add(bed.mesh); is.scenery.batches.push(bed);
   const grow = (x: number, z: number, hex: number, now: boolean): void => { if (bed.count >= MAX) return; const i = bed.add(x, is.ground.land(x, z) - 0.03, z, is.rng.range(0, 6), is.rng.range(0.95, 1.25), hex, now); if (!now) bed.wake(i); };
   const old = is.save.get<unknown>('seeds', []); if (Array.isArray(old)) for (const s of old.slice(0, MAX) as unknown[]) if (Array.isArray(s) && s.length === 3 && s.every((v) => Number.isFinite(v))) { list.push(s as [number, number, number]); grow(s[0] as number, s[1] as number, s[2] as number, true); }

@@ -3,11 +3,11 @@
  * the water depth over it, round obstacles, and a path finder. No three.js.
  */
 import { clamp } from '../core/math.ts';
-import { WORLD, baseGrass, baseH, basePath, sampleBase } from './land.ts';
+import { PLACES, WORLD, baseGrass, baseH, basePath, sampleBase } from './land.ts';
 import { SandField } from './sand.ts';
 
 /** A level or sloping wooden floor above the land, from a to b. */
-export interface Deck { id: string; ax: number; az: number; bx: number; bz: number; ya: number; yb: number; half: number; on: boolean }
+export interface Deck { id: string; ax: number; az: number; bx: number; bz: number; ya: number; yb: number; half: number; /** How far below it somebody may stand and still climb up; 0.75 when left out. Higher than that it is a bridge overhead. */ step?: number; on: boolean }
 /** A round thing that nobody can pass. */
 export interface Collider { id: string; x: number; z: number; r: number; /** false lets everybody through. */ on: boolean; /** top above the ground; props can fly over */ top: number; onBump: ((who: string, dx: number, dz: number, force: number) => void) | null; cool: number }
 export type Surface = 'grass' | 'sand' | 'path' | 'wood';
@@ -35,7 +35,7 @@ export class Ground {
       const t = ((x - d.ax) * lx + (z - d.az) * lz) / len2;
       if (t < 0 || t > 1) continue;
       const off = Math.abs((x - d.ax) * lz - (z - d.az) * lx) / Math.sqrt(len2);
-      if (off <= d.half && y > d.ya + (d.yb - d.ya) * t - 0.75) return d;
+      if (off <= d.half && y > d.ya + (d.yb - d.ya) * t - (d.step ?? 0.75)) return d;
     }
     return null;
   }
@@ -61,7 +61,14 @@ export class Ground {
   }
   /** Upward slope at a point, written to out. */
   slope(x: number, z: number, y: number, out: { x: number; z: number }): void {
-    const e = 0.4;
+    const e = 0.4, d = this.deckAt(x, z, y);
+    if (d && Ground.deckY(d, x, z) >= this.land(x, z)) {
+      // On planks only the planks count: beside them it goes down, but nobody tips over the edge.
+      const lx = d.bx - d.ax, lz = d.bz - d.az, k = (d.yb - d.ya) / (lx * lx + lz * lz);
+      out.x = lx * k;
+      out.z = lz * k;
+      return;
+    }
     out.x = (this.height(x + e, z, y) - this.height(x - e, z, y)) / (2 * e);
     out.z = (this.height(x, z + e, y) - this.height(x, z - e, y)) / (2 * e);
   }
@@ -82,7 +89,7 @@ export class Ground {
     // A deck above your head has posts and rails: go round to its end.
     for (let i = 0; i < this.decks.length; i++) {
       const d = this.decks[i]!;
-      if (d.on && this.deckAt(x, z) === d && Ground.deckY(d, x, z) - y > 0.75) return false;
+      if (d.on && this.deckAt(x, z) === d && Ground.deckY(d, x, z) - y > (d.step ?? 0.75)) return false;
     }
     for (let i = 0; i < this.colliders.length; i++) {
       const c = this.colliders[i]!, dx = x - c.x, dz = z - c.z, rr = c.r + r;
@@ -108,10 +115,11 @@ export class Ground {
     this.solid.fill(0);
     for (const c of this.colliders) {
       if (!c.on) continue;
-      const rr = c.r + 0.85;
+      const rr = c.r + 0.85, tight = c.r + 0.62;
       for (let j = Math.floor(c.z - rr - WORLD.z0); j <= c.z + rr - WORLD.z0; j++) for (let i = Math.floor(c.x - rr - WORLD.x0); i <= c.x + rr - WORLD.x0; i++) {
         if (i < 0 || j < 0 || i >= GW || j >= GD) continue;
-        if (Math.hypot(i + 0.5 + WORLD.x0 - c.x, j + 0.5 + WORLD.z0 - c.z) < rr) this.solid[j * GW + i] = 1;
+        const d = Math.hypot(i + 0.5 + WORLD.x0 - c.x, j + 0.5 + WORLD.z0 - c.z), n = j * GW + i;
+        if (d < rr) this.solid[n] = Math.max(this.solid[n]!, d < tight ? 2 : 1);
       }
     }
     this.solidDirty = false;
@@ -122,7 +130,7 @@ export class Ground {
       this.cellSeen[n] = this.run;
       this.cellY[n] = this.height(x, z);
       const d = this.deckAt(x, z);
-      let ok = !this.solid[n] && this.depth(x, z) < WADE - 0.06;
+      let ok = this.solid[n]! < this.room && this.depth(x, z) < WADE - 0.06;
       // Only the middle of a deck counts as a way.
       if (ok && d) { const lx = d.bx - d.ax, lz = d.bz - d.az; ok = Math.abs((x - d.ax) * lz - (z - d.az) * lx) / Math.hypot(lx, lz) < d.half - 0.3; }
       this.cellOk[n] = ok ? 1 : 0;
@@ -149,7 +157,19 @@ export class Ground {
    * nearest place that can (then `reached` is false).
    */
   reached = true;
+  /** 1 keeps a comfortable distance from everything; 2 squeezes through narrow gaps. */
+  private room = 1;
   path(x0: number, z0: number, x1: number, z1: number, out: Float32Array): number {
+    let n = this.search(x0, z0, x1, z1, out);
+    // Caught in a corner that is too narrow for the comfortable way: look again, slimmer.
+    if (!this.reached && n < 4) {
+      this.room = 2;
+      n = this.search(x0, z0, x1, z1, out);
+      this.room = 1;
+    }
+    return n;
+  }
+  private search(x0: number, z0: number, x1: number, z1: number, out: Float32Array): number {
     if (this.solidDirty) this.rasterise();
     this.run++; this.heapN = 0;
     const cell = (x: number, z: number): number => clamp(Math.floor(z - WORLD.z0), 0, GD - 1) * GW + clamp(Math.floor(x - WORLD.x0), 0, GW - 1);
@@ -212,6 +232,6 @@ export class Ground {
       const a = (k / 12) * Math.PI * 2 + ring * 0.3, px = x + Math.cos(a) * ring * 0.6, pz = z + Math.sin(a) * ring * 0.6;
       if (this.open(px, pz, this.height(px, pz), r)) { out.x = px; out.z = pz; return; }
     }
-    out.x = -5; out.z = 4.6;
+    out.x = PLACES.start.x; out.z = PLACES.start.z;
   }
 }

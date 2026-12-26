@@ -3,11 +3,15 @@ import assert from 'node:assert/strict';
 import { Rng } from '../src/core/rng.ts';
 import { Events } from '../src/core/events.ts';
 import { Ground, WADE } from '../src/world/ground.ts';
-import { PLACES, SAND, baseH, sampleBase } from '../src/world/land.ts';
+import { SAND, baseH, sampleBase, setLand } from '../src/world/land.ts';
+import { PLACES, land } from '../src/isles/seaside/land.ts';
 import { Ripples } from '../src/world/ripples.ts';
 import { SandField } from '../src/world/sand.ts';
 import { waveHeight } from '../src/world/waves.ts';
 import { Physics } from '../src/play/physics.ts';
+
+/** The seaside's own field; index.ts brings three.js along, which the unit tests do without. */
+setLand({ land, places: PLACES, field: { x0: -20, z0: 6, stuff: { kind: 'sand', color: 0, deep: 0, dust: 0, track: 0, slope: 0.68, wet: true, depth: 9 } } });
 
 const run = (s: SandField, sec: number): void => { for (let i = 0; i < sec * 60; i++) s.update(1 / 60); };
 test('the main places are dry and the channel to the isle is deep', () => {

@@ -32,6 +32,8 @@ const GAIT = [[0, 0.5, 0.75, 0.25], [0, 0.5, 0.5, 0], [0, 0.14, 0.5, 0.64]] as c
 const sl = { x: 0, z: 0 }, spot = { x: 0, z: 0 }, seat = new Vector3();
 const ROUTE = 220;
 
+/** How far to look for a way, next to how far the finger points: other distances when the first did not help. */
+const LOOK = [1, 0.6, 1.4, 0.4, 1.8, 0.8, 1.2] as const;
 export class Character {
   readonly who: Who; readonly rig: Rig; readonly feel: Feel;
   /** Ground contact point. Read it freely; move the hero with put() or goTo(). */
@@ -50,7 +52,7 @@ export class Character {
   readonly pusher: Pusher;
   // What it wants.
   private sx = 0; private sz = 0; private smag = 0; private steered = false; private side = 0;
-  private readonly route = new Float32Array(ROUTE); private routeN = 0; private routeI = 0; private stop = 0.4; private then: (() => void) | null = null; private routeT = 0; private stuckT = 0;
+  private readonly route = new Float32Array(ROUTE); private routeN = 0; private routeI = 0; private stop = 0.4; private then: (() => void) | null = null; private routeT = 0; private stuckT = 0; private nearT = 0;
   goalX = 0; goalZ = 0;
   // How it moves.
   private readonly pitch = new Spring(0, 130, 13); private readonly roll = new Spring(0, 130, 12); private readonly heave = new Spring(0, 190, 13); private readonly lean = new Spring(0, 90, 10); private readonly headS = new Spring(0, 60, 7); private readonly tailS = new Spring(0, 40, 4);
@@ -90,7 +92,7 @@ export class Character {
   steer(dx: number, dz: number, mag: number): void { this.far = Math.hypot(dx, dz); this.sx = dx; this.sz = dz; this.smag = clamp(mag, 0, 1); if (this.mount) { if (mag > 0.25) this.pushed = true; return; } this.steered = true; if (this.routeN) this.halt(); }
   /** Go somewhere by itself, round obstacles. `then` runs on arrival (also when only the nearest reachable spot was possible). */
   goTo(x: number, z: number, o: { stop?: number; then?: () => void } = {}): void {
-    this.goalX = x; this.goalZ = z; this.stop = o.stop ?? 0.4; this.then = o.then ?? null; this.routeT = 0; this.stuckT = this.stay = 0;
+    this.goalX = x; this.goalZ = z; this.stop = o.stop ?? 0.4; this.then = o.then ?? null; this.routeT = 0; this.stuckT = this.stay = this.nearT = 0;
     if (Math.hypot(x - this.pos.x, z - this.pos.z) <= this.stop + 0.05) { this.routeN = 0; const f = this.then; this.then = null; if (f) f(); return; }
     this.routeN = this.ground.path(this.pos.x, this.pos.z, x, z, this.route); this.routeI = Math.min(1, this.routeN - 1);
   }
@@ -171,7 +173,9 @@ export class Character {
     // Caught on a corner? Wriggle to one side and look for the way again. What counts is ground covered, not wheels turning.
     const far = Math.hypot(p.x - this.wx, p.z - this.wz); if (far > 0.25) { this.wx = p.x; this.wz = p.z; this.stay = 0; if (far < 2) this.stuckT = Math.max(0, this.stuckT - 0.12); } else { this.stay += dt; this.stuckT += dt * 0.35; }
     if (this.stay > 0.45) { this.stay = 0; this.wriggle = -this.wriggle; const l = Math.hypot(dx, dz) || 1; this.shove((-dz / l) * 5 * this.wriggle - (dx / l) * 2.5, (dx / l) * 5 * this.wriggle - (dz / l) * 2.5); this.routeN = this.ground.path(p.x, p.z, this.goalX, this.goalZ, this.route); this.routeI = Math.min(1, this.routeN - 1); return; }
-    if (gd <= this.stop || (last && d < Math.max(0.35, this.stop * 0.5)) || this.stuckT > 1.4 || this.routeT > 25) { this.routeN = 0; const f = this.then; this.then = null; if (f) f(); return; }
+    // Circling round the last bit, because it is nearer than the wheels can turn: that is near enough.
+    if (gd < this.stop + 1.5) this.nearT += dt;
+    if (gd <= this.stop || this.nearT > 1.6 || (last && d < Math.max(0.35, this.stop * 0.5)) || this.stuckT > 1.4 || this.routeT > 25) { this.routeN = 0; const f = this.then; this.then = null; if (f) f(); return; }
     const q = d || 1; dx /= q; dz /= q; this.sx = dx; this.sz = dz; this.smag = last ? clamp((Math.min(d, gd - this.stop * 0.7) + 0.5) / 2.6, 0.25, 1) : 1;
   }
   /** How far away the finger points; the way round being followed; how fast it really gets nearer to where it is led. */
@@ -186,10 +190,13 @@ export class Character {
     const p = this.pos, l = Math.hypot(this.sx, this.sz) || 1, ux = this.sx / l, uz = this.sz / l, mx = p.x - this.lastX, mz = p.z - this.lastZ; this.lastX = p.x; this.lastZ = p.z;
     if (this.smag < 0.3 || this.air || Math.abs(mx) + Math.abs(mz) > 1) return this.wayN > 0;
     const a = Math.atan2(ux, uz);
+    // Led on and on, and still in the same corner? Look further and allow longer ways round, each time a little more.
+    if (Math.hypot(p.x - this.pinX, p.z - this.pinZ) > 2) { this.pinX = p.x; this.pinZ = p.z; this.pinT = 0; } else this.pinT += dt;
+    const tries = Math.min(6, (this.pinT / 1.6) | 0);
     if (!this.wayN) {
       this.gain = damp(this.gain, (mx * ux + mz * uz) / dt, 5, dt); this.slowT = this.gain < 0.9 ? this.slowT + dt : Math.min(0, this.slowT + dt); if (this.slowT < 0.3) return false;
-      const d = clamp(this.far, 2, 14), gx = clamp(p.x + ux * d, -46, 46), gz = clamp(p.z + uz * d, -34, 34), n = this.ground.path(p.x, p.z, gx, gz, this.way); this.slowT = -0.7; if (n < 2) return false;
-      const ex = this.way[n * 2 - 2]!, ez = this.way[n * 2 - 1]!, won = Math.hypot(gx - p.x, gz - p.z) - Math.hypot(gx - ex, gz - ez); if (won < 1.2 || n > won * 3 + 8) return false;
+      const d = clamp(this.far, 2, 14) * LOOK[tries % LOOK.length]!, gx = clamp(p.x + ux * d, -46, 46), gz = clamp(p.z + uz * d, -34, 34), n = this.ground.path(p.x, p.z, gx, gz, this.way); this.slowT = -0.7; if (n < 2) return false;
+      const ex = this.way[n * 2 - 2]!, ez = this.way[n * 2 - 1]!, won = Math.hypot(gx - p.x, gz - p.z) - Math.hypot(gx - ex, gz - ez); if (won < 1.2 - tries * 0.15 || n > won * 3 + 8 + tries * 10) return false;
       this.wayN = n; this.wayI = 1; this.wayT = this.wayStuck = 0; this.wayA = a; this.endX = ex; this.endZ = ez;
     }
     this.wayT += dt; const R = this.way, tx = p.x + ux * this.far - this.endX, tz = p.z + uz * this.far - this.endZ;
@@ -200,10 +207,18 @@ export class Character {
     if (this.wayStuck > 0.6) { this.wayN = 0; this.slowT = 0.2; this.gain = 0; this.wriggle = -this.wriggle; this.shove((-dz / (d || 1)) * 5 * this.wriggle - (dx / (d || 1)) * 2.5, (dx / (d || 1)) * 5 * this.wriggle - (dz / (d || 1)) * 2.5); return false; }
     if (d > 0.01) { dx /= d; dz /= d; } this.sx = dx; this.sz = dz; this.smag = Math.max(this.smag, 0.7); return true;
   }
+  private pinX = 0; private pinZ = 0; private pinT = 0;
   private wx = 0; private wz = 0; private stay = 0; private wriggle = 1;
   /** Bend the wish round water and obstacles. Returns 0 when there is no way. */
   private bend(dir: number): number {
     const p = this.pos, r = this.feel.r * 0.9, g = this.ground, near = 0.95, far = 1.5 + Math.abs(this.speed) * 0.16, low = this.who === 'unicorn' && !this.routeN && !this.wayN && this.speed > 3.6 ? LOW : 0;
+    const slim = this.feel.r * 0.83;
+    // On a way that was looked for and still in the same corner: trust the way, not the comfortable distances,
+    // or she turns to and fro in front of a gap that is wide enough.
+    if (this.wayN > 0 && this.pinT > 1.2) {
+      const s = Math.sin(dir), c = Math.cos(dir);
+      if (g.open(p.x + s * 0.3, p.z + c * 0.3, p.y, slim, low) && g.open(p.x + s * 0.7, p.z + c * 0.7, p.y, slim, low)) { this.bent = dir; return 0.55; }
+    }
     const list = this.side === 0 ? PROBE : KEEP, sea = g.depth(p.x + Math.sin(dir) * near, p.z + Math.cos(dir) * near, p.y) > WADE; this.atSea = sea;
     for (let i = 0; i < list.length; i++) {
       let o = list[i]!; if (this.side < 0) o = -o;
@@ -214,6 +229,11 @@ export class Character {
       if (Math.abs(o) < 1.2 && !g.open(p.x + s * far, p.z + c * far, p.y, r, low)) continue;
       if (o !== 0) { this.side = o > 0 ? 1 : -1; this.sideT = 0.45; } else if (this.sideT <= 0) this.side = 0;
       this.bent = a; return Math.abs(o) > 1.2 ? 0.55 : 1;
+    }
+    // Squeezed in between things: any gap the wheels really fit through will do.
+    if (!sea && this.pinT > 0.5) for (let i = 0; i < PROBE.length; i++) {
+      const a = dir + PROBE[i]!, s = Math.sin(a), c = Math.cos(a);
+      if (g.open(p.x + s * 0.3, p.z + c * 0.3, p.y, slim, low) && g.open(p.x + s * 0.7, p.z + c * 0.7, p.y, slim, low)) { this.bent = a; return 0.5; }
     }
     this.bent = dir; return 0;
   }
@@ -250,7 +270,7 @@ export class Character {
     const floor = g.height(p.x, p.z, p.y + 0.35), before = p.y;
     this.vy -= 15 * dt; p.y += this.vy * dt;
     if (p.y <= floor) {
-      const hit = -this.vy; p.y = floor;
+      const hit = -this.vy; p.y = floor - before > 0.35 ? Math.min(floor, before + 8 * dt) : floor; /* a high step is climbed, not jumped */
       if (this.air && hit > 1.2) { this.heave.v -= Math.min(5, hit * 0.9); this.echo.land(this, hit); if (this.depth > 0.12) this.echo.splash(this, hit); }
       const inside = this.over && !g.open(p.x, p.z, p.y, r); this.over = false;
       // Came down on the thing itself: it is soft, so bounce off it.
@@ -279,9 +299,14 @@ export class Character {
       if (c.onBump) c.onBump(this.who, dx / d, dz / d, v); this.echo.bump(this, c.id, v); return;
     }
   }
+  /** How far the water lifts it. */
+  private float = 0;
   private pose(dt: number, accel: number, steer: number): void {
     const p = this.pos, P = this.rig.parts, body = this.rig.body, root = this.rig.root, sp = Math.abs(this.speed), k = Math.min(1, sp / this.feel.max), horse = this.who === 'unicorn';
-    root.position.copy(p); root.rotation.set(0, this.heading, 0);
+    // Deep water carries them: the back stays dry, and one always sees who it is.
+    const deep = this.air || this.carried ? 0 : clamp(this.depth - 0.5, 0, 2);
+    this.float = damp(this.float, deep, 5, dt);
+    root.position.copy(p); root.position.y += this.float + (this.float > 0.1 ? Math.sin(this.t * 2.2) * 0.04 : 0); root.rotation.set(0, this.heading, 0);
     let gp = 0, gr = 0;
     if (!this.air && !this.carried) { this.ground.slope(p.x, p.z, p.y + 0.5, sl); gp = -Math.atan(sl.x * this.fx + sl.z * this.fz); gr = Math.atan(sl.x * this.fz - sl.z * this.fx); }
     else if (this.air) gp = clamp(-this.vy * (this.over ? 0.075 : 0.045), -0.42, 0.36);

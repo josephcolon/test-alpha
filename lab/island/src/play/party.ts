@@ -51,11 +51,11 @@ const skin = new MeshStandardMaterial({ color: 0xe4f7ff, transparent: true, roug
     const T = this.heroes.truck, U = this.heroes.unicorn, d = Math.hypot(T.pos.x - U.pos.x, T.pos.z - U.pos.z);
     this.taut = this.count === 2 && !T.carried && !U.carried && !U.mount ? Math.max(0, Math.min(1.2, (d - FAR + 2) / 5)) : 0; this.think -= dt; this.errand -= dt; if (this.errand <= 0 || U.mount) this.together(dt); if (U.mount || this.boarding.on) { T.limit = U.limit = 1; return; }
     if (this.count === 2) {
-      const w = d > FAR - 3 ? 3 : 7; if (T.idle > w && U.idle < w) this.tag(T, U, d, 9, dt); else if (U.idle > w && T.idle < w) this.tag(U, T, d, 9, dt);
+      const w = d > FAR - 3 ? 3 : 7; if (T.idle > w && U.idle < w && !this.sent(T)) this.tag(T, U, d, 9, dt); else if (U.idle > w && T.idle < w && !this.sent(U)) this.tag(U, T, d, 9, dt);
       // Both steer and pull apart: the ribbon between them stretches, and when it is tight it springs them back together.
       this.stretch(T, U, d, dt);
       if (d > LOST) this.fetch(T.idle > U.idle ? T : U);
-    } else { T.limit = U.limit = 1; const f = this.heroes[other(this.lead)], l = this.heroes[this.lead]; this.tag(f, l, d, 4.6, dt); if (d > LOST) this.fetch(f); }
+    } else { T.limit = U.limit = 1; const f = this.heroes[other(this.lead)], l = this.heroes[this.lead]; this.tag(f, l, d, 4.6, dt); if (d > LOST && this.errand <= 0) this.fetch(f); }
   }
   /** How tight the ribbon is, 0..1.2, for the picture; and seconds left of springing back. */
   taut = 0; private spring = 0; private hum = 0;
@@ -67,6 +67,12 @@ const skin = new MeshStandardMaterial({ color: 0xe4f7ff, transparent: true, roug
     const f = k * 0.55; T.pull(ux * f, uz * f); U.pull(-ux * f, -uz * f); if (this.hum <= 0) { this.hum = 0.5; this.onStretch(k / 3); T.gaze(U.pos.x, U.pos.z, 0.8); U.gaze(T.pos.x, T.pos.z, 0.8); }
     if (k > 3) { this.spring = 0.75; T.shove(ux * 8.5, uz * 8.5); U.shove(-ux * 8.5, -uz * 8.5); T.hop(3); U.hop(3.6); T.gaze(U.pos.x, U.pos.z, 2); U.gaze(T.pos.x, T.pos.z, 2); this.onSpring((T.pos.x + U.pos.x) / 2, Math.max(T.pos.y, U.pos.y) + 1.6, (T.pos.z + U.pos.z) / 2); }
   }
+  /** Stands at a door or on the ferry until the other child has answered (play/together.ts): does not follow meanwhile. */
+  waits: Who | null = null;
+  /** Where tag() last sent somebody: anywhere else is the wish of a child. */
+  private tagX = NaN; private tagZ = NaN;
+  /** On the way to something a child has touched. A long way takes longer than a finger rests, and nobody is called back from it. */
+  private sent(h: Character): boolean { return h.who === this.waits || h.going && (h.goalX !== this.tagX || h.goalZ !== this.tagZ); }
   /** Seconds the friend is away on an errand it was sent on: it does not follow meanwhile. */
   errand = 0;
   private tag(f: Character, l: Character, d: number, near: number, dt: number): void {
@@ -74,7 +80,7 @@ const skin = new MeshStandardMaterial({ color: 0xe4f7ff, transparent: true, roug
     if (d < near) { this.cut = 0; if (f.going && d < near * 0.72 && this.count === 1) f.halt(); if (!f.going && l.speed < 0.4 && f.speed < 0.4) f.face(l.pos.x, l.pos.z, dt, 1.2); return; }
     if (this.think > 0) return; this.think = 0.45;
     const back = 2.7, side = f.who === 'truck' ? 1 : -1, x = l.pos.x - l.fx * back + l.fz * 1.5 * side, z = l.pos.z - l.fz * back - l.fx * 1.5 * side;
-    f.goTo(x, z, { stop: 0.8 }); if (!this.ground.reached) { this.cut += 0.45; if (this.cut > 2.2 && d > 10) this.fetch(f); } else this.cut = 0;
+    this.tagX = x; this.tagZ = z; f.goTo(x, z, { stop: 0.8 }); if (!this.ground.reached) { this.cut += 0.45; if (this.cut > 2.2 && d > 10) this.fetch(f); } else this.cut = 0;
   }
   /** Fetch somebody in the bubble, over land and sea, to the friend's side. */
   fetch(f: Character): void {

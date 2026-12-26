@@ -2,8 +2,8 @@
 const S = (inner: string): string => `<svg viewBox="0 0 64 64" aria-hidden="true">${inner}</svg>`;
 const I = '#4a4060';
 const ICONS: Record<string, string> = {
-  scoop: S(`<path d="M10 24h26l4 22a6 6 0 0 1-6 7H18a8 8 0 0 1-8-7z" fill="#8fdcb4"/><path d="M38 30 54 14" stroke="#b9b3cc" stroke-width="7" stroke-linecap="round"/><path d="M13 24c2-9 8-12 12-10s8 2 10 10z" fill="#f3cf8c"/>`),
-  tip: S(`<path d="M12 20 44 8l8 20-33 12z" fill="#ff8a7a"/><path d="M8 54c2-11 8-16 14-16s12 5 15 16z" fill="#f3cf8c"/><path d="M50 38v12m-6-6 6 7 6-7" stroke="${I}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity=".7"/>`),
+  scoop: S(`<path d="M10 24h26l4 22a6 6 0 0 1-6 7H18a8 8 0 0 1-8-7z" fill="#8fdcb4"/><path d="M38 30 54 14" stroke="#b9b3cc" stroke-width="7" stroke-linecap="round"/><path d="M13 24c2-9 8-12 12-10s8 2 10 10z" fill="var(--stuff,#f3cf8c)"/>`),
+  tip: S(`<path d="M12 20 44 8l8 20-33 12z" fill="#ff8a7a"/><path d="M8 54c2-11 8-16 14-16s12 5 15 16z" fill="var(--stuff,#f3cf8c)"/><path d="M50 38v12m-6-6 6 7 6-7" stroke="${I}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity=".7"/>`),
   hammer: S(`<rect x="28" y="24" width="9" height="34" rx="4.500" fill="#dcae7c"/><path d="M14 10h28c8 0 11 5 12 10H40v6H14a4 4 0 0 1-4-4v-8a4 4 0 0 1 4-4z" fill="#a9a3c4"/>`),
   bolt: S(`<path d="M32 6 54 19v26L32 58 10 45V19z" fill="#b9b3cc"/><circle cx="32" cy="32" r="13" fill="#e9e6f3"/><path d="M24 32h16M32 24v16" stroke="#8d86a8" stroke-width="5" stroke-linecap="round"/>`),
   plank: S(`<rect x="6" y="22" width="52" height="20" rx="6" fill="#e0b583" transform="rotate(-18 32 32)"/><path d="m14 38 32-11M20 43l14-5" stroke="#c4925f" stroke-width="3" stroke-linecap="round"/>`),

@@ -3,17 +3,25 @@
  * truck rolls on by itself and ploughs a trench with a ridge on both sides (a
  * finger still steers). Then tip it out behind, on sand, in the sea, anywhere.
  */
+import { Color, type Mesh } from 'three';
 import type { InstallToy } from '../../island.ts';
-import { baseH, sampleBase } from '../../world/land.ts';
+import { STUFF, baseH, sampleBase } from '../../world/land.ts';
+import { SandField } from '../../world/sand.ts';
 import { aboard } from './shared.ts';
 const p = { x: 0, z: 0 };
-const FULL = 2.1, SAND = 0xf6dca8;
+const FULL = 2.1;
+/** What lies in the bed has the colour of this isle's ground. */
+function tintLoad(m: Mesh | undefined): void {
+  const a = m?.geometry?.getAttribute('color'), c = new Color(STUFF.kind === 'sand' ? 0xf6dca8 : STUFF.color);
+  if (a && STUFF.kind !== 'sand') { for (let i = 0; i < a.count; i++) a.setXYZ(i, c.r, c.g, c.b); a.needsUpdate = true; }
+}
 export const installShovel: InstallToy = (is) => {
-  const T = is.heroes.truck, S = is.sand;
+  const T = is.heroes.truck, S = is.sand, crumb = STUFF.dust;
+  tintLoad(T.part.load as Mesh);
   let load = 0, mode: 'rest' | 'bite' | 'plough' | 'lift' = 'rest', down = false, gone = 0, ploughed = 0;
   const show = (): void => { const m = T.part.load!; m.visible = load > 0.02; m.scale.setScalar(Math.min(1.12, 0.42 + load * 0.4)); };
-  const dust = (x: number, z: number, n: number, up: number): void => is.fx.burst('dot', x, is.ground.height(x, z) + 0.3, z, { n, color: SAND, size: 0.24, out: 1.8, up, life: 0.6 });
-  const sandy = (x: number, z: number): boolean => S.diggable(x, z) || (x > -20 && x < 8 && z > 6 && z < 24 && S.sample(S.loose, x, z) > 0.5);
+  const dust = (x: number, z: number, n: number, up: number): void => is.fx.burst('dot', x, is.ground.height(x, z) + 0.3, z, { n, color: crumb, size: 0.24, out: 1.8, up, life: 0.6 });
+  const sandy = (x: number, z: number): boolean => S.diggable(x, z) || (SandField.inside(x, z) && S.sample(S.loose, x, z) > 0.5);
   /** Bring the scoop up over the cab and let the sand slide into the bed. */
   const lift = (): void => {
     mode = 'lift'; T.hold(); const s = T.part.scoop!, from = s.rotation.x;
@@ -49,7 +57,7 @@ export const installShovel: InstallToy = (is) => {
       is.sound.play(wet ? 'splash' : 'sand', { x, z }); dust(x, z, 14, 1.4);
       if (wet) { is.ripples.poke(x, z, -0.16, 1.4); is.fx.burst('drop', x, 0.2, z, { n: 12, color: [0xffffff, 0xcdf3fa], size: 0.14, out: 2, up: 3.4, fall: 0.9, life: 0.8 }); is.fx.burst('ring', x, 0.1, z, { n: 1, size: 1.4, life: 1.2 }); }
       let done = 0;
-      is.tasks.tween(0.5, (k) => { if (on) S.pour(x, z, 1.35, v * (k - done)); else if (!wet) is.dye.dab(x, z, 1.3, SAND, 0.2); done = k; }, () => {
+      is.tasks.tween(0.5, (k) => { if (on) S.pour(x, z, 1.35, v * (k - done)); else if (!wet) is.dye.dab(x, z, 1.3, crumb, 0.2); done = k; }, () => {
         if (on) is.events.emit('sand', { x, z, volume: v }); is.tasks.tween(0.45, (k) => { b.rotation.x = -0.95 * (1 - k); }, () => { mode = 'rest'; T.release(); });
       });
     });

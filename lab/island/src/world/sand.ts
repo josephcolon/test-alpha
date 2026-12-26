@@ -10,16 +10,14 @@
  */
 import { clamp, smoothstep } from '../core/math.ts';
 import { noise2 } from '../core/rng.ts';
-import { SAND, SX, SZ, baseGrass, baseH, sampleBase } from './land.ts';
+import { SAND, STUFF, SX, SZ, baseGrass, baseH, baseStuff, sampleBase } from './land.ts';
 
 const N = SX * SZ;
-/** Steepest resting step between two neighbouring cells (about 35 degrees). */
-const REST = SAND.cell * 0.68;
-const REST_DIAG = REST * 1.414;
 /** Digging never makes water too deep to wade. */
 const FLOOR = -0.78;
 const TOP = 2.6;
 
+/** The field of the isle that is open (land.ts), whatever it is made of: sand, soil, snow or building ground. */
 export class SandField {
   readonly h = new Float32Array(N);
   /** Depth of water standing in each cell. */
@@ -28,6 +26,12 @@ export class SandField {
   readonly flow = new Float32Array(N);
   /** 0 at the rim and in the grass, 1 where it is free sand. */
   readonly loose = new Float32Array(N);
+  /** Lowest a cell can be dug. */
+  private readonly floor = new Float32Array(N);
+  /** Steepest resting step between two neighbouring cells, straight and across. */
+  private readonly rest = SAND.cell * STUFF.slope;
+  private readonly restDiag = SAND.cell * STUFF.slope * 1.414;
+  private readonly wet = STUFF.wet;
   private readonly start = new Float32Array(N);
   private readonly sea = new Uint8Array(N);
   /** Touched cells since the renderer last looked (inclusive), or x0 > x1 for none. */
@@ -44,17 +48,21 @@ export class SandField {
       const m = smoothstep(1, 6, edge) * (1 - smoothstep(0.15, 0.6, sampleBase(baseGrass, x, z)));
       this.loose[n] = m;
       const b = sampleBase(baseH, x, z);
-      this.start[n] = this.h[n] = b + m * (noise2(x * 0.55, z * 0.9) - 0.5) * 0.16 * smoothstep(0, 0.4, b);
-      this.sea[n] = b < -0.1 ? 1 : 0;
-      this.w[n] = Math.max(0, -this.h[n]!);
+      const relief = STUFF.relief ? STUFF.relief(x, z) : (noise2(x * 0.55, z * 0.9) - 0.5) * 0.16;
+      this.start[n] = this.h[n] = b + m * relief * smoothstep(0, 0.4, b) * sampleBase(baseStuff, x, z);
+      this.floor[n] = Math.max(FLOOR, this.start[n]! - STUFF.depth);
+      this.sea[n] = this.wet && b < -0.1 ? 1 : 0;
+      this.w[n] = this.wet ? Math.max(0, -this.h[n]!) : 0;
     }
   }
   static inside(x: number, z: number): boolean { return x > SAND.x0 && x < SAND.x1 && z > SAND.z0 && z < SAND.z1; }
   /** Whether a scoop here would find sand. */
   diggable(x: number, z: number): boolean {
     if (!SandField.inside(x, z)) return false;
-    return this.sample(this.loose, x, z) > 0.5 && this.sample(this.h, x, z) > FLOOR + 0.12;
+    return this.sample(this.loose, x, z) > 0.5 && this.sample(this.h, x, z) > this.sample(this.floor, x, z) + 0.12;
   }
+  /** How much deeper it can still be dug here. */
+  room(x: number, z: number): number { return SandField.inside(x, z) ? this.sample(this.h, x, z) - this.sample(this.floor, x, z) : 0; }
   sample(a: Float32Array, x: number, z: number): number {
     const fx = clamp((x - SAND.x0) / SAND.cell, 0, SX - 1.001), fz = clamp((z - SAND.z0) / SAND.cell, 0, SZ - 1.001);
     const i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, n = j * SX + i;
@@ -80,7 +88,7 @@ export class SandField {
       if (d >= 1) continue;
       const n = j * SX + i, k = 1 - d * d, was = this.h[n]!;
       let to = was + amount * k * k * 1.12 * this.loose[n]!;
-      to = amount < 0 ? Math.max(to, Math.min(was, FLOOR)) : Math.min(to, Math.max(was, TOP));
+      to = amount < 0 ? Math.max(to, Math.min(was, this.floor[n]!)) : Math.min(to, Math.max(was, TOP));
       this.h[n] = to; moved += to - was;
     }
     this.mark(i0, j0, i1, j1);
@@ -105,7 +113,7 @@ export class SandField {
       if (loose < 0.02) continue;
       for (let e = 0; e < 4; e++) {
         const di = e === 0 ? 1 : e === 1 ? 0 : e === 2 ? 1 : -1, dj = e === 0 ? 0 : 1;
-        const m = n + dj * SX + di, rest = e < 2 ? REST : REST_DIAG;
+        const m = n + dj * SX + di, rest = e < 2 ? this.rest : this.restDiag;
         const diff = h[n]! - h[m]!, over = Math.abs(diff) - rest;
         if (over <= 0.004 || this.loose[m]! < 0.02) continue;
         const move = over * 0.22 * (diff > 0 ? 1 : -1);
@@ -152,7 +160,7 @@ export class SandField {
   }
   update(dt: number): void {
     if (this.slideLeft > 0 && this.slide.x1 >= this.slide.x0) { this.slideLeft--; this.settle(); this.settle(); if (this.slideLeft === 0 && this.slide.x1 >= 0) this.slideLeft = 1; }
-    if (this.waterAwake > 0) this.water(dt);
+    if (this.wet && this.waterAwake > 0) this.water(dt);
   }
   /** Change from the untouched beach, one byte a cell, for saving. */
   save(): Uint8Array {
@@ -161,7 +169,7 @@ export class SandField {
     return out;
   }
   load(b: Uint8Array): void {
-    for (let n = 0; n < N; n++) { this.h[n] = this.start[n]! + (b[n]! - 128) / 40; this.w[n] = Math.max(0, -this.h[n]!); }
+    for (let n = 0; n < N; n++) { this.h[n] = this.start[n]! + (b[n]! - 128) / 40; this.w[n] = this.wet ? Math.max(0, -this.h[n]!) : 0; }
     this.mark(0, 0, SX - 1, SZ - 1);
     this.waterDirty = true;
   }

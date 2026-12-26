@@ -12,7 +12,7 @@ export interface BurstOpts {
   /** Speed outwards, speed upwards, pull down (0 floats, 1 falls). */
   out?: number; up?: number; fall?: number; life?: number; spread?: number;
 }
-const MAX = 320, c = new Color();
+const MAX = 320, GLOWS = 96, c = new Color();
 function quads(count: number, attrs: Record<string, number>): { g: InstancedBufferGeometry; a: Record<string, Float32Array>; b: InstancedBufferAttribute[] } {
   const g = new InstancedBufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
   const a: Record<string, Float32Array> = {}, b: InstancedBufferAttribute[] = [];
@@ -25,7 +25,7 @@ export class Fx {
   private n = 0; private next = 0;
   private readonly v = new Float32Array(MAX * 3); private readonly life = new Float32Array(MAX * 2); private readonly fall = new Float32Array(MAX); private readonly size = new Float32Array(MAX);
   private readonly q = quads(MAX, { aPos: 4, aCol: 4, aKind: 2 }); 
-  private readonly glow = quads(64, { aPos: 4, aCol: 4 }); private glows = 0;
+  private readonly glow = quads(GLOWS, { aPos: 4, aCol: 4 }); private glows = 0;
   constructor(scene: Scene, rng: Rng, reduced: () => boolean) {
     this.rng = rng; this.reduced = reduced;
     const mat = new ShaderMaterial({
@@ -72,7 +72,7 @@ vec4 m = viewMatrix * vec4(aPos.xyz, 1.0); m.xyz += vec3(position.xy * s, 0.6); 
   }
   /** A light that glows at dusk. Returns its number, for light(). `flat` lies on the ground as a warm pool. */
   addLight(x: number, y: number, z: number, size: number, color: number, flat = false, power = 1): number {
-    const i = this.glows < 64 ? this.glows++ : 63; this.light(i, x, y, z, size, color, flat, power); this.glow.g.instanceCount = this.glows; return i;
+    const i = this.glows < GLOWS ? this.glows++ : GLOWS - 1; this.light(i, x, y, z, size, color, flat, power); this.glow.g.instanceCount = this.glows; return i;
   }
   light(i: number, x: number, y: number, z: number, size: number, color: number, flat = false, power = 1): void {
     const { aPos, aCol } = this.glow.a as { aPos: Float32Array; aCol: Float32Array }; c.set(color);
@@ -102,17 +102,17 @@ const TRACKS = 560;
 export class Tracks {
   private readonly q = quads(TRACKS, { aAt: 4, aUp: 4 }); private i = 0; private used = 0;
   private readonly time: { value: number };
-  constructor(scene: Scene) {
+  constructor(scene: Scene, color: number) {
     this.time = shared.uTime as { value: number };
-    const m = new Mesh(this.q.g, new ShaderMaterial({ transparent: true, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, uniforms: { uTime: shared.uTime },
+    const m = new Mesh(this.q.g, new ShaderMaterial({ transparent: true, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, uniforms: { uTrack: { value: new Color(color) }, uTime: shared.uTime },
       vertexShader: `attribute vec4 aAt, aUp; uniform float uTime; varying vec2 vU; varying float vA, vK;
 void main(){ vU = position.xy; vK = floor(aUp.w / 100000.0); float born = mod(aUp.w, 100000.0); vA = 1.0 - smoothstep(9.0, 26.0, uTime - born); if (vA <= 0.0) { gl_Position = vec4(2.0); return; }
 vec3 n = normalize(aUp.xyz), f = vec3(sin(aAt.w), 0.0, cos(aAt.w)); f = normalize(f - n * dot(f, n)); vec3 r = cross(n, f); vec2 s = vK > 0.5 ? vec2(0.17, 0.19) : vec2(0.17, 0.2);
 gl_Position = projectionMatrix * viewMatrix * vec4(aAt.xyz + r * position.x * s.x + f * position.y * s.y + n * 0.02, 1.0); }`,
-      fragmentShader: `varying vec2 vU; varying float vA, vK; void main(){ float a;
+      fragmentShader: `uniform vec3 uTrack; varying vec2 vU; varying float vA, vK; void main(){ float a;
 if (vK > 0.5) { float r = length(vU * vec2(1.0, 0.9)); a = smoothstep(0.35, 0.5, r) * (1.0 - smoothstep(0.85, 1.0, r)) * smoothstep(-0.75, -0.45, vU.y); }
 else a = (1.0 - smoothstep(0.75, 1.0, abs(vU.x))) * (0.45 + 0.55 * smoothstep(-0.2, 0.2, sin(vU.y * 6.28 + abs(vU.x) * 2.4)));
-gl_FragColor = vec4(0.42, 0.27, 0.2, a * vA * 0.36);
+gl_FragColor = vec4(uTrack, a * vA * 0.36);
 #include <colorspace_fragment>
 }` }));
     m.frustumCulled = false; m.renderOrder = 2; scene.add(m);

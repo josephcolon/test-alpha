@@ -2,13 +2,8 @@
 import { Color, DirectionalLight, HemisphereLight, Object3D, Scene, Vector2, Vector3, type IUniform } from 'three';
 import type { Events } from '../core/events.ts';
 import { clamp01, lerp, smoothstep } from '../core/math.ts';
+import type { LightKey } from '../isles/types.ts';
 import { shades, shared } from './toy.ts';
-interface Key { sun: number; sunI: number; sky: number; low: number; hemiI: number; fog: number; zenith: number; water: number; dir: readonly [number, number, number] }
-const KEYS: readonly Key[] = [
-  { sun: 0xfff0d4, sunI: 2.8, sky: 0xcdebff, low: 0xf4dcb8, hemiI: 1.32, fog: 0xc6edf8, zenith: 0x5db4ee, water: 0xffffff, dir: [-0.5, 0.8, 0.6] },
-  { sun: 0xffd9a8, sunI: 3.5, sky: 0xe6d8ff, low: 0xf6c3b4, hemiI: 1.45, fog: 0xffd9c6, zenith: 0xa3a6f2, water: 0xfff0ea, dir: [-0.78, 0.62, 0.58] },
-  { sun: 0xd9c6ff, sunI: 1.65, sky: 0xb0b8ff, low: 0xa88ad8, hemiI: 1.6, fog: 0xc8a8ee, zenith: 0x3f4cb0, water: 0xa6aef0, dir: [-0.56, 0.72, 0.52] },
-];
 const A = new Color(), B = new Color();
 const mix = (out: Color, a: number, b: number, t: number): void => { out.copy(A.setHex(a)).lerp(B.setHex(b), t); };
 export class Day {
@@ -21,9 +16,9 @@ export class Day {
   readonly waterSun: IUniform = { value: new Color() }; readonly fog: IUniform = { value: new Color() }; readonly fogRange: IUniform = { value: new Vector2(60, 130) };
   readonly cloud: IUniform = { value: 1 };
   readonly dir = new Vector3();
-  private readonly scene: Scene; private readonly events: Events; private last = -1; private dusk = false;
-  constructor(scene: Scene, events: Events) {
-    this.scene = scene; this.events = events;
+  private readonly scene: Scene; private readonly events: Events; private readonly keys: readonly LightKey[]; private last = -1; private dusk = false;
+  constructor(scene: Scene, events: Events, keys: readonly LightKey[]) {
+    this.scene = scene; this.events = events; this.keys = keys;
     scene.add(this.sun, this.hemi, this.aim); this.sun.target = this.aim; scene.background = new Color();
     const s = this.sun.shadow; this.sun.castShadow = true; s.mapSize.set(1024, 1024); s.bias = -0.0006; s.normalBias = 0.035; s.radius = 3;
     const c = s.camera; c.left = c.bottom = -21; c.right = c.top = 21; c.near = 10; c.far = 110; c.updateProjectionMatrix();
@@ -33,6 +28,9 @@ export class Day {
   }
   /** Glide to a time of day over `sec` seconds. */
   to(t: number, sec = 12): void { this.goal = clamp01(t); this.speed = Math.max(0.0001, Math.abs(this.goal - this.t) / Math.max(sec, 0.01)); }
+  /** Where it is gliding to. */
+  get goalT(): number { return this.goal; }
+  dispose(): void { this.sun.dispose(); this.hemi.dispose(); }
   /** 0 by day, 1 when lamps and windows are lit. */
   get night(): number { return smoothstep(0.55, 0.95, this.t); }
   update(dt: number): void {
@@ -42,7 +40,7 @@ export class Day {
   }
   private apply(): void {
     this.last = this.t;
-    const f = this.t * 2, i = f >= 1 ? 1 : 0, k = f - i, a = KEYS[i]!, b = KEYS[i + 1]!;
+    const f = this.t * 2, i = f >= 1 ? 1 : 0, k = f - i, a = this.keys[i]!, b = this.keys[i + 1]!;
     mix(this.sun.color, a.sun, b.sun, k); this.sun.intensity = lerp(a.sunI, b.sunI, k);
     mix(this.hemi.color, a.sky, b.sky, k); mix(this.hemi.groundColor, a.low, b.low, k); this.hemi.intensity = lerp(a.hemiI, b.hemiI, k);
     mix(this.fog.value as Color, a.fog, b.fog, k); (this.scene.background as Color).copy(this.fog.value as Color); mix(this.waterSun.value as Color, a.water, b.water, k);

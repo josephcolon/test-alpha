@@ -1,4 +1,4 @@
-/** Four animal friends: their models, and how they stand, look, hop about, ride along and rejoice. What they wish for is in residents.ts. */
+/** Animal friends: how they look, stand, hop about, ride along and rejoice. What they wish for is in each isle's own folder; new animals are in animals.ts. */
 import { Color, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, Object3D, Vector3 } from 'three';
 import { clamp, damp, turn } from '../core/math.ts';
 import type { Who } from '../core/types.ts';
@@ -7,9 +7,10 @@ import { Builder, instances, toyMat } from '../render/toy.ts';
 import type { Character } from '../play/character.ts';
 import type { Collider } from '../world/ground.ts';
 
-export type Kind = 'rabbit' | 'otter' | 'hedgehog' | 'puffin';
-interface Look { body: Builder; head: Builder; /** Where the head sits, how far apart and how big the eyes are, and where they look out. */ neck: number; eyes: readonly [number, number, number, number]; tall: number; voice: number; crown: number }
-const LOOK: Record<Kind, () => Look> = {
+/** The name of an animal; its look has to be known (below, or by defineFriend). */
+export type Kind = string;
+export interface Look { body: Builder; head: Builder; /** Where the head sits, how far apart and how big the eyes are, and where they look out. */ neck: number; eyes: readonly [number, number, number, number]; tall: number; voice: number; crown: number }
+const LOOK: Record<string, () => Look> = {
   rabbit: () => {
     const c = 0xf6cfae, w = 0xfff3e4, b = new Builder(), h = new Builder();
     b.ball(0.56, c, { at: [0, 0.62, 0], scale: [1, 1.06, 0.92], seg: 14 }).ball(0.4, w, { at: [0, 0.56, 0.24], scale: [0.98, 1.1, 0.78], seg: 12 }).ball(0.17, w, { at: [0, 0.42, -0.54], seg: 8 }).ring(0.33, 0.085, 0x7cc8ee, { at: [0, 1.05, 0.03], rot: [Math.PI / 2, 0, 0], seg: 14 }).ball(0.13, 0x7cc8ee, { at: [0.17, 0.94, 0.35], scale: [0.8, 1.3, 0.6], rot: [0, 0, 0.4], seg: 7 });
@@ -48,6 +49,8 @@ const LOOK: Record<Kind, () => Look> = {
     return { body: b, head: h, neck: 0.94, eyes: [0.24, 0.38, 0.43, 0.095], tall: 2.05, voice: 1.0, crown: 0.72 };
   },
 };
+/** Make a new kind of animal known, once per page, from any module. */
+export function defineFriend(kind: Kind, look: () => Look): void { LOOK[kind] = look; }
 const m4 = new Matrix4(), e4 = new Matrix4(), v = new Vector3(), spot = { x: 0, z: 0 };
 export class Friend {
   readonly root = new Group(); private readonly body: Mesh; readonly head: Mesh; readonly look: Look; readonly kind: Kind; private readonly is: Island; readonly spot: Collider;
@@ -60,7 +63,7 @@ export class Friend {
   /** Carried by a hero. */
   on: Character | null = null; private onT = 0; private ox = 0; private oy = 0; private oz = 0;
   constructor(is: Island, kind: Kind, x: number, z: number, heading = 0) {
-    this.is = is; this.kind = kind; this.look = LOOK[kind](); is.ground.nearestOpen(x, z, 0.8, spot); this.x = this.homeX = spot.x; this.z = this.homeZ = spot.z; this.y = is.ground.height(spot.x, spot.z); this.heading = heading; this.t0 = x * 3.1 + z;
+    this.is = is; this.kind = kind; const make = LOOK[kind]; if (!make) throw new Error('no such friend: ' + kind); this.look = make(); is.ground.nearestOpen(x, z, 0.8, spot); this.x = this.homeX = spot.x; this.z = this.homeZ = spot.z; this.y = is.ground.height(spot.x, spot.z); this.heading = heading; this.t0 = x * 3.1 + z;
     this.body = new Mesh(this.look.body.build().geometry, toyMat); this.head = new Mesh(this.look.head.build().geometry, toyMat); this.head.position.y = this.look.neck; this.body.receiveShadow = this.head.receiveShadow = true;
     this.root.add(this.body, this.head); is.props.stand(this.root, [0, 0.85, 0], [0.56, 0.85, 0.54]); is.scene.add(this.root);
     this.spot = is.ground.addCollider({ id: kind, x: this.x, z: this.z, r: 0.55, top: 1.9, onBump: (_w, dx, dz) => { this.hop(1); this.squash = 1; this.say(); is.fx.burst('heart', this.x, this.y + this.look.tall, this.z, { n: 3, color: 0xff9fc4, size: 0.18, up: 1.6, out: 0.7, fall: 0.1, life: 1 }); this.yaw = clamp(turn(this.heading, Math.atan2(-dx, -dz)), -0.9, 0.9); } });
@@ -116,11 +119,38 @@ export class Friend {
   /** 0 shut .. 1 open. */
   get lid(): number { return this.blink < 0 ? 0.12 : this.joyT > 0.3 ? 0.42 : 1; }
 }
-/** Every friend's eyes in one draw call. */
+/** Friends that fit on one isle, those who move in later included. */
+export const MAX_FRIENDS = 14;
+const eye = new Object3D();
+/** Every friend's eyes in one draw call. The list may grow later. */
 export class Eyes {
-  private readonly mesh: InstancedMesh; private readonly list: readonly Friend[]; private readonly o = new Object3D();
-  constructor(is: Island, list: readonly Friend[]) { this.list = list; const b = new Builder(); b.eye(1, [0, 0, 0]).ball(0.16, 0xffffff, { at: [-0.3, -0.42, 0.33], seg: 5 }); this.mesh = instances(b.build(), list.length * 2, toyMat, false); this.mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(list.length * 6), 3); for (let i = 0; i < list.length * 2; i++) this.mesh.setColorAt(i, new Color(0xffffff)); this.mesh.count = list.length * 2; is.scene.add(this.mesh); }
+  private readonly mesh: InstancedMesh;
+  private readonly list: readonly Friend[];
+
+  constructor(is: Island, list: readonly Friend[]) {
+    this.list = list;
+    const b = new Builder(), n = MAX_FRIENDS * 2, white = new Color(0xffffff);
+    b.eye(1, [0, 0, 0]).ball(0.16, 0xffffff, { at: [-0.3, -0.42, 0.33], seg: 5 });
+    this.mesh = instances(b.build(), n, toyMat, false);
+    this.mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(n * 3), 3);
+    for (let i = 0; i < n; i++) this.mesh.setColorAt(i, white);
+    is.scene.add(this.mesh);
+  }
+
   draw(): void {
-    let n = 0; for (let i = 0; i < this.list.length; i++) { const f = this.list[i]!; f.root.updateWorldMatrix(false, true); const [x, y, z, r] = f.look.eyes; for (let s = -1; s <= 1; s += 2) { const o = this.o; o.position.set(x * s, y, z); o.rotation.set(-0.08, s * 0.42, 0); o.scale.set(r, r * f.lid, r); o.updateMatrix(); m4.multiplyMatrices(f.head.matrixWorld, e4.copy(o.matrix)); this.mesh.setMatrixAt(n++, m4); } } this.mesh.instanceMatrix.needsUpdate = true;
+    let n = 0;
+    for (let i = 0; i < this.list.length; i++) {
+      const f = this.list[i]!, [x, y, z, r] = f.look.eyes;
+      f.root.updateWorldMatrix(false, true);
+      for (let s = -1; s <= 1; s += 2) {
+        eye.position.set(x * s, y, z);
+        eye.rotation.set(-0.08, s * 0.42, 0);
+        eye.scale.set(r, r * f.lid, r);
+        eye.updateMatrix();
+        this.mesh.setMatrixAt(n++, m4.multiplyMatrices(f.head.matrixWorld, e4.copy(eye.matrix)));
+      }
+    }
+    this.mesh.count = n;
+    this.mesh.instanceMatrix.needsUpdate = true;
   }
 }

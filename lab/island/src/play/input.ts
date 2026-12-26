@@ -21,11 +21,13 @@ export type WorkFn = (amount: number, kind: 'tap' | 'swipe' | 'hold') => void;
 const g = { x: 0, z: 0 }, s = { x: 0, y: 0, z: 0 };
 export class Input {
   private readonly fingers: Finger[] = []; private readonly keys = new Set<string>(); private readonly work = new Map<Who, WorkFn>();
-  private readonly cam: CameraRig; private readonly heroes: Record<Who, Character>;
+  private readonly cam: CameraRig; private heroes: Record<Who, Character> | null = null;
   count: 1 | 2 = 1; lead: Who = 'truck'; on = false;
   onTap: (who: Who, x: number, y: number) => void = () => {}; /** Where a finger leads its hero, every step (for the ring on the ground). */ onLead: (who: Who, x: number, z: number) => void = () => {}; onTouch: () => void = () => {}; onKeyAct: (who: Who, down: boolean) => void = () => {};
-  constructor(el: HTMLElement, cam: CameraRig, heroes: Record<Who, Character>) {
-    this.cam = cam; this.heroes = heroes;
+  /** The heroes of the isle that is open; null while they sail, and then no finger leads anybody. */
+  steerWith(heroes: Record<Who, Character> | null): void { this.heroes = heroes; this.clear(); this.work.clear(); }
+  constructor(el: HTMLElement, cam: CameraRig) {
+    this.cam = cam;
     el.addEventListener('pointerdown', (e) => { this.onTouch(); if (!this.on) return; const r = el.getBoundingClientRect(); // The first finger of a new touch means every earlier one is gone, whatever the browser forgot to say.
       if (e.isPrimary && e.pointerType === 'touch' && e.isTrusted) for (let i = this.fingers.length - 1; i >= 0; i--) this.up(this.fingers[i]!.id, true);
       this.down(e.pointerId, e.clientX - r.left, e.clientY - r.top, Math.max(e.width || 0, e.height || 0)); try { el.setPointerCapture(e.pointerId); } catch { /* the pointer is gone already */ } });
@@ -39,10 +41,11 @@ export class Input {
   owner(x: number, y = -1): Who {
     if (this.count === 1) return this.lead; const mine: Who = x < this.cam.width / 2 ? 'unicorn' : 'truck', friend = other(mine);
     // Two hands in one half: the second one, put down right on the friend, is the friend's.
-    if (y >= 0 && this.active(mine) && !this.touching(friend)) { const h = this.heroes[friend]; this.cam.toScreen(h.pos.x, h.pos.y + 1, h.pos.z, s); if (Math.hypot(s.x - x, s.y - y) < 78) return friend; }
+    if (y >= 0 && this.active(mine) && !this.touching(friend)) { const h = this.heroes?.[friend]; if (!h) return mine; this.cam.toScreen(h.pos.x, h.pos.y + 1, h.pos.z, s); if (Math.hypot(s.x - x, s.y - y) < 78) return friend; }
     return mine;
   }
-  private active(who: Who): boolean { for (let i = 0; i < this.fingers.length; i++) if (this.fingers[i]!.who === who && !this.fingers[i]!.rest) return true; return false; }
+  /** A finger of this child really leads just now; a resting palm does not count. */
+  active(who: Who): boolean { for (let i = 0; i < this.fingers.length; i++) if (this.fingers[i]!.who === who && !this.fingers[i]!.rest) return true; return false; }
   /** Every finger up (menu, background, change of players). */
   clear(): void { this.fingers.length = 0; this.keys.clear(); }
   /**
@@ -56,8 +59,15 @@ export class Input {
   down(id: number, x: number, y: number, size = 0): void {
     this.up(id, true); if (this.fingers.length > 9) return; const who = this.owner(x, y), palm = size > PALM;
     if (!palm) for (let i = 0; i < this.fingers.length; i++) { const f = this.fingers[i]!; if (f.who === who) { f.rest = true; f.rx = f.x; f.ry = f.y; } }
-    this.fingers.push({ id, x, y, sx: x, sy: y, t: 0, far: 0, who, quiet: 0, rest: palm, rx: x, ry: y, stick: false }); if (palm) return; this.heroes[who].idle = 0;
+    this.fingers.push({ id, x, y, sx: x, sy: y, t: 0, far: 0, who, quiet: 0, rest: palm, rx: x, ry: y, stick: false }); if (palm || !this.heroes) return; this.heroes[who].idle = 0;
     this.cam.release(); this.calm = 0; const w = this.work.get(who); if (w) w(0.34, 'tap');
+  }
+  /** A finger that slid off a button: a stick for that hero, with one player too. */
+  stick(id: number, who: Who, x0: number, y0: number, x: number, y: number): void {
+    if (!this.on || this.fingers.length > 9) return;
+    this.up(id, true);
+    this.fingers.push({ id, x, y, sx: x0, sy: y0, t: 1, far: SLIDE, who, quiet: 0, rest: false, rx: x, ry: y, stick: true });
+    this.cam.release();
   }
   move(id: number, x: number, y: number): void {
     for (const f of this.fingers) if (f.id === id) { const d = Math.hypot(x - f.x, y - f.y); f.x = x; f.y = y; f.far = Math.max(f.far, Math.hypot(x - f.sx, y - f.sy)); if (d > 0.7) f.quiet = 0; if (f.rest) { if (Math.hypot(x - f.rx, y - f.ry) < WAKE) continue; f.rest = false; f.sx = f.x; f.sy = f.y; for (const o of this.fingers) if (o !== f && o.who === f.who && !o.rest) { o.rest = true; o.rx = o.x; o.ry = o.y; } } const w = this.work.get(f.who); if (w && d > 0.5) w(d / 210, 'swipe'); }
@@ -72,11 +82,11 @@ export class Input {
   update(dt: number): void {
     this.calm += dt; if (!this.on) return;
     for (let i = 0; i < this.fingers.length; i++) {
-      const f = this.fingers[i]!, own = this.heroes[f.who], h = this.count === 1 && own.mount ? own.mount : own; f.t += dt; f.quiet += dt; if (f.quiet > LOST) { f.rest = true; f.rx = f.x; f.ry = f.y; } if (f.rest) continue; this.calm = 0; this.used[f.who] = true; own.idle = h.idle = 0;
+      const f = this.fingers[i]!, own = this.heroes![f.who], h = this.count === 1 && own.mount ? own.mount : own; f.t += dt; f.quiet += dt; if (f.quiet > LOST) { f.rest = true; f.rx = f.x; f.ry = f.y; } if (f.rest) continue; this.calm = 0; this.used[f.who] = true; own.idle = h.idle = 0;
       const w = this.work.get(f.who); if (w) { if (f.t > 0.25) w(dt * 0.9, 'hold'); continue; }
       if (f.t < 0.1) continue; this.cam.release(); // A look elsewhere never pulls the world away under a finger that leads.
       // Two players: once the finger slides, it is a little stick. Where it slides is where they go, however far, also past the middle of the screen.
-      if (this.count === 2) { const mx = f.x - f.sx, my = f.y - f.sy, m = Math.hypot(mx, my); if (m > SLIDE) f.stick = true; if (f.stick) {
+      if (this.count === 2 || f.stick) { const mx = f.x - f.sx, my = f.y - f.sy, m = Math.hypot(mx, my); if (m > SLIDE) f.stick = true; if (f.stick) {
         if (m > REACH) { f.sx = f.x - (mx / m) * REACH; f.sy = f.y - (my / m) * REACH; }
         if (m < 7) continue; const ux = mx / m, uz = my / m; this.onLead(f.who, h.pos.x + ux * 5, h.pos.z + uz * 5); h.steer(ux * 12, uz * 12, Math.min(1, 0.35 + (m - 7) / 30)); continue; } }
       // Else towards the finger.
@@ -88,6 +98,6 @@ export class Input {
   }
   private key(who: Who, l: string, r: string, u: string, d: string): void {
     const x = (this.keys.has(r) ? 1 : 0) - (this.keys.has(l) ? 1 : 0), z = (this.keys.has(d) ? 1 : 0) - (this.keys.has(u) ? 1 : 0);
-    if (x || z) { this.heroes[who].idle = 0; const w = this.work.get(who); if (w) w(0.02, 'hold'); else this.heroes[who].steer(x, z, 1); }
+    if (x || z) { const heroes = this.heroes!; heroes[who].idle = 0; const w = this.work.get(who); if (w) w(0.02, 'hold'); else heroes[who].steer(x, z, 1); }
   }
 }

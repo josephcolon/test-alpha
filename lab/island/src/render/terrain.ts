@@ -2,7 +2,8 @@
 import {
   BufferAttribute, BufferGeometry, Color, DataTexture, DataUtils, DynamicDrawUsage, Group, HalfFloatType, LinearFilter, Mesh, MeshLambertMaterial, RGBAFormat, RedFormat, Sphere, Vector3, Vector4, type IUniform,
 } from 'three';
-import { CELL, NX, NZ, SAND, SX, SZ, WORLD, baseGrass, baseH, basePath, sampleBase } from '../world/land.ts';
+import type { IsleLook } from '../isles/types.ts';
+import { CELL, NX, NZ, SAND, STUFF, SX, SZ, WORLD, baseGrass, baseH, basePath, baseStuff, sampleBase } from '../world/land.ts';
 import type { SandField } from '../world/sand.ts';
 import { shared } from './toy.ts';
 
@@ -18,25 +19,28 @@ export function heightTexture(): DataTexture {
 }
 
 export interface TerrainUniforms { uPaint: IUniform; uNoise: IUniform; uCloud: IUniform; uWaterTint: IUniform }
-function landMaterial(u: TerrainUniforms): MeshLambertMaterial {
+function landMaterial(u: TerrainUniforms, look: IsleLook): MeshLambertMaterial {
   const m = new MeshLambertMaterial({ color: 0xffffff });
   const pal: Record<string, IUniform> = {
-    cSand: { value: new Color(0xfbe3b4) }, cSandDeep: { value: new Color(0xf0cd93) }, cWet: { value: new Color(0xdcb584) }, cSea: { value: new Color(0xf2e2b4) },
-    cGrass: { value: new Color(0x9fdc80) }, cGrassHi: { value: new Color(0xc8ee92) }, cGrassLo: { value: new Color(0x77c97e) }, cPath: { value: new Color(0xf6dfb4) },
+    cSand: { value: new Color(look.shore.flat) }, cSandDeep: { value: new Color(look.shore.deep) }, cWet: { value: new Color(look.shore.wet) }, cSea: { value: new Color(look.shore.sea) },
+    cGrass: { value: new Color(look.turf.base) }, cGrassHi: { value: new Color(look.turf.high) }, cGrassLo: { value: new Color(look.turf.low) }, cPath: { value: new Color(look.turf.path) },
+    cStuff: { value: new Color(STUFF.color) }, cStuffDeep: { value: new Color(STUFF.deep) }, uField: { value: new Vector4(SAND.x0, SAND.z0, SAND.x1, SAND.z1) },
     uWorld: { value: new Vector4(WORLD.x0, WORLD.z0, WORLD.w, WORLD.d) },
   };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u, pal, { uTime: shared.uTime, uWind: shared.uWind, uHorizon: shared.uHorizon, uNight: shared.uNight });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 cover; varying vec2 vCover; varying vec3 vW; varying float vUp;')
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 cover; varying vec3 vCover; varying vec3 vW; varying float vUp;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCover = cover; vW = position; vUp = normal.y;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec2 vCover; varying vec3 vW; varying float vUp;
-uniform sampler2D uPaint, uNoise; uniform float uTime, uCloud, uWind, uNight; uniform vec3 uHorizon; uniform vec4 uWorld;
-uniform vec3 cSand, cSandDeep, cWet, cSea, cGrass, cGrassHi, cGrassLo, cPath;`)
+varying vec3 vCover; varying vec3 vW; varying float vUp;
+uniform sampler2D uPaint, uNoise; uniform float uTime, uCloud, uWind, uNight; uniform vec3 uHorizon; uniform vec4 uWorld, uField;
+uniform vec3 cSand, cSandDeep, cWet, cSea, cGrass, cGrassHi, cGrassLo, cPath, cStuff, cStuffDeep;`)
       .replace('#include <color_fragment>', `
 vec2 p = vW.xz; vec3 big = texture2D(uNoise, p * 0.021).rgb; vec3 fine = texture2D(uNoise, p * 0.13).rgb;
 float g = vCover.x + (fine.r - 0.5) * 0.34; float gr = smoothstep(0.47, 0.53, g);
-vec3 sand = mix(cSand, cSandDeep, clamp((1.0 - vUp) * 2.2 + (fine.b - 0.5) * 0.5 + (big.r - 0.5) * 0.4, 0.0, 1.0));
+// The field may be made of something else than the shore: soil, snow, building ground.
+vec2 fa = p - uField.xy, fb = uField.zw - p; float inF = smoothstep(0.0, 1.5, min(min(fa.x, fa.y), min(fb.x, fb.y))) * smoothstep(0.35, 0.65, vCover.z + (fine.r - 0.5) * 0.4);
+vec3 sand = mix(mix(cSand, cStuff, inF), mix(cSandDeep, cStuffDeep, inF), clamp((1.0 - vUp) * 2.2 + (fine.b - 0.5) * 0.5 + (big.r - 0.5) * 0.4, 0.0, 1.0));
 float wet = 1.0 - smoothstep(0.03, 0.2, vW.y + (fine.r - 0.5) * 0.1);
 sand *= 1.0 + 0.05 * sin(p.y * 5.2 + p.x * 1.1 + big.r * 22.0) * (1.0 - wet) * smoothstep(0.35, 0.65, big.b);
 sand = mix(sand, cWet, wet * 0.8); sand = mix(sand, uHorizon, smoothstep(0.13, 0.05, vW.y + (fine.r - 0.5) * 0.04) * smoothstep(-0.12, 0.0, vW.y) * 0.3); sand = mix(sand, cSea, smoothstep(-0.1, -0.9, vW.y) * 0.7);
@@ -50,7 +54,7 @@ grass = mix(grass, cGrassHi * 1.04, smoothstep(0.52, 0.55, g) * (1.0 - smoothste
 grass *= 1.0 - 0.2 * (1.0 - smoothstep(0.49, 0.535, g));
 sand *= 1.0 - 0.17 * smoothstep(0.34, 0.47, g);
 float pr = vCover.y + (fine.r - 0.5) * 0.5, pa = smoothstep(0.45, 0.52, pr);
-grass *= 1.0 - 0.1 * smoothstep(0.3, 0.45, pr); vec3 way = mix(cPath, cSandDeep, fine.b * 0.4); way *= 1.0 - 0.14 * (1.0 - smoothstep(0.5, 0.68, pr));
+grass *= 1.0 - 0.1 * smoothstep(0.3, 0.45, pr); vec3 way = mix(cPath, cPath * 0.9, fine.b * 0.6); way *= 1.0 - 0.14 * (1.0 - smoothstep(0.5, 0.68, pr));
 grass = mix(grass, way, pa);
 vec3 landC = mix(sand * mix(vec3(1.0), vec3(1.04, 1.06, 1.42), uNight), grass * mix(vec3(1.0), vec3(1.0, 1.08, 1.2), uNight), gr);
 vec4 dye = texture2D(uPaint, (p - uWorld.xy) / uWorld.zw);
@@ -61,6 +65,7 @@ float cloud = texture2D(uNoise, p * 0.0065 + uTime * vec2(0.0016, 0.0007)).r;
 landC *= 1.0 - 0.17 * uCloud * smoothstep(0.52, 0.68, cloud);
 diffuseColor.rgb = landC;`);
   };
+  m.customProgramCacheKey = () => 'land';
   return m;
 }
 
@@ -74,20 +79,20 @@ export class TerrainView {
   readonly sandTexture: DataTexture;
   private readonly texData = new Uint16Array(SX * SZ * 4);
 
-  constructor(sand: SandField, u: TerrainUniforms) {
+  constructor(sand: SandField, u: TerrainUniforms, look: IsleLook) {
     this.sand = sand;
-    const mat = landMaterial(u);
+    const mat = landMaterial(u, look);
     for (let cj = 0; cj < NZ - 1; cj += CHUNK) for (let ci = 0; ci < NX - 1; ci += WIDE) this.chunk(ci, cj, mat);
     // The fine sand.
-    const P = new Float32Array(SX * SZ * 3), M = new Float32Array(SX * SZ * 3), C = new Float32Array(SX * SZ * 2);
+    const P = new Float32Array(SX * SZ * 3), M = new Float32Array(SX * SZ * 3), C = new Float32Array(SX * SZ * 3);
     for (let j = 0; j < SZ; j++) for (let i = 0; i < SX; i++) {
       const n = j * SX + i, x = SAND.x0 + i * SAND.cell, z = SAND.z0 + j * SAND.cell;
-      P[n * 3] = x; P[n * 3 + 1] = sand.h[n]!; P[n * 3 + 2] = z; C[n * 2] = sampleBase(baseGrass, x, z); C[n * 2 + 1] = sampleBase(basePath, x, z);
+      P[n * 3] = x; P[n * 3 + 1] = sand.h[n]!; P[n * 3 + 2] = z; C[n * 3] = sampleBase(baseGrass, x, z); C[n * 3 + 1] = sampleBase(basePath, x, z); C[n * 3 + 2] = sampleBase(baseStuff, x, z);
     }
     this.pos = new BufferAttribute(P, 3).setUsage(DynamicDrawUsage); this.nor = new BufferAttribute(M, 3).setUsage(DynamicDrawUsage);
     this.normals(0, 0, SX - 1, SZ - 1);
     // Six tiles that share one set of vertices, so only the visible ones are drawn.
-    const cover = new BufferAttribute(C, 2), TW = (SX - 1) / 2, TD = (SZ - 1) / 3;
+    const cover = new BufferAttribute(C, 3), TW = (SX - 1) / 2, TD = (SZ - 1) / 3;
     for (let tj = 0; tj < 3; tj++) for (let ti = 0; ti < 2; ti++) {
       const I = new Uint16Array(TW * TD * 6), g = new BufferGeometry(); let k = 0;
       for (let j = tj * TD; j < (tj + 1) * TD; j++) for (let i = ti * TW; i < (ti + 1) * TW; i++) { const a = j * SX + i; I[k++] = a; I[k++] = a + SX; I[k++] = a + 1; I[k++] = a + 1; I[k++] = a + SX; I[k++] = a + SX + 1; }
@@ -109,7 +114,7 @@ export class TerrainView {
       if (had !== undefined) return had;
       const l = baseH[j * NX + Math.max(0, i - 1)]!, r = baseH[j * NX + Math.min(NX - 1, i + 1)]!, u = baseH[Math.max(0, j - 1) * NX + i]!, b = baseH[Math.min(NZ - 1, j + 1) * NX + i]!;
       const nx = l - r, nz = u - b, ny = 2 * CELL, q = 1 / Math.hypot(nx, ny, nz), id = pos.length / 3;
-      pos.push(WORLD.x0 + i * CELL, baseH[n]!, WORLD.z0 + j * CELL); nor.push(nx * q, ny * q, nz * q); cov.push(baseGrass[n]!, basePath[n]!);
+      pos.push(WORLD.x0 + i * CELL, baseH[n]!, WORLD.z0 + j * CELL); nor.push(nx * q, ny * q, nz * q); cov.push(baseGrass[n]!, basePath[n]!, baseStuff[n]!);
       map.set(n, id); return id;
     };
     for (let j = cj; j < cj + d; j++) for (let i = ci; i < ci + w; i++) {
@@ -123,7 +128,7 @@ export class TerrainView {
     }
     if (!idx.length) return;
     const g = new BufferGeometry();
-    g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3)); g.setAttribute('cover', new BufferAttribute(new Float32Array(cov), 2));
+    g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3)); g.setAttribute('cover', new BufferAttribute(new Float32Array(cov), 3));
     g.setIndex(idx); g.computeBoundingSphere();
     const m = new Mesh(g, mat); m.receiveShadow = true; this.group.add(m);
   }
@@ -136,6 +141,8 @@ export class TerrainView {
       N[n * 3] = nx * q; N[n * 3 + 1] = two * q; N[n * 3 + 2] = nz * q;
     }
   }
+  /** The index buffers that are not on a geometry right now would be forgotten by a scene-wide clean-up. */
+  dispose(): void { for (let i = 0; i < this.tiles.length; i++) { const g = this.tiles[i]!; for (const x of [this.fine[i]!, this.rough[i]!]) { g.setIndex(x); g.dispose(); } } this.sandTexture.dispose(); }
   /** Rows of the sand mesh sent since the start, for the tests. */
   rowsSent = 0;
   /** Sends what changed since the last call. */

@@ -6,7 +6,7 @@
 import type { Events } from '../core/events.ts';
 import { clamp } from '../core/math.ts';
 import type { Who } from '../core/types.ts';
-import type { Ground } from '../world/ground.ts';
+import { WADE, type Ground } from '../world/ground.ts';
 import { baseH, sampleBase } from '../world/land.ts';
 import type { Ripples } from '../world/ripples.ts';
 import { waveHeight, waveStrength } from '../world/waves.ts';
@@ -42,6 +42,8 @@ export class Body {
   /** Set by its owner: called when a character bumps it. */
   onBump: ((who: Who, force: number) => void) | null = null;
   cool = 0;
+  /** Seconds it has been floating where nobody can wade to it. */
+  sea = 0;
   constructor(s: BodySpec, y: number) {
     this.id = s.id; this.shape = s.shape; this.x = this.hx = s.x; this.z = this.hz = s.z; this.y = s.y ?? y + s.r; this.r = s.r;
     this.mass = s.mass ?? 1; this.bounce = s.bounce ?? 0.45; this.sink = s.sink ?? 0.35; this.moored = s.moored ?? false;
@@ -57,6 +59,8 @@ export class Body {
 export interface Pusher { who: Who; x: number; y: number; z: number; vx: number; vz: number; fx: number; fz: number; r: number; half: number; ghost: boolean }
 
 const G = 15;
+/** So long a ball may ride the waves out at sea. */
+const FLOATS = 8;
 const s2 = { x: 0, z: 0 };
 export class Physics {
   /** How strongly things fall (units per second squared). */
@@ -67,6 +71,8 @@ export class Physics {
   /** Set by the game: small sounds and drops for splashes and knocks. */
   onSplash: (b: Body, force: number) => void = () => {};
   onKnock: (b: Body, force: number) => void = () => {};
+  /** A ball has been out of everybody's reach at sea for a while: the game brings it home. */
+  onLost: (b: Body) => void = () => {};
   time = 0;
   constructor(ground: Ground, ripples: Ripples, events: Events) { this.ground = ground; this.ripples = ripples; this.events = events; }
   add(s: BodySpec): Body { const b = new Body(s, this.ground.height(s.x, s.z)); this.bodies.push(b); return b; }
@@ -109,6 +115,9 @@ export class Physics {
       }
     }
     b.wet = wet;
+    if (b.shape === 'ball' && !b.moored && depth > WADE) {
+      if ((b.sea += dt) > FLOATS) { b.sea = 0; this.onLost(b); }
+    } else b.sea = 0;
     b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
     b.grounded = false;
     if (b.y - b.r < floor) {

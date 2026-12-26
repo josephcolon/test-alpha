@@ -23,6 +23,8 @@ export class Tasks {
     this.jobs.push(job);
     return () => { job.dead = true; };
   }
+  /** Drop everything that was planned; nothing of it is called any more. */
+  clear(): void { for (const j of this.jobs) j.dead = true; }
   update(dt: number): void {
     const n = this.jobs.length;
     for (let i = 0; i < n; i++) {

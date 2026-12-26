@@ -1,0 +1,12 @@
+/* The picture map: whole little isles are the buttons, a pale veil covers the change of scene. */
+.veil{position:absolute;inset:0;background:#d8f2fb;opacity:0;transition:opacity .34s ease-in-out;pointer-events:none}
+.veil.on{opacity:1}
+.map{position:absolute;inset:0;visibility:hidden}
+.map.on{visibility:visible}
+#ui .isle{position:absolute;border-radius:46%;transform:translate(-50%,-50%);pointer-events:none}
+#ui .map.on.free .isle{pointer-events:auto}
+#ui .map .isle:focus-visible{outline:5px solid rgba(255,250,240,.9)}
+#ui .stay{position:absolute;left:calc(max(16px,var(--l)) + 2px);bottom:calc(max(18px,var(--b)) + 6px);width:80px;height:80px;border-radius:50%;background:var(--paper);padding:15px;box-shadow:0 6px 0 rgba(74,64,96,.12),0 10px 22px rgba(74,64,96,.2);opacity:0;transition:opacity .3s,transform .2s;pointer-events:none}
+#ui .map.free .stay{opacity:1;pointer-events:auto}
+#ui .stay.down{transform:scale(.94)}
+#ui.sailing .act,#ui.sailing .swap,#ui.sailing .menu,#ui.sailing .bubbles{opacity:0!important;visibility:hidden!important;pointer-events:none!important}

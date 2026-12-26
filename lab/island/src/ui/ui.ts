@@ -1,61 +1,138 @@
 /** The thin layer of pictures over the world: start cards, one big button per child, swap, menu and wish bubbles. */
+import { Color } from 'three';
 import type { CameraRig } from '../play/camera.ts';
 import { WHO, other, type Who } from '../core/types.ts';
 import { icon } from './icons.ts';
 import './ui.css';
 
 export interface Bubble {
+  /** Always shown: when it is out of sight, at the edge with an arrow, also while others are in sight. */
+  call?: boolean;
   /** Picture name from icons.ts. Two names with a bar between them take turns: before | after. */
   icon: string;
   /** World point it floats over. Change the numbers whenever you like. */
   x: number; y: number; z: number; on: boolean;
-  /** @internal */ el: HTMLElement; shown: string; px: number; py: number; vis: boolean; tail: number; dim: boolean; frames: string[]; hey: number;
+  /** @internal */ el: HTMLElement; shown: string; px: number; py: number; vis: boolean; tail: number; dim: boolean; frames: string[]; hey: number; away: boolean; aim: number;
 }
 /** Bubbles: how wide, and how far their middle floats above the point (px). */
 const BUB = 74, LIFT = 50;
+/** So far (px) a finger on a button moves before it is meant to steer. */
+const SLIP = 18;
+/** Seconds a grown-up holds the button that empties an island. */
+const HOLD = 3;
 const s = { x: 0, y: 0, z: 0 };
 const el = (cls: string, html = '', tag = 'div'): HTMLElement => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; };
-export interface UiHooks { act(who: Who, down: boolean): void; swap(): void; start(count: 1 | 2, lead: Who): void; menu(open: boolean): void; /** A finger on the menu button also steers, in case it was never meant for the button. */ finger(kind: 'down' | 'move' | 'up', id: number, x: number, y: number): void; mute(): boolean; dusk(): boolean; fresh(): void }
+export interface UiHooks { /** The picture map, from the menu. */ map(): void; act(who: Who, down: boolean): void; swap(): void; start(count: 1 | 2, lead: Who): void; menu(open: boolean): void; /** A finger on the menu button also steers, in case it was never meant for the button. */ finger(kind: 'down' | 'move' | 'up', id: number, x: number, y: number): void; mute(): boolean; dusk(): boolean; fresh(): void;
+  /** A finger that came down on a round button slides away from it: from there it is a little stick for that hero. */
+  stick(id: number, who: Who, x0: number, y0: number, x: number, y: number): void }
+/** A phone that turns, over everything while it is held upright. */
+const TURN = '<svg viewBox="0 0 64 64"><rect x="19" y="6" width="26" height="52" rx="7" fill="#fffaf0"/><rect x="23" y="12" width="18" height="38" rx="3" fill="#8fd2f5"/><circle cx="32" cy="54" r="2" fill="#b99aee"/></svg>';
 const HAND = '<span><i></i><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M24 34V12a6 6 0 0 1 12 0v16l12 3c5 1 7 4 6 9l-2 12c-1 5-4 8-9 8H32c-4 0-7-2-9-5l-9-14c-3-5 3-10 7-6z" fill="#fffaf0" stroke="#e9d9c8" stroke-width="2" stroke-linejoin="round"/></svg></span>';
 export class Ui {
+  private readonly button = (cls: string, html: string, label: string, down: () => void, up: (() => void) | null = null): HTMLElement => {
+    const b = el(cls, html, 'button'); b.setAttribute('type', 'button'); b.setAttribute('aria-label', label); b.dataset.tap = label;
+    b.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); b.classList.add('down'); try { b.setPointerCapture(e.pointerId); } catch { /* gone */ } down(); });
+    const off = (): void => { if (b.classList.contains('down')) { b.classList.remove('down'); if (up) up(); } }; b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('lostpointercapture', off);
+    b.addEventListener('click', (e) => { if (e.detail === 0) { down(); if (up) up(); } }); return b;
+  };
   readonly root: HTMLElement; private readonly cam: CameraRig; private readonly hooks: UiHooks;
   private readonly title: HTMLElement; private readonly panel: HTMLElement; private readonly swapB: HTMLElement; private readonly menuB: HTMLElement; private readonly layer: HTMLElement;
   private readonly acts: Record<Who, HTMLElement>; private readonly shown: Record<Who, string> = { truck: '', unicorn: '' }; private readonly bubbles: Bubble[] = [];
   /** Where the heroes' heads are on the screen; the game fills it in. */
   readonly faceAt = [{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }];
-  private count: 1 | 2 = 1; private lead: Who = 'truck'; private readonly faces: Record<Who, HTMLCanvasElement>; private playing = false; private muteB: HTMLElement; private duskB: HTMLElement;
+  private count: 1 | 2 = 1; private lead: Who = 'truck'; private readonly faces: Record<Who, HTMLCanvasElement>; private playing = false; private muteB: HTMLElement; private duskB: HTMLElement; private readonly whoB: HTMLElement;
   constructor(root: HTMLElement, cam: CameraRig, faces: Record<Who, HTMLCanvasElement>, hooks: UiHooks) {
-    this.root = root; this.cam = cam; this.hooks = hooks; this.faces = faces; this.layer = el('bubbles'); root.append(this.layer);
-    const button = (cls: string, html: string, label: string, down: () => void, up: (() => void) | null = null): HTMLElement => {
-      const b = el(cls, html, 'button'); b.setAttribute('type', 'button'); b.setAttribute('aria-label', label); b.dataset.tap = label;
-      b.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); b.classList.add('down'); try { b.setPointerCapture(e.pointerId); } catch { /* gone */ } down(); });
-      const off = (): void => { if (b.classList.contains('down')) { b.classList.remove('down'); if (up) up(); } }; b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('lostpointercapture', off);
-      b.addEventListener('click', (e) => { if (e.detail === 0) { down(); if (up) up(); } }); return b;
-    };
+    root.append(el('turn', TURN)); this.root = root; this.cam = cam; this.hooks = hooks; this.faces = faces; this.layer = el('bubbles'); root.append(this.layer);
+    const button = this.button;
     this.acts = { truck: button('act truck', '', 'truck does it', () => hooks.act('truck', true), () => hooks.act('truck', false)), unicorn: button('act unicorn', '', 'unicorn does it', () => hooks.act('unicorn', true), () => hooks.act('unicorn', false)) };
-    this.swapB = button('swap', '', 'be the friend', () => hooks.swap()); let since = 0; // The menu opens on letting go of a short press, so a hand that rests or steers into the corner never stops the game.
+    // A thumb that rests or slides here holds the phone or steers: only a short tap changes places.
+    let still = false, came = 0;
+    this.swapB = button('swap', '', 'be the friend', () => { still = true; came = performance.now(); }, () => { if (still && performance.now() - came < 700) hooks.swap(); });
+    this.slides(this.swapB, () => this.lead, () => { still = false; }); for (const w of WHO) this.slides(this.acts[w], () => w, () => {});
+    let since = 0; // The menu opens on letting go of a short press, so a hand that rests or steers into the corner never stops the game.
     this.menuB = button('menu', icon('menu'), 'menu', () => { since = performance.now(); }, () => { if (performance.now() - since < 600) this.openMenu(true); }); root.append(this.acts.truck, this.acts.unicorn, this.swapB, this.menuB);
     for (const [ev, kind] of [['pointerdown', 'down'], ['pointermove', 'move'], ['pointerup', 'up'], ['pointercancel', 'up']] as const) this.menuB.addEventListener(ev, (e) => hooks.finger(kind, e.pointerId, e.clientX, e.clientY));
-    this.title = el('title', '<h1>Road Home Island</h1><div class="rock" aria-hidden="true"><svg viewBox="0 0 64 64"><rect x="19" y="6" width="26" height="52" rx="7" fill="#fffaf0"/><rect x="23" y="12" width="18" height="38" rx="3" fill="#8fd2f5"/><circle cx="32" cy="54" r="2" fill="#b99aee"/></svg></div>'); const row = el('cards');
+    this.title = el('title', '<h1>Road Home Islands</h1>'); const row = el('cards');
     const card = (list: Who[], count: 1 | 2, lead: Who, label: string): void => { const b = button('card ' + (count === 2 ? 'both' : lead), '', label, () => hooks.start(count, lead)); void list; row.append(b); };
     card(['unicorn'], 1, 'unicorn', 'play as the unicorn'); card(['unicorn', 'truck'], 2, 'truck', 'play together'); card(['truck'], 1, 'truck', 'play as the truck'); this.title.append(row); root.append(this.title);
     this.panel = el('panel'); const box = el('box'), sure = el('sure'); this.muteB = button('pick', icon('soundOn'), 'sound', () => { this.muteB.innerHTML = icon(hooks.mute() ? 'soundOff' : 'soundOn'); }); this.duskB = button('pick', icon('moon'), 'evening or day', () => { this.setDusk(hooks.dusk()); this.openMenu(false); });
-    const who = button('pick', '', 'choose who plays', () => { this.panel.classList.remove('on'); this.showTitle(true); }); who.append(this.face('unicorn'), this.face('truck'));
-    const fresh = button('pick', icon('fresh'), 'start fresh', () => { sure.classList.toggle('on'); }); sure.append(button('pick yes', icon('fresh') + '<span>New island</span>', 'yes, a new island', () => hooks.fresh()), button('pick', icon('house') + '<span>Keep mine</span>', 'keep my island', () => sure.classList.remove('on')));
-    box.append(button('pick go', icon('play'), 'play on', () => this.openMenu(false)), who, this.duskB, this.muteB, fresh); this.panel.append(box, sure); this.panel.addEventListener('pointerdown', (e) => { if (e.target === this.panel) this.openMenu(false); }); root.append(this.panel);
+    const who = button('pick', '', 'choose who plays', () => { this.panel.classList.remove('on'); this.showTitle(true); }); who.append(this.face('unicorn'), this.face('truck')); this.whoB = who;
+    const map = button('pick', icon('map'), 'the picture map', () => { this.openMenu(false); hooks.map(); });
+    const fresh = button('pick', icon('fresh'), 'start fresh', () => { sure.classList.toggle('on'); }); // Three seconds with the finger down, and a ring that fills: no child empties an island by tapping about.
+    const yes = button('pick yes', '<svg class="ring" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28"/><circle class="fill" cx="32" cy="32" r="28" pathLength="100"/></svg>' + icon('fresh') + '<span>Hold for a new island</span>', 'hold for a new island', () => { this.holding = 0; yes.classList.add('held'); }, () => { this.holding = -1; yes.classList.remove('held'); });
+    this.yesB = yes;
+    sure.append(yes, button('pick', icon('house') + '<span>Keep mine</span>', 'keep my island', () => sure.classList.remove('on')));
+    box.append(button('pick go', icon('play'), 'play on', () => this.openMenu(false)), who, map, this.duskB, this.muteB, fresh); this.panel.append(box, sure); this.panel.addEventListener('pointerdown', (e) => { if (e.target === this.panel) this.openMenu(false); }); root.append(this.panel);
+  }
+  /** Thumbs live in the corners. One that slides off a button leads the hero, while the button stays pressed. */
+  private slides(b: HTMLElement, who: () => Who, begun: () => void): void {
+    let id = -1, x0 = 0, y0 = 0, on = false;
+    b.addEventListener('pointerdown', (e) => { id = e.pointerId; x0 = e.clientX; y0 = e.clientY; on = false; });
+    b.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== id) return;
+      if (on) { this.hooks.finger('move', id, e.clientX, e.clientY); return; }
+      if (Math.hypot(e.clientX - x0, e.clientY - y0) < SLIP) return;
+      on = true;
+      begun();
+      this.hooks.stick(id, who(), x0, y0, e.clientX, e.clientY);
+    });
+    const end = (e: PointerEvent): void => {
+      if (e.pointerId !== id) return;
+      if (on) this.hooks.finger('up', id, e.clientX, e.clientY);
+      id = -1;
+    };
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) b.addEventListener(t, end);
+  }
+  private holding = -1;
+  private yesB!: HTMLElement;
+  /** Called every step, also while the game rests behind the menu. */
+  tick(dt: number): void {
+    if (this.holding < 0) return;
+    this.holding += dt;
+    if (this.holding < HOLD) return;
+    this.holding = -1;
+    this.yesB.classList.remove('held');
+    this.hooks.fresh();
   }
   private face(w: Who): HTMLCanvasElement { const a = this.faces[w], c = document.createElement('canvas'); c.width = a.width; c.height = a.height; c.className = 'face ' + w; c.getContext('2d')?.drawImage(a, 0, 0); return c; }
   /** The cards are up (stage.ts draws what is in them). */
   get choosing(): boolean { return !this.playing; }
+  /** The grown-up menu is open. */
+  get paused(): boolean { return this.panel.classList.contains('on'); }
+  /** An isle is left: its pictures go with it. */
+  clearBubbles(): void { for (const b of this.bubbles) b.el.remove(); this.bubbles.length = 0; for (const w of WHO) { this.shown[w] = ''; this.acts[w].classList.remove('on'); } }
+  /** The heroes were painted or dressed since the last picture. */
+  newFaces(): void { this.whoB.replaceChildren(this.face('unicorn'), this.face('truck')); this.swapB.replaceChildren(this.face(other(this.lead))); }
+  /** Colour of the soft ground in the pictures: sand, soil or snow. */
+  stuff(hex: number): void { this.root.style.setProperty('--stuff', '#' + new Color(hex).lerp(new Color(0xc9d6f2), hex > 0xf5f5f5 ? 0.45 : 0).getHexString()); }
+  /** While the ferry sails there are no buttons over the sea. */
+  sailing(on: boolean): void { this.root.classList.toggle('sailing', on); }
   showTitle(on: boolean): void { this.title.classList.toggle('on', on); this.playing = !on; this.root.classList.toggle('playing', !on); this.hooks.menu(on); }
   openMenu(on: boolean): void { this.panel.classList.toggle('on', on); this.panel.querySelector('.sure')?.classList.remove('on'); this.hooks.menu(on); }
   setDusk(on: boolean): void { this.duskB.innerHTML = icon(on ? 'sun' : 'moon'); }
   players(count: 1 | 2, lead: Who): void { this.w = 0; this.count = count; this.lead = lead; this.root.classList.toggle('two', count === 2); this.swapB.replaceChildren(this.face(other(lead))); this.shown.truck = this.shown.unicorn = ''; this.acts.truck.classList.remove('on'); this.acts.unicorn.classList.remove('on'); }
   /** Pictures over things: a wish, a hint. Returns a handle; set on = false to hide it. */
-  addBubble(name: string, x: number, y: number, z: number): Bubble { const e = el('bubble', `<b>${icon(name.split('|')[0]!)}</b>`); this.layer.append(e); const frames = name.split('|'), b: Bubble = { icon: name, x, y, z, on: true, el: e, shown: frames[0]!, px: -999, py: -999, vis: false, tail: 0, dim: false, frames, hey: 0 }; this.bubbles.push(b); return b; }
+  addBubble(name: string, x: number, y: number, z: number): Bubble { const e = el('bubble', `<b>${icon(name.split('|')[0]!)}</b><i></i>`); this.layer.append(e); const frames = name.split('|'), b: Bubble = { icon: name, x, y, z, on: true, el: e, shown: frames[0]!, px: -999, py: -999, vis: false, tail: 0, dim: false, frames, hey: 0, away: false, aim: 999 }; this.bubbles.push(b); return b; }
   removeBubble(b: Bubble): void { const i = this.bubbles.indexOf(b); if (i >= 0) { this.bubbles.splice(i, 1); b.el.remove(); } }
   /** The picture under a point of the screen, if any. The whole circle counts, and a little more. */
   bubbleAt(x: number, y: number): Bubble | null { let best: Bubble | null = null, d = BUB / 2 + 6; for (const b of this.bubbles) { if (!b.vis) continue; const q = Math.hypot(b.px - x, b.py - LIFT - y); if (q < d) { d = q; best = b; } } return best; }
+  /**
+   * A big round question on the side of one child: come along? Used when the other one wants to go
+   * somewhere both have to go. Returns a function that takes it away.
+   */
+  invite(who: Who, name: string, yes: () => void): () => void {
+    const b = this.button('invite ' + who, icon(name), 'come along, ' + who, () => { close(); yes(); });
+    const close = (): void => { b.remove(); };
+    this.root.append(b);
+    return close;
+  }
+  /** One big calm button in the middle, while everything else is gone: good morning. Returns a function that takes it away. */
+  offer(name: string, label: string, yes: () => void): () => void {
+    const b = this.button('offer', icon(name), label, () => { close(); yes(); });
+    const close = (): void => { b.remove(); };
+    this.root.append(b);
+    return close;
+  }
   /** It hops: yes, this one. */
   bounce(b: Bubble): void { b.hey = 0.9; b.el.classList.remove('hey'); void b.el.offsetWidth; b.el.classList.add('hey'); }
   /** The big button asks to be pressed, for a moment. */
@@ -71,14 +148,39 @@ export class Ui {
   learnt: Record<Who, boolean> = { truck: false, unicorn: false }; private readonly hands: Record<Who, HTMLElement> = { truck: el('hand truck', HAND), unicorn: el('hand unicorn', HAND) }; private waited = 0;
   private guide(dt: number): void {
     this.waited = this.playing ? this.waited + dt : 0;
-    for (let i = 0; i < 2; i++) { const w = WHO[i]!, e = this.hands[w], f = this.faceAt[i]!, on = this.waited > 1.7 && !this.learnt[w] && (this.count === 2 || w === this.lead) && f.z > 0; if (!e.parentNode) this.layer.append(e); if (on !== e.classList.contains('on')) e.classList.toggle('on', on); if (on) e.style.transform = `translate(${Math.round(Math.max(20, Math.min(this.w - 170, f.x - 10)))}px,${Math.round(Math.min(this.h - 110, f.y + 48))}px)`; }
+    for (let i = 0; i < 2; i++) { const w = WHO[i]!, e = this.hands[w], f = this.faceAt[i]!, on = this.waited > 1.7 && !this.learnt[w] && (this.count === 2 || w === this.lead) && f.z > 0; if (!e.parentNode) this.layer.append(e); if (on !== e.classList.contains('on')) e.classList.toggle('on', on); const half = this.count === 2, lo = half && w === 'truck' ? this.w / 2 + 24 : 20, hi = half && w === 'unicorn' ? this.w / 2 - 150 : this.w - 170; if (on) e.style.transform = `translate(${Math.round(Math.max(lo, Math.min(hi, f.x - 10)))}px,${Math.round(Math.min(this.h - 110, f.y + 48))}px)`; }
+  }
+  /** The wish that calls from beyond the edge, when none is in sight. */
+  private far: Bubble | null = null; private lonely = 0;
+  private inSight(b: Bubble): boolean { this.cam.toScreen(b.x, b.y + 0.45, b.z, s); return s.z > 0 && s.x > -26 && s.x < this.w + 26 && s.y > -40 && s.y < this.h + 60; }
+  private pickFar(dt: number): void {
+    const f = this.cam.focus, may = this.playing && !this.cam.staged && !this.cam.glancing;
+    let best: Bubble | null = null, bd = 1e9, seen = false, call: Bubble | null = null;
+    for (let i = 0; i < this.bubbles.length; i++) {
+      const b = this.bubbles[i]!;
+      if (!b.on) continue;
+      if (this.inSight(b)) { seen = true; continue; }
+      if (b.call) call = b;
+      const d = Math.hypot(b.x - f.x, b.z - f.z) - (b === this.far ? 4 : 0);
+      if (d < bd) { bd = d; best = b; }
+    }
+    this.lonely = seen ? 0 : this.lonely + dt;
+    this.far = !may ? null : call ?? (this.lonely > 1.2 ? best : null);
+  }
+  /** Where the line from the middle of the picture to a far wish crosses its edge, in `s`; its arrow turns that way. */
+  private edge(b: Bubble): void {
+    const f = this.cam.focus, dx = b.x - f.x, dz = (b.z - f.z) * 0.72, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l, k = Math.min((this.w / 2) / Math.max(0.01, Math.abs(ux)), (this.h / 2) / Math.max(0.01, Math.abs(uz)));
+    s.x = this.w / 2 + ux * k; s.y = this.h / 2 + LIFT + uz * k; s.z = 1;
+    const aim = Math.round(Math.atan2(uz, ux) * 57.3); if (Math.abs(aim - b.aim) > 2) { b.aim = aim; b.el.style.setProperty('--aim', aim + 'deg'); }
   }
   /** Icon to show on each hero's button, or empty for none. */
   update(offer: Record<Who, { icon: string } | null>, dt: number): void {
     this.time += dt; this.guide(dt); if (this.w !== this.cam.width || this.h !== this.cam.height) this.measure();
     for (const w of WHO) { const want = this.playing && (this.count === 2 || w === this.lead) ? offer[w]?.icon ?? '' : ''; if (want !== this.shown[w]) { const b = this.acts[w]; if (want) { b.innerHTML = icon(want); if (!this.shown[w]) b.classList.add('on'); } else b.classList.remove('on'); this.shown[w] = want; } }
+    this.pickFar(dt);
     for (let i = 0; i < this.bubbles.length; i++) {
       const b = this.bubbles[i]!; let v = b.on && this.playing, real = 0; if (v) { this.cam.toScreen(b.x, b.y + 0.45, b.z, s); v = s.z > 0 && s.x > -26 && s.x < this.w + 26 && s.y > -40 && s.y < this.h + 60; }
+      const far = !v && b === this.far; if (far) { this.edge(b); v = true; } if (far !== b.away) { b.away = far; b.el.classList.toggle('far', far); }
       if (v) {
         real = s.x; const R = BUB / 2 + 6; s.x = Math.max(R, Math.min(this.w - R, s.x)); s.y = Math.max(LIFT + R + 6, Math.min(this.h - 22, s.y));
         if (s.x > this.menuX - R && s.y - LIFT < this.top + R) s.x = this.menuX - R;
