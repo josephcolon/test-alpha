@@ -67,3 +67,20 @@ Title with three live cards (unicorn, both, truck); menu (keep playing, who play
 - Touch targets at least 72 px on a 667 x 375 screen, 16 px apart, clear of notch and home bar.
 - Every state survives closing the page. An old or odd save breaks nothing.
 - A new thing is finished only when a **real held finger in real time** has played it from the title (`tests/play.mjs` style), in one and two player mode, and somebody has looked at the pictures.
+
+## 9. Showing the way (the parent, after watching the children play: "They don't understand where to go.")
+
+This outranks every other section. At any second a three-year-old who cannot read must be able to answer, from the picture alone: **where do I go, and what do I do there?** The isles are full of lovely things, so the way must stand out from them by being the only thing that glows, moves and points.
+
+1. **One thing at a time.** The game always has exactly one *next step*. Only its picture is shown big. All other wishes are silent (a friend who waits and waves; its picture appears small only when a hero comes close, and a touch on it makes it the next step).
+2. **A guide.** A small round yellow bird with a tiny lantern (original, no name shown) flies a little ahead along the way, looks back, waits, hops on the target, and shows the action there. It is always in the picture. It never scolds or hurries.
+3. **A glowing trail** on the ground from each playing hero to the target, laid along the real path (`ground.path`), in that hero's colour, flowing forwards; it starts under the hero's nose and is redrawn when they leave it. Over the target a tall soft beam and a big bouncing arrow, visible above roofs and trees. Off screen: a big edge arrow with the picture.
+4. **The next-step card**, top middle: large picture of the thing and of the action, and a caption of three words or fewer for the child who reads a little and for the grown-up ("feed the pig"). A touch on the card, the bird or the beam drives the hero there by itself.
+5. **At the target only one button matters.** It is the step's action, bigger, pulsing, with the drawn hand on it (or on the ground, showing the real gesture). Buttons for unrelated things nearby do not show while a step is waiting there. If nothing happens for a while the hand shows it again, then the friend does it with them.
+6. **Adventures, not lists.** A step belongs to an *adventure*: 3 to 5 steps with a reason, a friend and a payoff everyone sees (hungry pig: get seeds, sow, water, pick, feed; it dances and the kitchen opens). Small pictures of the steps sit under the card and tick off as they go. Then a short celebration, and the bird flies to the next adventure at once: there is never a moment without a next step.
+7. **One thread through the whole game.** Tonight there is a lantern party at the treehouse. Every isle has a lantern to win by its adventures and friends to invite. Home begins it (truck garage, dressing tower, garden), then the bird leads onto the ferry, on the map it sits on the isle to go to next, and so on; with all five lanterns the party happens, then new lanterns and guests for another evening. Nothing is locked and any isle may be chosen.
+8. **Two players:** the same step for both, a trail for each from where they are, each with a part of their own at the target. If only one goes, the friend comes along.
+9. **Free play stays free.** Whoever does something else is not disturbed: the trail fades low, the bird keeps near and waits, and brightens again when they stop playing. Grown-up setting: show the way *always* (default), *softly*, *never*.
+10. **Calm the picture.** Near the start of every isle: fewer loose things, one clear road, landmarks that can be told apart from afar.
+
+Test: somebody who sees only screenshots and has never read the code says within three seconds where to go and what to press, on every isle, at every step.
