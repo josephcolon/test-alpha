@@ -23,6 +23,8 @@ export class CameraRig {
    * the doors when they stand in front of a house.
    */
   readonly lean = { x: 0, z: 0, dist: 0 };
+  /** So much farther the guide moves the picture, so that the next step is not behind a button or the card (guide/frame.ts). */
+  readonly keep = { x: 0, z: 0 };
   resize(w: number, h: number): void {
     this.width = w; this.height = h; const a = w / h; this.cam.aspect = a;
     // Keep the same width of world in view on narrow screens.
@@ -41,7 +43,7 @@ export class CameraRig {
       const sx = Math.abs(ax - bx), sz = Math.abs(az - bz), near = share < 0.5 ? clamp(1 - (Math.hypot(sx, sz) - 9) / 8, 0, 1) * share : share;
       x = lerp(ax, bx, near) + lerp(avx, bvx, near) * 0.42; z = lerp(az, bz, near) + lerp(avz, bvz, near) * 0.34 + 0.3; y = lerp(ay, by, near) * 0.75 + 0.6;
       const half = Math.tan((this.cam.fov * Math.PI) / 360), needX = (sx * (share < 0.5 ? near * 2 : 1) + 8.5) / (2 * half * this.cam.aspect) / 0.86, needZ = ((sz * (share < 0.5 ? near * 2 : 1)) * Math.sin(p) + 7) / (2 * half) / 0.86;
-      x += this.lean.x; z += this.lean.z;
+      x += this.lean.x + this.keep.x; z += this.lean.z + this.keep.z;
       d = clamp(Math.max(needX, needZ, this.lean.dist), 22, 46) + Math.hypot(avx, avz) * 0.12;
     }
     const k = this.reduced ? rate * 0.6 : rate;

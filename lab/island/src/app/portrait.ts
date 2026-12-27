@@ -16,8 +16,10 @@ export function portrait(renderer: WebGLRenderer, rig: Rig, turn: number, out: H
   const sun = new DirectionalLight(0xfff0d4, 2.8), hemi = new HemisphereLight(0xcdebff, 0xf4dcb8, 1.32);
   sun.position.set(-4, 8, 8);
   scene.add(group, sun, sun.target, hemi);
-  const p = root.position.clone(), yaw = root.rotation.y;
+  const p = root.position.clone(), yaw = root.rotation.y, seen = root.visible;
   group.add(root);
+  // Also while it is inside a house.
+  root.visible = true;
   root.position.set(0, 0, 0);
   root.rotation.y = turn;
   cam.position.set(0, 3.1, 8.4);
@@ -35,5 +37,6 @@ export function portrait(renderer: WebGLRenderer, rig: Rig, turn: number, out: H
   x.putImageData(px, 0, 0);
   root.position.copy(p);
   root.rotation.y = yaw;
+  root.visible = seen;
   home?.add(root);
 }

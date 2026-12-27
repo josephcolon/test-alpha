@@ -10,6 +10,7 @@ import type { AdventureSpec, StepSpec } from '../../guide/types.ts';
 import type { Island } from '../../island.ts';
 import type { Friend } from '../../life/friends.ts';
 import { aboard } from '../../toys/build/shared.ts';
+import { letOff, wheel } from '../../toys/machines/ride.ts';
 import type { Good } from './goods.ts';
 import { PLACES } from './land.ts';
 import { HUES, type Hue, type Parts } from './parts.ts';
@@ -64,7 +65,7 @@ export function tales(is: Island, P: Parts): void {
   const at = (_w: Who, o: Parameters<StepSpec['target']>[1]): void => { const i = Math.max(0, pumpkin()); folk.to(o, C.x(i), C.z(i), 2.2); folk.face(o, C.x(i), C.z(i)); };
   const giant: StepSpec[] = [
     {
-      picture: 'pumpkin', action: (w) => (w === 'unicorn' ? (farm.water.owner === 'unicorn' ? 'rain' : 'cloud') : farm.water.tank < 0.15 ? 'water' : 'spray'), caption: 'water the pumpkin',
+      picture: 'pumpkin', onward: true, action: (w) => (w === 'unicorn' ? (farm.water.owner === 'unicorn' ? 'rain' : 'cloud') : farm.water.tank < 0.15 ? 'water' : 'spray'), caption: 'water the pumpkin',
       begin: () => { C.stand('pumpkin', 1); big = C.find(PLACES.field.x + 5, PLACES.field.z - 1, (i) => C.ripe(i, 'pumpkin')); if (big >= 0) C.giant[big] = Math.max(C.giant[big]!, 3); },
       done: () => { const i = pumpkin(); return i < 0 || C.giant[i]! > 5; },
       target: (w, o) => { const i = Math.max(0, pumpkin()); S.water(w, o, C.x(i), C.z(i)); }, help: () => { const i = pumpkin(); if (i >= 0) C.giant[i] = 8; },
@@ -78,7 +79,7 @@ export function tales(is: Island, P: Parts): void {
   const pig = folk.by('pig'), home = residentOf(is, pig);
   const mud: StepSpec[] = [
     { picture: 'scoop', action: 'scoop', caption: 'dig a hole', done: () => deep() || wet(), target: (w, o) => folk.digAt(w, o, M.x, M.z - 2.4, M.x, M.z, 1.6), help: () => { for (let i = 0; i < 4; i++) is.tasks.after(i * 0.3, () => sand.dig(M.x, M.z, 1.5, 0.4)); } },
-    { picture: 'water', action: (w) => (w === 'unicorn' ? (farm.water.owner === 'unicorn' ? 'rain' : 'cloud') : farm.water.tank < 0.15 ? 'water' : 'spray'), caption: 'fill the hole', done: wet, target: (w, o) => S.water(w, o, M.x, M.z), help: () => { for (let i = 0; i < 5; i++) is.tasks.after(i * 0.3, () => farm.water.pour(M.x, M.z, 1.6)); } },
+    { picture: 'water', onward: true, action: (w) => (w === 'unicorn' ? (farm.water.owner === 'unicorn' ? 'rain' : 'cloud') : farm.water.tank < 0.15 ? 'water' : 'spray'), caption: 'fill the hole', done: wet, target: (w, o) => S.water(w, o, M.x, M.z), help: () => { for (let i = 0; i < 5; i++) is.tasks.after(i * 0.3, () => farm.water.pour(M.x, M.z, 1.6)); } },
     { picture: 'muddy', action: 'hello', caption: 'call the pig', done: () => home.wallow > 0, target: (_w, o) => { folk.to(o, pig.x, pig.z, 3, 1.6); folk.face(o, pig.x, pig.z); o.then = () => { pig.say(1); home.toMud(); }; }, help: () => { home.toMud(); } },
   ];
   A.endless('mud', () => (pig.on || pig.going ? null : { id: 'mud', friend: () => pig, steps: mud }));
@@ -120,12 +121,12 @@ export function tales(is: Island, P: Parts): void {
     const drives = (w: Who): boolean => aboard[w] && !farm.train.seats[w].sits();
     return { steps: [
       { picture: 'tractor', action: 'tractor', caption: 'climb on', button: 'ride-tractor', done: () => P.either(drives), target: (_w, o) => folk.to(o, T.x, T.z, 2.6, 2.6), help: (w) => T.acts[w]?.run(w) },
-      { picture: faceOf(f.kind), action: 'tractor', caption: `drive to ${f.kind}`, drive: true, can: () => P.either(drives), target: (_w, o) => folk.to(o, f.x, f.z, 2.6, 1.6), done: () => P.either((w) => drives(w) && Math.hypot(is.heroes[w].pos.x - f.x, is.heroes[w].pos.z - f.z) < 4.5), begin: () => { f.stay = true; if (f.going) f.goTo(f.x, f.z); }, end: () => { f.stay = false; f.joy(3); } },
+      { picture: faceOf(f.kind), action: 'tractor', caption: `drive to ${f.kind}`, drive: true, ...wheel(is), can: () => P.either(drives), target: (_w, o) => folk.to(o, f.x, f.z, 2.6, 1.6), done: () => P.either((w) => drives(w) && Math.hypot(is.heroes[w].pos.x - f.x, is.heroes[w].pos.z - f.z) < 4.5), begin: () => { f.stay = true; if (f.going) f.goTo(f.x, f.z); }, end: () => { f.stay = false; f.joy(3); letOff(is); } },
     ] };
   });
 
   commonTales(is, [
-    { door: 'kitchen', project: 'cake', picture: 'cake', caption: 'bake a cake' },
+    { door: 'kitchen', project: 'cake', picture: 'cake', action: 'cake', caption: 'bake a cake' },
     { door: 'barn', project: 'tractor-shop', picture: 'tractor', caption: 'build a tractor' },
     { door: 'kitchen', project: 'weaving', picture: 'blanket', action: 'bn:loom', caption: 'weave a blanket' },
   ], HIDES);

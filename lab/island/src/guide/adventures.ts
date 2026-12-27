@@ -19,6 +19,8 @@ const ROUND = 3;
 const EARNED = 3;
 /** For so many seconds after an isle has opened what calls may still take the place of a story that has just begun. */
 const SETTLED = 6;
+/** Calm seconds between two adventures: the bird only sits there, and they may play. */
+const BREATH = 9;
 
 interface Kept {
   /** In which round of the lanterns each adventure was finished last. */
@@ -64,6 +66,8 @@ export class Adventures {
   private since = 0;
   private sail = 1;
   private n = 0;
+  /** Until then nothing new begins. */
+  private rest = 0;
   /** Something that calls (bedtime) and waits until the adventure under way is over. */
   private due: Wish | null = null;
   /** An adventure that was interrupted by something a child touched. */
@@ -95,6 +99,9 @@ export class Adventures {
   endless(id: string, make: () => AdventureSpec | null): void { this.tales.push({ id, make }); }
 
   get current(): StepSpec | null { return this.now ? this.now.spec.steps[this.now.step] ?? null : null; }
+
+  /** An adventure is over, and the next one has not begun. */
+  get resting(): boolean { return !this.now && this.is.time < this.rest; }
 
   /** The wish that is the next step, for its bubble. */
   get wish(): Wish | null { return this.current?.wish?.() ?? null; }
@@ -131,7 +138,7 @@ export class Adventures {
     }
     // Bedtime comes between two adventures: nobody is sent somewhere and turned round half way. Only what has just been said, or the ferry, gives way.
     if (this.due && (!r || r.spec.id === 'ferry' || this.is.time < SETTLED)) this.want(this.due);
-    if (!this.now) { this.choose(); return; }
+    if (!this.now) { if (!this.resting) this.choose(); return; }
     const step = this.current;
     if (step && step.can?.() !== false && !step.done()) return;
     if (step) this.tick(step);
@@ -198,7 +205,8 @@ export class Adventures {
     this.is.grow.rise();
     this.onOver(r, won);
     if (won) this.sail = this.since;
-    this.choose();
+    // Within an adventure there is never a gap; between two there is a breath.
+    if (spec.id === 'ferry') this.choose(); else this.rest = this.is.time + BREATH;
   }
 
   private get partied(): boolean { return this.kept.done.party === this.thread.round; }
@@ -257,6 +265,7 @@ export class Adventures {
     this.since++;
     this.sail = this.since + 1;
     this.now = null;
+    this.rest = 0;
   }
 
   /** Is its friend there already? A stage counts as reached a second before those who come with it have moved in. */
@@ -299,6 +308,6 @@ export class Adventures {
   /** For tests, and for whoever wants to know. */
   state(): unknown {
     const r = this.now;
-    return { id: r?.spec.id ?? null, step: r?.step ?? -1, of: r?.spec.steps.length ?? 0, caption: this.current?.caption ?? '', done: Object.keys(this.kept.done), since: this.since, won: this.thread.won, round: this.thread.round };
+    return { id: r?.spec.id ?? null, step: r?.step ?? -1, of: r?.spec.steps.length ?? 0, caption: this.current?.caption ?? '', resting: this.resting, done: Object.keys(this.kept.done), since: this.since, won: this.thread.won, round: this.thread.round };
   }
 }

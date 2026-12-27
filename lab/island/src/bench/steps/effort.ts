@@ -22,6 +22,11 @@ import type { Bench } from '../bench.ts';
 import type { ToolAim, ToolSpec } from '../tools.ts';
 import type { Finger, Half, Hint, Holdable, Motion, Shot, Step, StepDef, V3 } from '../types.ts';
 
+/**
+ * A step is over before it is dull: at the low levels about four touches for each child, later nine,
+ * however many places there are. What a project asks for beyond that only counts for more.
+ */
+export const mostWork = (b: Bench): number => (b.level < 3 ? 4 : 9);
 /** Px of finger way that make one notch, and notches a resting finger earns in a second. */
 const WAY = 58,
   REST = 2.6;
@@ -51,7 +56,7 @@ export interface SpotSpec {
 }
 export class Spot implements Holdable {
   readonly spec: SpotSpec;
-  readonly need: number;
+  need: number;
   readonly world = new Vector3();
   readonly out = new Vector3(1, 0, 0);
   half: Half = 0;
@@ -168,6 +173,10 @@ export class EffortStep implements Step {
         b.players === 2
           ? (s.spec.half ?? ((s.world.x - o.shot.at[0]) * c + (s.world.z - o.shot.at[2]) * d > 0 ? 1 : 0))
           : 0;
+    }
+    for (let h = 0; h < b.halves; h++) {
+      const mine = this.spots.filter((s) => s.half === h), all = mine.reduce((n, s) => n + s.need, 0), k = mostWork(b) / all;
+      if (k < 1) for (const s of mine) s.need = Math.max(1, Math.floor(s.need * k));
     }
   }
   enter(): void {
@@ -287,6 +296,13 @@ export class EffortStep implements Step {
       if (n3.length() > r) n3.setLength(r);
       a.pos.add(n3);
     }
+    // Between two blows the hammer waits beside the thing: what the last one has done must be seen.
+    if (o.tool!.grip === 'swing' && !a.press) {
+      const c = this.o.shot.yaw, r = (s.spec.r ?? 0.2) * 1.5;
+      a.pos.x += Math.cos(c) * r;
+      a.pos.z -= Math.sin(c) * r;
+      a.pos.y += r * 0.8;
+    }
     o.handle?.(a, s, this.b.time);
   }
   private busySpot(h: Half): Spot | null {
@@ -295,7 +311,7 @@ export class EffortStep implements Step {
   }
   hint(half: Half, out: Hint): boolean {
     const s = this.next(half);
-    if (!s || (this.b.players === 2 && s.half !== half && this.spots.some((q) => q.hands > 0))) return false;
+    if (!s) return false;
     s.place();
     this.b.toScreen(s.world, scr);
     out.motion = this.o.motion;

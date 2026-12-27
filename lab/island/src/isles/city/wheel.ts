@@ -14,7 +14,8 @@ import type { Post } from './posts.ts';
 
 export const WHEEL = { x: 2.2, z: 13.4 } as const;
 const GUESTS = [0xffe0c2, 0xd9cdf6, 0xcfe6fb, 0xffd3dc] as const;
-const R = 4.1, HIGH = 5.9, CABINS = 8;
+export const R = 4.1, HIGH = 5.9;
+const CABINS = 8;
 const HUES = [PAL.coral, PAL.sun, PAL.mint, PAL.sky, PAL.lilac, PAL.pink, PAL.orange, PAL.leaf] as const;
 const p = new Vector3();
 

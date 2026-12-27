@@ -5,7 +5,7 @@ const SAY: Readonly<Record<string, string>> = {
   'bn:sponge': 'wash it clean', hammer: 'tap it flat', 'bn:torch': 'mend the crack', 'bn:screw': 'turn the screws', 'bn:gear': 'fit the gears',
   'bn:wrench': 'turn the nuts', 'bn:wheel': 'put wheels on', 'bn:pump': 'pump it up', 'bn:saw': 'saw the wood', 'bn:block': 'sand it smooth',
   'bn:horn': 'add the parts', 'bn:spray': 'spray it', 'bn:go': 'try it out', 'bn:pots': 'paint it', 'bn:crank': 'turn the crank',
-  'bn:pipes': 'join the pipes', 'bn:spring': 'choose a seat', 'bn:hitch': 'add the tools', 'bn:planks': 'lay the planks', 'bn:plane': 'plane the wood',
+  'bn:pipes': 'join the pipes', 'bn:spring': 'try the seat', 'bn:hitch': 'add the tools', 'bn:planks': 'lay the planks', 'bn:plane': 'plane the wood',
   'bn:mallet': 'tap, tap, tap', 'bn:mast': 'raise the mast', 'bn:sail': 'choose a sail', 'bn:chock': 'let it slide', 'bn:wave': 'make some waves',
   'bn:tower': 'build it up', 'bn:rivet': 'press the rivets', 'bn:scales': 'add the weights', 'bn:boom': 'add the arms', 'bn:grab': 'hang the hooks',
   tallcrane: 'lift it up', 'bn:broom': 'brush it off', 'bn:cord': 'pull the cord', 'bn:links': 'join the links', 'bn:wires': 'light the lamps', 'bn:blade': 'add the tool',

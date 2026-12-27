@@ -42,7 +42,9 @@ export const installEvening: InstallToy = (is) => {
   let show = 0, showT = 0;
   /** So many neighbours sit round the lantern, the nearest ones; the others let theirs go at home. More is a crowd, and too much for one picture. */
   const GUESTS = 5;
-  const invited = (): Set<unknown> => new Set([...friends].sort((a, b) => Math.hypot(a.x - X, a.z - Z) - Math.hypot(b.x - X, b.z - Z)).slice(0, GUESTS));
+  /** The one the story is about stays where it is: it has to be found there. */
+  const asked = (): unknown => { try { return is.adventures.now?.spec.friend?.() ?? null; } catch { return null; } };
+  const invited = (): Set<unknown> => new Set(friends.filter((f) => f !== asked()).sort((a, b) => Math.hypot(a.x - X, a.z - Z) - Math.hypot(b.x - X, b.z - Z)).slice(0, GUESTS));
   const gather = (): void => { const guests = invited(); shows++; came = 0; party = 45; taken.clear(); show = 1; showT = 0; friends.forEach((f, i) => { is.tasks.after(0.6 + i * 0.7, () => {
     if (is.day.night < 0.3 || f.on) return; if (f.swim !== null || !guests.has(f)) { f.joy(2); send(i); return; } const p = seat(); f.stay = true; f.goTo(X + p[0], Z + p[1], () => { if (Math.hypot(f.x - X, f.z - Z) < 6) came++; f.joy(2); send(i); });
   }); }); };
@@ -50,10 +52,15 @@ export const installEvening: InstallToy = (is) => {
   const send = (i: number): void => { const f = friends[i]!; for (let k = 0; k < 2; k++) is.tasks.after(0.8 + k * 2.6 + i * 0.5, () => { if (is.day.night < 0.3) return; f.hop(1); release(f.x, f.y + 2.3, f.z, WARM[(i + k * 2) % 5]!); }); };
   const beside = (): boolean => { const h = is.heroes[is.party.lead].pos; return Math.hypot(h.x - X, h.z - Z) < 24; };
   /** Everybody comes, the heroes too: one that no finger leads strolls over to the lantern by itself. */
-  let called = 0; const callHeroes = (): void => { for (const w of WHO) { const h = is.heroes[w]; if (h.idle < 2.2 || h.busy || h.going || h.carried || h.mount || aboard[w]) continue; const s = w === 'truck' ? 2.6 : -2.4; if (Math.hypot(h.pos.x - X - s, h.pos.z - Z - 1.8) > 5) h.goTo(X + s, Z + 1.8, { stop: 1, then: () => h.gaze(X, Z, 3) }); } };
+  /**
+   * A step of a story is under way: then the evening comes to them, and nobody is taken away from what they do.
+   * The heroes are called, and the picture goes down to the lantern, when the story is over.
+   */
+  const inStory = (): boolean => is.adventures.guiding && is.adventures.current !== null;
+  let called = 0; const callHeroes = (): void => { if (inStory()) return; for (const w of WHO) { const h = is.heroes[w]; if (h.idle < 2.2 || h.busy || h.going || h.carried || h.mount || aboard[w]) continue; const s = w === 'truck' ? 2.6 : -2.4; if (Math.hypot(h.pos.x - X - s, h.pos.z - Z - 1.8) > 5) h.goTo(X + s, Z + 1.8, { stop: 1, then: () => h.gaze(X, Z, 3) }); } };
   /** Once an evening: down low by the lantern, neighbours in front, lit windows, the sea and the moon behind, and the lanterns going up. */
   const look = (): void => { is.camera.cinema({ x: X + 0.6, y: 3.7, z: Z - 1.5, dist: 20, pitch: 0.11, yaw: 0.04 }, 9.5); for (let k = 0; k < 7; k++) is.tasks.after(1 + k * 0.75, () => { if (is.day.night > 0.3) release(X + is.rng.range(-4.5, 4.5), y + 1.8, Z - is.rng.range(1, 4), WARM[k % 5]!); }); };
-  is.events.on('dusk', (e) => { if (e.on) { eve = 0; is.sound.play('chime'); const h = is.heroes[is.party.lead].pos; /* Not when it came with the ferry: the children look for themselves just then. */ if (beside() && is.time > 3) is.camera.glance((h.x + X) / 2, (h.z + Z) / 2 - 1, 3.4, 33); gather(); } else { show = 0; for (const f of friends) if (f.swim === null && !f.on) { f.stay = false; f.goTo(f.homeX, f.homeZ); } } });
+  is.events.on('dusk', (e) => { if (e.on) { eve = 0; is.sound.play('chime'); const h = is.heroes[is.party.lead].pos; /* Not when it came with the ferry: the children look for themselves just then. */ if (beside() && is.time > 3 && !inStory()) is.camera.glance((h.x + X) / 2, (h.z + Z) / 2 - 1, 3.4, 33); gather(); } else { show = 0; for (const f of friends) if (f.swim === null && !f.on) { f.stay = false; f.goTo(f.homeX, f.homeZ); } } });
   /**
    * The day goes by with playing, on whatever isle: bright, a little warmer, golden, and after about ten
    * minutes the evening comes. Every new morning gives a whole new afternoon.
@@ -74,7 +81,8 @@ export const installEvening: InstallToy = (is) => {
       if (auto > 0) { auto -= dt; if (auto <= 0 && is.day.t < 0.9) is.day.to(1, is.reduced ? 5 : 12); }
       if (is.day.t > 0.6) eve += dt; else eve = 0; const young = eve > 0 && eve < YOUNG; lamp.quiet = is.day.t > 0.6; for (let k = 0; k < 2; k++) lets[k]!.rank = young ? (aboard[lets[k]!.who] ? 1.9 : 2.6) : 0.9;
       if (show) { showT += dt; called -= dt; if (called <= 0) { called = 1; callHeroes(); }
-        if (((showT > 7 && came >= 2) || showT > 13) && is.input.calm > 0.7 && is.party.on && !is.ui.choosing && (beside() || (showT > 26 && is.input.calm > 3))) { show = 0; look(); } else if (showT > 70) show = 0; }
+        if (((showT > 7 && came >= 2) || showT > 13) && !inStory() && is.input.calm > 0.7 && is.party.on && !is.ui.choosing && beside()) { // The heroes have strolled over by then: the picture never leaves them for a place where they are not.
+          show = 0; look(); } else if (showT > (inStory() ? 150 : 70)) show = 0; }
       // While they are together the wish pictures wait; there is nothing to do but look.
       if (party > 0) { party -= dt; if (is.day.night < 0.3) party = 0; const quiet = party <= 0; for (let i = 0; i < is.wishes.list.length; i++) { const b = is.wishes.list[i]!.bubble; if (b) b.on = quiet; } }
       if (wob > 0) { wob = Math.max(0, wob - dt * 1.3); big.rotation.z = Math.sin(wob * 15) * wob * 0.09; }

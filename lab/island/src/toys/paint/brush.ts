@@ -59,6 +59,8 @@ export const installBrush = (at: Spot): InstallToy => (is) => {
     is.interact.addVerb({ id: 'brushFriend', who: w, rank: 0.2, icon: 'brush', can: () => ink[w].left > 0 && !aboard[w] && !f.busy && Math.hypot(h.pos.x - f.pos.x, h.pos.z - f.pos.z) < 3.4, run: () => { const [id, part] = FRIEND[f.who][turn++ % FRIEND[f.who].length]!.split('/'), o = is.paint.get(id!); if (o) { h.face(f.pos.x, f.pos.z, 1); stroke(w, o, part!); is.tasks.after(0.35, () => { f.cheer(); is.fx.burst('heart', f.pos.x, f.pos.y + 2.4, f.pos.z, { n: 4, color: 0xff9fc4, size: 0.2, up: 1.8, out: 0.8, fall: 0.1, life: 1 }); }); } } });
   }
   // Touch something grey with the unicorn and it wakes.
+  is.folk.puddles = puddles;
+  is.folk.dip = (w, x, z) => { let n = 0; for (let k = 1; k < 3; k++) if (Math.hypot(puddles[k]!.x - x, puddles[k]!.z - z) < Math.hypot(puddles[n]!.x - x, puddles[n]!.z - z)) n = k; if (ink[w].left <= 0 || (ink[w].bits & puddles[n]!.bit) === 0) { step(w, n); H[w].jolt(1.4); } };
   is.events.on('bump', (e) => { if (e.who !== 'unicorn') return; const o = is.paint.get(e.id); if (o && !o.awake) stroke('unicorn', o, null); });
 
   // ---- Flowers: which are awake, and in which colour, is remembered here ----

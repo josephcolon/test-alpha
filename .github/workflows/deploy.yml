@@ -14,6 +14,12 @@ concurrency:
   group: pages
   cancel-in-progress: true
 
+env:
+  # Which site goes out. "board": the first game alone at /road-home/, as it is live today.
+  # "islands": the 3D game at /road-home/ and the first game at /road-home/classic/.
+  # Changing this word on main IS the release; changing it back is the way back.
+  SITE: board
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -23,13 +29,28 @@ jobs:
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            lab/island/package-lock.json
       - run: npm ci
       - run: npm run check
-      - run: npm run build
+
+      - name: Build the first game alone
+        if: env.SITE == 'board'
+        run: npm run build -- --outDir site
+
+      - name: Install and check the islands
+        if: env.SITE == 'islands'
+        working-directory: lab/island
+        run: npm ci && npm run typecheck && npm run unit
+      - name: Build the islands with the first game beside them
+        if: env.SITE == 'islands'
+        run: npm run release:build -- --no-check
+
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: site
 
   deploy:
     needs: build

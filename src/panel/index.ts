@@ -626,8 +626,12 @@ function howToSection(scope: Scope, updaters: Updater[]): HTMLElement {
   updaters.push(() => {
     asleep.hidden = !restStatus(state.progress, Date.now()).resting;
   });
+  // Only where this game lies beside the islands (scripts/release/classic.config.ts): an app on the Home Screen has no back button.
+  const islands = document.querySelector<HTMLMetaElement>('meta[name="islands"]')?.content;
+  const back = islands ? el('a', { class: 'rhp-btn', style: 'display:inline-flex;align-items:center;text-decoration:none', href: islands, 'data-tap': 'panel-islands' }, ['To the islands']) : null;
   return section(
     'Playing',
+    back && el('div', { class: 'rhp-inline' }, [back]),
     asleep,
     el('p', { class: 'rhp-note rhp-note--block', 'data-help': 'restart' }, [
       'To start again: tap the pause button at the top of a trip, or “Play again” once everyone is home.',

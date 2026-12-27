@@ -43,6 +43,9 @@ class ProfileStep implements Step {
   readonly now: number[];
   private readonly want: number[];
   private pulled = 0;
+  private readonly did = [false, false];
+  /** Two children: on which side of the picture each point lies. Each pulls at its own side only. */
+  private sides: Half[] | null = null;
   private hiss = 0;
   private helped = 0;
   constructor(b: Bench, o: ProfileOpts) {
@@ -60,6 +63,17 @@ class ProfileStep implements Step {
       this.palette.show(this.o.items());
     }
     this.o.show(this.now, true);
+  }
+  idle(half: Half): boolean {
+    return !this.did[half];
+  }
+  private side(i: number): Half {
+    if (!this.sides) {
+      const { min, max, n } = this.o;
+      this.sides = Array.from({ length: n }, (_, j) => { this.world(j, (min + max) / 2); return this.b.halfOf(scr.x); });
+      if (!this.sides.includes(0) || !this.sides.includes(1)) this.sides = this.sides.map((_, j) => (j < n / 2 ? 0 : 1));
+    }
+    return this.sides[i]!;
   }
   exit(): void {
     this.keep();
@@ -95,20 +109,23 @@ class ProfileStep implements Step {
     this.b.toScreen(v, scr);
   }
   /** The nearest point of the line goes to the finger and takes its neighbours along. */
-  private pull(x: number, y: number, k: number): void {
-    const { o } = this;
+  private pull(x: number, y: number, k: number, half: Half): void {
+    const { o } = this, two = this.b.players === 2;
+    if (two) this.side(0);
     let best = 0, d = 1e9, value = 0;
     for (let i = 0; i < o.n; i++) {
+      if (two && this.sides![i] !== half) continue;
       this.world(i, o.min);
       const ax = scr.x, ay = scr.y;
       this.world(i, o.max);
       const dx = scr.x - ax, dy = scr.y - ay, l2 = dx * dx + dy * dy || 1, t = clamp(((x - ax) * dx + (y - ay) * dy) / l2, 0, 1), e = Math.hypot(ax + dx * t - x, ay + dy * t - y);
       if (e < d) { d = e; best = i; value = o.min + (o.max - o.min) * t; }
     }
-    for (const c of o.twin ? [best, o.twin(best)] : [best])
+    // The other half of a crown follows by itself, unless another child is bending it.
+    for (const c of o.twin && !two ? [best, o.twin(best)] : [best])
       for (let j = -3; j <= 3; j++) {
         const i = c + j;
-        if (i < 0 || i >= o.n) continue;
+        if (i < 0 || i >= o.n || (two && this.sides![i] !== half)) continue;
         const w = [1, 0.62, 0.2, 0.04][Math.abs(j)]! * k, was = this.want[i]!;
         this.want[i] = was + (value - was) * w;
         this.pulled += Math.abs(this.want[i]! - was) * 0.4;
@@ -121,10 +138,10 @@ class ProfileStep implements Step {
     }
   }
   private readonly hand: Holdable = {
-    down: (f) => { this.pull(f.x, f.y, 0.8); this.pulled += 0.25; },
+    down: (f) => { this.did[f.half] = true; this.pull(f.x, f.y, 0.8, f.half); this.pulled += 0.25; },
     move: (f, dx, dy) => {
       const n = Math.min(10, Math.ceil(Math.hypot(dx, dy) / 14));
-      for (let i = 1; i <= n; i++) this.pull(f.x - dx + (dx * i) / n, f.y - dy + (dy * i) / n, 0.55);
+      for (let i = 1; i <= n; i++) this.pull(f.x - dx + (dx * i) / n, f.y - dy + (dy * i) / n, 0.55, f.half);
     },
   };
   grab(f: Finger): Holdable | null {
@@ -175,7 +192,7 @@ class ProfileStep implements Step {
     this.helped = 0;
     const i = this.place(half);
     this.world(i, this.now[i]! > (this.o.min + this.o.max) / 2 ? this.o.min : this.o.max);
-    this.pull(scr.x, scr.y, 0.7);
+    this.pull(scr.x, scr.y, 0.7, half);
     this.pulled += 0.1;
   }
 }
@@ -210,12 +227,19 @@ class ScribeStep implements Step {
   private sound = 0;
   private wait = 0;
   private flowers = 0;
+  private readonly did = [false, false];
+  /** Who drew each stroke: when the plate is full, only one's own oldest strokes make room. */
+  private readonly by: (Half | -1)[];
   constructor(b: Bench, o: ScribeOpts) {
     this.b = b;
     this.o = o;
     this.palette = new Palette(b);
     const s = b.store[o.id];
     this.lines = Array.isArray(s) && s.length % 4 === 0 && s.every((q) => typeof q === 'number') ? s.map((q: number) => clamp(q, -100, 100)) : [];
+    this.by = Array.from({ length: this.lines.length / 4 }, () => -1 as const);
+  }
+  idle(half: Half): boolean {
+    return !this.did[half];
   }
   enter(): void {
     this.o.enter?.();
@@ -252,14 +276,21 @@ class ScribeStep implements Step {
     out.multiplyScalar(100 / this.o.r);
     if (out.length() > 96) out.setLength(96);
   }
-  private line(x0: number, y0: number, x1: number, y1: number): void {
-    if (this.lines.length >= (this.o.max ?? 120) * 4) this.lines.splice(0, 4);
+  private line(x0: number, y0: number, x1: number, y1: number, half: Half): void {
+    const { by } = this, max = this.o.max ?? 120, two = this.b.players === 2;
+    this.did[half] = true;
+    if (two ? by.filter((h) => h !== (half ? 0 : 1)).length >= max / 2 : by.length >= max) {
+      const i = two ? by.findIndex((h) => h !== (half ? 0 : 1)) : 0;
+      by.splice(i, 1);
+      this.lines.splice(i * 4, 4);
+    }
+    by.push(half);
     this.lines.push(Math.round(x0), Math.round(y0), Math.round(x1), Math.round(y1));
   }
   private stroke(half: Half, to: Vector3): void {
     const a = this.last[half]!;
     if (a.distanceTo(to) < 5) return;
-    this.line(a.x, a.y, to.x, to.y);
+    this.line(a.x, a.y, to.x, to.y, half);
     a.copy(to);
     this.o.show(this.lines, false);
     this.scratch(to);
@@ -273,12 +304,12 @@ class ScribeStep implements Step {
     this.b.fx.dot(v, { n: 3, color: [0xffe28a, 0xffffff], size: 0.02, out: 0.5, up: 0.4, fall: 0.3, life: 0.5 });
   }
   /** A touch draws a petal there. */
-  private petal(x: number, y: number): void {
+  private petal(x: number, y: number, half: Half): void {
     const l = Math.max(18, Math.hypot(x, y)), ux = x / l, uy = y / l, r = 13;
     let px = x + ux * r, py = y + uy * r;
     for (let i = 1; i <= 6; i++) {
       const a = (i / 6) * Math.PI * 2, c = Math.cos(a) * r, s = Math.sin(a) * r * 0.62, qx = x + ux * c - uy * s, qy = y + uy * c + ux * s;
-      this.line(px, py, qx, qy);
+      this.line(px, py, qx, qy, half);
       px = qx;
       py = qy;
     }
@@ -293,14 +324,14 @@ class ScribeStep implements Step {
     stay: (f, dt) => {
       if (f.still < 0.35 || f.t < 0.5) return;
       this.wait += dt;
-      if (this.wait > 0.45) { this.wait = 0; this.spin(); }
+      if (this.wait > 0.45) { this.wait = 0; this.spin(f.half); }
     },
-    up: (f) => { if (f.path < 12) { this.on(f.x, f.y, w); this.petal(w.x, w.y); } },
+    up: (f) => { if (f.path < 12) { this.on(f.x, f.y, w); this.petal(w.x, w.y, f.half); } },
   };
   /** Resting on it (or the friend): petals further and further out. */
-  private spin(): void {
+  private spin(half: Half): void {
     const a = this.flowers * 2.4, r = 22 + ((this.flowers * 17) % 62);
-    this.petal(Math.sin(a) * r, Math.cos(a) * r);
+    this.petal(Math.sin(a) * r, Math.cos(a) * r, half);
   }
   grab(f: Finger): Holdable | null {
     return this.palette.take(f) ? nothingMore : this.hand;
@@ -324,9 +355,9 @@ class ScribeStep implements Step {
     out.tray = false;
     return true;
   }
-  help(_half: Half, dt: number): void {
+  help(half: Half, dt: number): void {
     this.wait += dt;
-    if (this.wait > 0.8) { this.wait = 0; this.spin(); }
+    if (this.wait > 0.8) { this.wait = 0; this.spin(half); }
   }
 }
 const w = new Vector3();

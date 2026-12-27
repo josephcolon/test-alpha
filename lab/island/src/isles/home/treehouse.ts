@@ -6,6 +6,8 @@
  */
 import { Mesh } from 'three';
 import { easeInOut } from '../../core/math.ts';
+import type { StepSpec } from '../../guide/types.ts';
+import { newGoal } from '../../life/wishes.ts';
 import { WHO, other, type Who } from '../../core/types.ts';
 import type { InstallToy, Island } from '../../island.ts';
 import { toyMat } from '../../render/toy.ts';
@@ -202,10 +204,29 @@ export const installTreehouse: InstallToy = (is) => {
     is.camera.shot = view;
   };
 
+  /**
+   * The next step is somewhere else: then the tree lets them go, down the slide, a moment after it has begun. From
+   * up there one sees neither the way nor the place, and a child who is told to go to the ferry sees only the sea.
+   */
+  let step: StepSpec | null = null, wait = 0;
+  const elsewhere = newGoal();
+  const letGo = (dt: number): void => {
+    const now = is.adventures.guiding ? is.adventures.current : null;
+    if (now !== step) { step = now; wait = 1; }
+    if (!now || wait <= 0 || (wait -= dt) > 0) return;
+    for (const w of WHO) {
+      if (!up[w]) continue;
+      if (up[w]!.t < 1) { wait = 0.2; continue; }
+      now.target(w, elsewhere);
+      if (Math.hypot(elsewhere.x - foot.x, elsewhere.z - foot.z) > 5) slide(w);
+    }
+  };
+
   return {
     id: 'treehouse',
     update(dt) {
       frame();
+      letGo(dt);
       // It has grown while they were away: show it once.
       if (rise > 0 && is.party.on && !is.camera.staged && (rise -= dt) <= 0) {
         rise = -1;

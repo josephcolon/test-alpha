@@ -238,7 +238,7 @@ function build(b: Bench): Project {
           dish.clear();
           pieces.push(...slices(look));
           dish.add(...pieces);
-          for (let i = 0; i < 3; i++) { const m = drawn((k) => k.box(0.02, 0.02, R * 2.05, 0.008, shade(look.cream, 0.72), { at: [0, topY + 0.004, 0] })); m.rotation.y = cutAngle(i); m.scale.setScalar(0.001); lines.push(m); dish.add(m); }
+          for (let i = 0; i < 3; i++) { const m = drawn((k) => k.box(0.055, 0.03, R * 2.05, 0.012, shade(look.cream, 0.62), { at: [0, topY + 0.004, 0] })); m.rotation.y = cutAngle(i); m.scale.setScalar(0.001); lines.push(m); dish.add(m); }
         },
         spots: () => [0, 1, 2].map((i) => {
           const a = cutAngle(i);
@@ -250,9 +250,10 @@ function build(b: Bench): Project {
         }),
         sparks: (bb, s) => bb.fx.dot(s.world, { n: 2, color: [blend(look.batter, 0xffffff, 0.3), look.cream], size: 0.03, out: 0.5, up: 0.5, fall: 1, life: 0.5 }),
         update: (dt) => {
-          away.k = damp(away.k, (Math.floor(done[0]! + 0.001) + Math.floor(done[1]! + 0.001) + Math.floor(done[2]! + 0.001)) / 3, 6, dt);
+          // With every stroke the pieces part a little more: that is what one sees when the knife is gone.
+          away.k = damp(away.k, (done[0]! + done[1]! + done[2]!) / 3, 6, dt);
           pieces.forEach((m, i) => { const a = cutAngle(i) + Math.PI / 6; m.position.set(Math.sin(a) * 0.13 * away.k, 0, Math.cos(a) * 0.13 * away.k); });
-          for (const m of lines) m.visible = away.k < 0.5;
+          for (const m of lines) m.visible = away.k < 0.6;
         },
       }));
     },

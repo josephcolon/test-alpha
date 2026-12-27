@@ -1,6 +1,8 @@
 # Road Home: plan
 
-A cooperative board game for two small players on one phone held sideways. One convoy (a unicorn and a truck), a winding road through one of five places, six star stops, and a slow arrival at home. The rules of taste are in `CLAUDE.md`; calls made along the way are in `DECISIONS.md`.
+Road Home is two games on one site. **The islands** (`lab/island`, three.js) are the main game; their plan is `lab/island/DESIGN.md` and their manual `lab/island/README.md`. **The classic** is the first game, a board game; sections 1 to 4 here describe it. Section 5 says how both become one site.
+
+The classic: a cooperative board game for two small players on one phone held sideways. One convoy (a unicorn and a truck), a winding road through one of five places, six star stops, and a slow arrival at home. The rules of taste are in `CLAUDE.md`; calls made along the way are in `DECISIONS.md`.
 
 ## 1. The trip in one page
 
@@ -368,3 +370,34 @@ A def with `track: 'both'` is the fifth stop of a trip. `sideBySide(ctx, { p1, p
 7. **More places**: the foundation of 3.10-3.13 first, then the lanes side by side: the drawings of the places, each track's new games, the games done together, and the older games grown to five levels.
 
 If something has to be cut: photo badges first, then activities beyond two per pool.
+
+## 5. The site: two games, one folder
+
+```
+/road-home/                    the islands: index.html, assets/, icons/isles-*.png, manifest.webmanifest
+/road-home/sw.js               one service worker for everything below
+/road-home/classic/            the first game, without a worker or manifest of its own
+```
+
+| File | What it does |
+|---|---|
+| `scripts/release-build.mjs` | `npm run release:build`: type checks, builds both into `site/` (or `--out DIR`), lists every file with its hash in the worker, then checks that the pages point only to files that are there |
+| `lab/island/vite.config.ts` | `--mode site`: files instead of one page, `public/`, Home Screen tags, `<meta name="classic">`, registers the worker. Without the mode the build is the single page for the private preview: no manifest, no worker, nothing from `public/` |
+| `scripts/release/classic.config.ts` | the first game with base `/road-home/classic/`; its own worker is left out, and `<meta name="islands">` makes its grown-up panel show the way back |
+| `scripts/release/sw.js` | the worker, before the list of files is filled in |
+| `scripts/release/serve.mjs` | serves a folder as GitHub Pages does |
+| `scripts/release/upgrade-check.mjs` | `npm run release:test -- <old site> <new site> [chromium\|webkit] [upgrade\|later]`: the release in a real browser, with real touches |
+| `scripts/release/icons.mjs` | the icons, taken from the game |
+
+**The upgrade of an installed phone.** The first game registered `/road-home/sw.js` and shows itself from that worker's cache.
+
+1. The app is opened: still the first game, from its cache. In the background the phone asks for `sw.js` again and finds another one.
+2. The new worker loads every file past the browser's own cache and checks each hash. If one is missing or wrong it gives up, and the phone keeps the version before.
+3. It takes over at once, deletes the old game's cache (only the one with exactly this scope: other sites of the same address have caches too) and moves the open page on to the islands.
+4. `localStorage` is never touched. The first game finds its keys again under `classic/`, because the origin is the same.
+
+Later releases load only files whose hash changed, and never disturb an open page: the new version is there at the next start. Neither game loads parts of itself later on, so an open page has all it needs when the cache goes. **Keep it that way**, or keep the cache of the version before.
+
+**The way back** is the old site at the same address: its worker takes over in the same manner, and the saves of both games stay.
+
+**Known limits.** A phone shows the old game for the first seconds of the first start with a connection. iPhones keep the old picture of the icon. Without a connection an installed phone stays on the version it has. Unknown addresses lead to the game they lie under.

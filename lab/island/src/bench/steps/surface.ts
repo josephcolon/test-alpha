@@ -35,6 +35,8 @@ export interface CoverOpts {
   exit?(instant: boolean): void;
   update?(dt: number): void;
 }
+/** Px of a stroke that misses everything for a second's worth of work. */
+const BESIDE = 420;
 class CoverHand implements Holdable {
   half: Half = 0;
   on = false;
@@ -55,7 +57,10 @@ class CoverHand implements Holdable {
     const dx = f.x - this.x, dy = f.y - this.y, n = Math.min(14, Math.floor(Math.hypot(dx, dy) / 12));
     if (!n) return;
     const x0 = this.x, y0 = this.y;
-    for (let i = 1; i <= n; i++) this.s.work(x0 + (dx * i) / n, y0 + (dy * i) / n, f.half, 1);
+    let met = false;
+    for (let i = 1; i <= n; i++) met = this.s.work(x0 + (dx * i) / n, y0 + (dy * i) / n, f.half, 1) || met;
+    // Beside it, or where it is done already: the stroke counts all the same, for whatever lies nearest.
+    if (!met) this.s.creep(f.x, f.y, f.half, Math.min(200, Math.hypot(dx, dy)) / BESIDE);
     this.x = f.x;
     this.y = f.y;
     this.s.follow(f.x, f.y, this.pos);
@@ -84,8 +89,10 @@ class CoverStep implements Step {
     this.b = b;
     this.o = o;
     const c = Math.cos(o.shot.yaw), d = -Math.sin(o.shot.yaw);
+    // Asked first: it may put the thing in its place, and the places on it have to be where one sees them.
+    const cells = o.cells();
     o.on.updateWorldMatrix(true, false);
-    this.cells = o.cells().map((p) => {
+    this.cells = cells.map((p) => {
       const world = o.on.localToWorld(new Vector3(p[0], p[1], p[2]));
       const side = (world.x - o.shot.at[0]) * c + (world.z - o.shot.at[2]) * d > 0 ? 1 : 0;
       return { world, half: b.players === 2 ? side : 0, on: false, k: 0 };
@@ -108,13 +115,15 @@ class CoverStep implements Step {
     return Math.max(30, this.o.r * this.b.pxAt(at));
   }
   /** Everything under the tool is done. */
-  work(x: number, y: number, half: Half, k: number): void {
+  work(x: number, y: number, half: Half, k: number): boolean {
+    const had = this.left;
     for (let i = 0; i < this.cells.length; i++) {
       const c = this.cells[i]!;
       if (c.on) continue;
       this.b.toScreen(c.world, scr);
       if (Math.hypot(scr.x - x, scr.y - y) < this.reach(c.world) * k) this.mark(i, half);
     }
+    return this.left < had;
   }
   private mark(i: number, half: Half): void {
     const c = this.cells[i]!;
@@ -198,7 +207,7 @@ class CoverStep implements Step {
   }
   hint(half: Half, out: Hint): boolean {
     const i = this.nearest(this.b.w * (this.b.players === 2 ? (half ? 0.75 : 0.25) : 0.4), this.b.h / 2, half, null);
-    if (i < 0 || (this.b.players === 2 && this.cells[i]!.half !== half && this.hands[half ? 0 : 1].on)) return false;
+    if (i < 0) return false;
     const c = this.cells[i]!;
     this.b.toScreen(c.world, scr);
     out.motion = 'rub';
@@ -262,6 +271,8 @@ class TintStep extends FreeStep {
   private readonly color = ['', ''];
   private readonly done: Record<string, string>;
   private turn = 0;
+  /** Two children: which parts belong to whom. An odd one is for whoever comes first. */
+  private readonly whose = new Map<string, Half>();
   constructor(b: Bench, o: TintOpts) {
     super(b, o.items);
     this.o = o;
@@ -273,6 +284,10 @@ class TintStep extends FreeStep {
   }
   override enter(): void {
     super.enter();
+    if (this.b.players === 2) {
+      const row = this.parts.map((p) => { this.where(p, v); this.b.toScreen(v, scr); return { id: p.id, x: scr.x }; }).sort((a, c) => a.x - c.x), n = Math.floor(row.length / 2);
+      row.forEach((p, i) => { if (i < n) this.whose.set(p.id, 0); else if (i >= row.length - n) this.whose.set(p.id, 1); });
+    }
     for (const [k, id] of Object.entries(this.done)) this.o.tint(k.split(' ')[0]!, id, true);
   }
   protected override chose(h: Half, id: string): void {
@@ -282,10 +297,12 @@ class TintStep extends FreeStep {
     p.on.updateWorldMatrix(true, false);
     p.on.localToWorld(out.set(p.at[0], p.at[1], p.at[2]));
   }
-  surface(f: { x: number; y: number }, out: Hit): boolean {
-    let d = 90;
+  surface(f: { x: number; y: number }, out: Hit, half: Half): boolean {
+    // Two children: a brush finds a part of its own from anywhere, and never paints over the other's.
+    let d = this.b.players === 2 ? 1e9 : 90;
     let found = false;
     for (const p of this.parts) {
+      if ((this.whose.get(p.id) ?? half) !== half) continue;
       this.where(p, v);
       this.b.toScreen(v, scr);
       const e = Math.hypot(scr.x - f.x, scr.y - f.y) - p.r * this.b.pxAt(v);
@@ -302,14 +319,16 @@ class TintStep extends FreeStep {
     this.where(this.parts[0]!, out);
     return out;
   }
-  override next(out: Vector3): Vector3 {
-    const p = this.parts.find((q) => !this.done[q.id + ' hue']) ?? this.parts[this.turn % this.parts.length]!;
+  override next(out: Vector3, half: Half = 0): Vector3 {
+    const mine = this.parts.filter((q) => (this.whose.get(q.id) ?? half) === half);
+    const p = mine.find((q) => this.whose.has(q.id) && !this.done[q.id + ' hue']) ?? mine.find((q) => !this.done[q.id + ' hue']) ?? mine[this.turn % mine.length] ?? this.parts[0]!;
     this.where(p, out);
     return out;
   }
   use(h: Hit, half: Half): void {
     const item = this.color[half]!, key = `${h.part} ${item.split(':')[0]}`;
     if (!item || this.done[key] === item) return;
+    if (this.b.players === 2) this.whose.set(h.part, half);
     this.done[key] = item;
     this.b.store[this.o.id] = this.done;
     this.made++;

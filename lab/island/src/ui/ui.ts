@@ -21,6 +21,8 @@ const BUB = 74, LIFT = 50;
 const SLIP = 18;
 /** Seconds a grown-up holds the button that empties an island. */
 const HOLD = 3;
+/** So long (seconds) a press is still meant for what lay under the finger before. */
+const MEANT = 0.4;
 const s = { x: 0, y: 0, z: 0 };
 const el = (cls: string, html = '', tag = 'div'): HTMLElement => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; };
 export interface UiHooks { /** The picture map, from the menu. */ map(): void; act(who: Who, down: boolean): void; swap(): void; start(count: 1 | 2, lead: Who): void; menu(open: boolean): void; /** A finger on the menu button also steers, in case it was never meant for the button. */ finger(kind: 'down' | 'move' | 'up', id: number, x: number, y: number): void; mute(): boolean; dusk(): boolean; fresh(): void;
@@ -48,13 +50,13 @@ export class Ui {
     const button = this.button;
     this.acts = { truck: button('act truck', '', 'truck does it', () => hooks.act('truck', true), () => hooks.act('truck', false)), unicorn: button('act unicorn', '', 'unicorn does it', () => hooks.act('unicorn', true), () => hooks.act('unicorn', false)) };
     // A thumb that rests or slides here holds the phone or steers: only a short tap changes places.
-    let still = false, came = 0;
-    this.swapB = button('swap', '', 'be the friend', () => { still = true; came = performance.now(); }, () => { if (still && performance.now() - came < 700) hooks.swap(); });
-    this.slides(this.swapB, () => this.lead, () => { still = false; }); for (const w of WHO) this.slides(this.acts[w], () => w, () => {});
+    let still = false, came = 0, x0 = 0, y0 = 0;
+    this.swapB = button('swap', '', 'be the friend', () => { still = true; came = this.clock; }, () => { if (still && this.clock - came < 0.7 && !this.through(x0, y0)) hooks.swap(); });
+    for (const w of WHO) this.slides(this.acts[w], () => w, () => {});
     for (const w of WHO) this.acts[w].innerHTML = `<span class="ic"></span><i class="nose"></i>${TAP}`;
     let since = 0; // The menu opens on letting go of a short press, so a hand that rests or steers into the corner never stops the game.
-    this.menuB = button('menu', icon('menu'), 'menu', () => { since = performance.now(); }, () => { if (performance.now() - since < 600) this.openMenu(true); }); root.append(this.acts.truck, this.acts.unicorn, this.swapB, this.menuB);
-    for (const [ev, kind] of [['pointerdown', 'down'], ['pointermove', 'move'], ['pointerup', 'up'], ['pointercancel', 'up']] as const) this.menuB.addEventListener(ev, (e) => hooks.finger(kind, e.pointerId, e.clientX, e.clientY));
+    this.menuB = button('menu', icon('menu'), 'menu', () => { since = this.clock; }, () => { if (this.clock - since < 0.6 && !this.through(x0, y0)) this.openMenu(true); }); root.append(this.acts.truck, this.acts.unicorn, this.swapB, this.menuB);
+    for (const b of [this.menuB, this.swapB]) for (const [ev, kind] of [['pointerdown', 'down'], ['pointermove', 'move'], ['pointerup', 'up'], ['pointercancel', 'up']] as const) b.addEventListener(ev, (e) => { hooks.finger(kind, e.pointerId, e.clientX, e.clientY); if (kind === 'move' && Math.hypot(e.clientX - x0, e.clientY - y0) > SLIP) still = false; if (kind === 'down') { x0 = e.clientX; y0 = e.clientY; } });
     this.title = el('title', '<h1>Road Home Islands</h1>'); const row = el('cards');
     const card = (list: Who[], count: 1 | 2, lead: Who, label: string): void => { const b = button('card ' + (count === 2 ? 'both' : lead), '', label, () => hooks.start(count, lead)); void list; row.append(b); };
     card(['unicorn'], 1, 'unicorn', 'play as the unicorn'); card(['unicorn', 'truck'], 2, 'truck', 'play together'); card(['truck'], 1, 'truck', 'play as the truck'); this.title.append(row); root.append(this.title);
@@ -112,9 +114,11 @@ export class Ui {
     });
   }
   private holding = -1;
+  private clock = 0;
   private yesB!: HTMLElement;
   /** Called every step, also while the game rests behind the menu. */
   tick(dt: number): void {
+    this.clock += dt;
     if (this.holding < 0) return;
     this.holding += dt;
     if (this.holding < HOLD) return;
@@ -152,8 +156,10 @@ export class Ui {
    * somewhere both have to go. Returns a function that takes it away.
    */
   invite(who: Who, name: string, yes: () => void): () => void {
-    const b = this.button('invite ' + who, icon(name), 'come along, ' + who, () => { close(); yes(); });
-    const close = (): void => { b.remove(); };
+    // It takes the place of this child's own button. A press that was still meant for that one does not count.
+    const since = this.clock, b = this.button('invite ' + who, icon(name), 'come along, ' + who, () => { if (this.clock - since < MEANT) return; close(); yes(); });
+    const close = (): void => { b.remove(); this.root.classList.remove('asked-' + who); };
+    this.root.classList.add('asked-' + who);
     this.root.append(b);
     return close;
   }
@@ -170,9 +176,24 @@ export class Ui {
   nudge(who: Who): void { const b = this.acts[who]; b.classList.remove('hey'); void b.offsetWidth; b.classList.add('hey'); }
   /** The button of the next step: bigger, breathing, with a hand on it. */
   step(who: Who, on: boolean): void { const l = this.acts[who].classList; if (on !== l.contains('step')) l.toggle('step', on); }
-  /** The button that goes there: the picture of the place with a nose that points to it. Calm, without a hand. */
-  goes(who: Who, on: boolean, aim: number): void {
+  /** The picture that changes places (1) and the menu button (2) make room for what lies under them. */
+  room(corners: number): void { const l = this.root.classList, a = (corners & 1) > 0, b = (corners & 2) > 0; if (a !== l.contains('room')) l.toggle('room', a); if (b !== l.contains('nook')) l.toggle('nook', b); }
+  /** Does the next step lie behind the small button at this point? Set by the guide. */
+  behind: (x: number, y: number) => boolean = () => false;
+  private passed = 0; private passedAt = -9;
+  /** A short press on a corner button that was meant for the goal behind it: the world gets it (hooks.finger). Whoever goes on pressing means the button. */
+  private through(x: number, y: number): boolean {
+    if (!this.behind(x, y)) return false;
+    if (this.clock - this.passedAt > 4) this.passed = 0;
+    this.passedAt = this.clock;
+    return ++this.passed < 4;
+  }
+  /** While the hero does it: the button stays where it is, but it does not call. */
+  calm(who: Who, on: boolean): void { const l = this.acts[who].classList; if (on !== l.contains('waits')) l.toggle('waits', on); }
+  /** The button that goes there: the picture of the place with a nose that points to it. */
+  goes(who: Who, on: boolean, aim: number, nose = true): void {
     const b = this.acts[who], l = b.classList;
+    if (nose === l.contains('blunt')) l.toggle('blunt', !nose);
     if (on !== l.contains('goes')) l.toggle('goes', on);
     if (on && Math.abs(aim - this.aims[who]) > 5) { this.aims[who] = aim; b.style.setProperty('--aim', aim + 'deg'); }
   }
@@ -189,22 +210,11 @@ export class Ui {
   aside(on: boolean): void { if (on !== this.root.classList.contains('aside')) this.root.classList.toggle('aside', on); }
   get width(): number { return this.w; }
   get height(): number { return this.h; }
-  /** A round thing of radius R at (x, y), pushed out of the corners with buttons and of the rim. */
-  clear(x: number, y: number, R: number): { x: number; y: number } {
-    s.x = Math.max(R, Math.min(this.w - R, x)); s.y = Math.max(R, Math.min(this.h - R, y));
-    if (s.x > this.menuX - R && s.y < this.top + R) s.y = this.top + R;
-    const over = this.low - R - 14; if (s.y > over && (s.x > this.right - R - 14 || s.x < this.left + R + 14)) { if (x < 0 || x > this.w || Math.abs(x - this.w / 2) > this.w / 2 - R - 8) s.y = over; else s.x = s.x < this.w / 2 ? this.left + R + 14 : this.right - R - 14; }
-    return s;
-  }
   /** What the bubbles must not cover: the corners with buttons. Measured again when the screen or the players change. */
   private w = 0; private h = 0; private low = 0; private left = 0; private right = 0; private top = 0; private menuX = 0;
-  /** Is this point next to the big button of this hero, while that button goes there? */
-  beside(who: Who, x: number, y: number): boolean { const l = this.acts[who].classList, p = this.actAt[who]; return l.contains('on') && l.contains('goes') && Math.hypot(p.x - x, p.y - y) < 175; }
-  private readonly actAt: Record<Who, { x: number; y: number }> = { truck: { x: 0, y: 0 }, unicorn: { x: 0, y: 0 } };
   private measure(): void {
-    for (const w of WHO) { const b = this.acts[w].getBoundingClientRect(), r = this.root.getBoundingClientRect(); this.actAt[w].x = b.left + b.width / 2 - r.left; this.actAt[w].y = b.top + b.height / 2 - r.top; }
-    this.w = this.cam.width; this.h = this.cam.height; const o = this.root.getBoundingClientRect(), swapped = this.root.classList.contains('swapped'), a = this.acts[this.count === 2 && swapped ? 'unicorn' : 'truck'].getBoundingClientRect(), m = this.menuB.getBoundingClientRect(), c = (this.count === 2 ? this.acts[swapped ? 'truck' : 'unicorn'] : this.swapB).getBoundingClientRect();
-    this.low = Math.min(a.top + a.height / 2 - 50, c.top + c.height / 2 - 50) - o.top; this.right = a.left + a.width / 2 - 50 - o.left; this.left = c.left + c.width / 2 + 50 - o.left; this.menuX = m.left - o.left; this.top = m.bottom - o.top;
+    this.w = this.cam.width; this.h = this.cam.height; const o = this.root.getBoundingClientRect(), swapped = this.root.classList.contains('swapped'), a = this.acts[this.count === 2 && swapped ? 'unicorn' : 'truck'].getBoundingClientRect(), m = this.menuB.getBoundingClientRect(), c = this.count === 2 ? this.acts[swapped ? 'truck' : 'unicorn'].getBoundingClientRect() : null;
+    this.low = a.top + a.height / 2 - 58 - o.top; this.right = a.left + a.width / 2 - 58 - o.left; this.left = c ? c.left + c.width / 2 + 58 - o.left : -999; this.menuX = m.left - o.left; this.top = m.bottom - o.top;
   }
   private time = 0;
   /** A little hand shows how a finger leads: once, beside each hero that has not moved yet. Set by the game. */
@@ -216,7 +226,7 @@ export class Ui {
     this.waited = this.playing ? this.waited + dt : 0;
     for (let i = 0; i < 2; i++) {
       const w = WHO[i]!, e = this.hands[w], f = this.faceAt[i]!, go = this.guideTo[w], half = this.count === 2, right = half && this.root.classList.contains('swapped') !== (w === 'truck');
-      const on = this.waited > 1.2 && (this.showing[w] || !this.learnt[w]) && !this.acts[w].classList.contains('step') && (half || w === this.lead) && f.z > 0;
+      const on = this.waited > 1.2 && (this.showing[w] || !this.learnt[w]) && !this.acts[w].classList.contains('step') && !this.acts[w].classList.contains('goes') && (half || w === this.lead) && f.z > 0;
       if (!e.parentNode) this.layer.append(e);
       if (on !== e.classList.contains('on')) e.classList.toggle('on', on);
       if (!on) continue;
@@ -261,11 +271,11 @@ export class Ui {
       const far = !v && b === this.far; if (far) { this.edge(b); v = true; } if (far !== b.away) { b.away = far; b.el.classList.toggle('far', far); }
       if (v) {
         real = s.x; const R = BUB / 2 + 6; s.x = Math.max(R, Math.min(this.w - R, s.x)); s.y = Math.max(LIFT + R + 6, Math.min(this.h - 22, s.y));
-        if (s.x > this.menuX - R && s.y - LIFT < this.top + R) s.x = this.menuX - R;
+        if (s.x > this.menuX - R && s.y - LIFT < this.top + R) s.x = this.menuX - R; else if (this.count === 1 && s.x < this.w - this.menuX + R && s.y - LIFT < this.top + R) s.x = this.w - this.menuX + R;
         if (s.y > this.low - 12) { if (s.x > this.right - R) { if (s.x - (this.right - R) < s.y - (this.low - 12)) s.x = this.right - R; else s.y = this.low - 12; } else if (s.x < this.left + R) { if (this.left + R - s.x < s.y - (this.low - 12)) s.x = this.left + R; else s.y = this.low - 12; } }
       }
       if (v !== b.vis) { b.vis = v; b.el.classList.toggle('on', v); } if (!v) continue;
-      const pic = b.frames[b.frames.length > 1 ? ((this.time / 2.1) | 0) % b.frames.length : 0]!; if (pic !== b.shown) { b.shown = pic; b.el.firstElementChild!.innerHTML = icon(pic); }
+      const pic = b.frames[b.frames.length > 1 && !b.call ? ((this.time / 2.1) | 0) % b.frames.length : 0]!; if (pic !== b.shown) { b.shown = pic; b.el.firstElementChild!.innerHTML = icon(pic); }
       // Never in front of a hero's face.
       const cx = s.x, cy = s.y - LIFT; let dim = false; for (let k = 0; k < 2; k++) { const h = this.faceAt[k]!; if (h.z > 0 && Math.hypot(h.x - cx, h.y - cy) < 54) dim = true; } if (b.hey > 0) { b.hey -= dt; dim = false; } if (dim !== b.dim) { b.dim = dim; b.el.classList.toggle('dim', dim); }
       const tail = Math.round(Math.max(-20, Math.min(20, real - cx))); if (tail !== b.tail) { b.tail = tail; b.el.style.setProperty('--tail', tail + 'px'); }

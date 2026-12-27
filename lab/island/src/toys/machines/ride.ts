@@ -11,6 +11,7 @@ import { WHO, other, type Who } from '../../core/types.ts';
 import type { Island, Toy } from '../../island.ts';
 import type { Shape } from '../../isles/home/pool.ts';
 import { simplify } from '../../isles/home/simplify.ts';
+import { newGoal } from '../../life/wishes.ts';
 import type { Act } from '../../play/interact.ts';
 import { toyMat } from '../../render/toy.ts';
 import { addIcon } from '../../ui/icons.ts';
@@ -60,6 +61,13 @@ export function geometryOf(s: Shape): BufferGeometry {
   g.setIndex(Array.from(s.index));
   return g;
 }
+
+const offs = new WeakMap<Island, ((w: Who) => void)[]>();
+/** A step with a machine is over: whoever still sits in one gets out, and nothing of it is offered in the next step. */
+export function letOff(is: Island): void { for (const f of offs.get(is) ?? []) for (const w of WHO) f(w); }
+/** For the steps in which one drives: whoever sits at the wheel is there already, and the big button drives on. */
+export const wheel = (is: Island) => ({ button: 'drive-on', near: (w: Who): number | undefined => (is.party.atWork[w] ? 99 : undefined), help: (w: Who): void => { for (const v of [w, other(w)]) { const go = is.interact.verbs.find((k) => k.id === 'drive-on' && k.who === v); if (go?.can?.(v)) { go.run(v); return; } } } });
+const ahead = newGoal();
 
 export function installRide(is: Island, o: RideSpec, work: Work): Toy {
   const def = projectOf(o.project), kind = def?.kind ?? o.project, root = new Group(), mesh = new Mesh(new BufferGeometry(), toyMat), spot = { x: 0, z: 0 };
@@ -177,6 +185,9 @@ export function installRide(is: Island, o: RideSpec, work: Work): Toy {
     is.save.set('ride:' + o.id, [+x.toFixed(1), +z.toFixed(1), +yaw.toFixed(2)]);
   };
 
+  const leave = (w: Who): void => { if (by === w) hopOff(); }, all = offs.get(is);
+  if (all) all.push(leave); else offs.set(is, [leave]);
+
   const act: Act = { icon: o.icon, can: (w) => on && !by && rest <= 0 && !aboard[w] && is.heroes[other(w)].mount !== is.heroes[w], run: hopOn };
   const thing = is.interact.add({ id: 'ride-' + o.id, x: 0, y: 0, z: 0, size: 1.6, reach: 2.6, rank: 3, on: false, acts: { truck: act, unicorn: act } });
   for (const w of WHO) {
@@ -185,6 +196,20 @@ export function installRide(is: Island, o: RideSpec, work: Work): Toy {
       icon: () => (work.act?.can?.(w) ? (typeof work.act.icon === 'function' ? work.act.icon(w) : work.act.icon) : 'hop-off'),
       can: () => by === w && t > HOP + 0.4,
       run: () => { if (work.act?.can?.(w)) work.act.run(w); else hopOff(); },
+    });
+    // The way itself is the step: one press, and it drives the next stretch by itself. A finger leads it elsewhere at any time.
+    is.interact.addVerb({
+      id: 'drive-on', who: w, rank: 8, icon: o.icon, can: () => by === w && t > HOP + 0.05 && is.adventures.guiding && is.adventures.current?.drive === true,
+      run: () => {
+        const h = is.heroes[w], s = Math.sin(h.heading), c = Math.cos(h.heading);
+        is.adventures.current!.target(w, ahead);
+        h.jolt(1.6);
+        is.sound.play('honk', { x, z, pitch: 1.35, gain: 0.5 });
+        // A puff from the chimney and earth from the wheels: seen at once, also while it rolls already.
+        is.fx.burst('dot', x + s * 0.9, h.pos.y + 2.3, z + c * 0.9, { n: 7, color: [0xffffff, 0xe9e4f5], size: 0.42, out: 0.8, up: 2.4, fall: -0.02, life: 0.9 });
+        is.fx.burst('dot', x - s * 1.3, h.pos.y + 0.3, z - c * 1.3, { n: 8, color: [0xffe28a, 0xffffff], size: 0.24, out: 2.2, up: 1.6, life: 0.6 });
+        h.goTo(ahead.x, ahead.z, { stop: ahead.stop });
+      },
     });
     // Going to do something somewhere: drive there, hop off, and do it.
     const h = is.heroes[w], go = h.goTo.bind(h);

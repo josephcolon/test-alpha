@@ -3,14 +3,20 @@ import type { Who } from '../core/types.ts';
 import type { Island } from '../island.ts';
 import { newGoal } from '../life/wishes.ts';
 import type { Act, Offer, Verb } from '../play/interact.ts';
+import { Point } from './point.ts';
 import { Way } from './trail.ts';
-import type { StepSpec } from './types.ts';
+import type { Choice, StepSpec } from './types.ts';
 import { frames } from './words.ts';
 
 /** Farther from the row than this, and a new one is laid from where the hero is. */
 const LOST = 2.2;
+/** A thing one looks at from farther away than this is not where to go: the arrow stands where the hero goes. From a machine (a crane) one looks far. */
+const SIGHT = 9;
 /** What a button does when there is nothing to do: never the answer to a step. */
 const IDLE = new Set(['jump', 'horn', 'ride', 'off', 'nibble']);
+
+/** Seconds in which the first place of a step has to be done for the hero to go on to the second one. */
+const ONWARD = 9;
 
 /** folk.doing() says which verb it will use, so that its picture can be on the button. */
 export type Tagged = ((who: Who) => unknown) & { verb?: string; icon?: string };
@@ -19,6 +25,8 @@ export class Side {
   readonly who: Who;
   readonly goal = newGoal();
   readonly way = new Way();
+  /** Where the big arrow is seen: over the thing, or on the way to it. */
+  readonly point = new Point();
   /** Where the trail ends (tx, tz), and the thing itself under the big arrow. */
   tx = 0; tz = 0; stop = 1;
   x = 0; y = 2; z = 0;
@@ -34,6 +42,20 @@ export class Side {
   free = 0;
   /** Walks by itself to the place, after a press. */
   walks = false;
+  /** Seconds for which a touch on the thing itself is remembered. */
+  wants = 0;
+  /** Seconds for which a touch is kept that came while the hero was busy: then it goes. */
+  later = 0;
+  /** Which small buttons in the upper corners lie over the way or the thing (lead.ts, cornered). */
+  corners = 0;
+  /** Pressed once, and the step has a second place (types.ts, onward): so long it goes on there by itself, once the picture on the button is no longer this one. */
+  more = 0; from = '';
+  /** What this hero could do here besides the step: a touch on the hero does it. */
+  own: Act | null = null;
+  /** The child has touched another thing that serves as well: it goes there (types.ts, also). */
+  pick: Choice | null = null;
+  /** The way round to the better side of a thing was so long, and the other side is tried; -1: it is no better (lead.ts, around). */
+  turned = 0;
   /** Two children: this one has done its part. */
   finished = false;
   /** Picture of the step, and the way to it on the screen (degrees), for the button that goes there. */
@@ -73,27 +95,36 @@ export class Side {
 
   constructor(who: Who, run: () => void, go: () => void) {
     this.who = who;
-    this.act = { icon: '', run };
-    this.walk = { icon: '', run: go };
+    this.act = { icon: '', run, onward: true };
+    this.walk = { icon: '', run: go, onward: true };
     this.offer = { act: this.act, thing: null, icon: '' };
   }
 
   fill(act: Act, icon: string): Offer { this.offer.act = act; this.offer.icon = icon; return this.offer; }
 
   fresh(): void {
+    this.point.fresh();
+    this.more = 0;
     this.at = this.away = false;
-    this.follow = null;
+    this.follow = this.pick = null;
+    this.turned = this.later = this.corners = 0;
     this.finished = this.walks = false;
-    this.caught = this.level = this.free = 0;
+    this.caught = this.level = this.free = this.wants = 0;
     this.fromLX = this.fromLZ = NaN;
     // Whoever still sits in something from before has to come out of it first.
     this.machine = this.machine ? -1 : 0;
     this.tries = this.quiet = this.lost = this.firm = 0;
-    // Still at the controls of something: its button stays its own for a moment, so that nobody is put out by the next press.
-    this.play = this.machine ? 3 : 0;
+    // Nothing of the last step is offered in this one, also not the machine they still sit in.
+    this.play = 0;
     this.lastX = this.lastZ = NaN;
     this.viaX = this.fromX = NaN;
   }
+
+  /** The goal has changed for good (the child has chosen another thing): believed at once. */
+  renew(): void { this.lastX = this.lastZ = this.fromX = NaN; this.firm = this.sure = 0; }
+
+  /** Something was done here. Where the step has a second place, the hero goes on by itself (guide.ts, mind). */
+  goesOn(step: StepSpec | null): void { this.more = step?.onward ? ONWARD : 0; this.from = this.icon; }
 
   /** From the goal: where to go first, and where the arrow stands. */
   set(is: Island): void {
@@ -102,6 +133,8 @@ export class Side {
     if (this.via && Math.hypot(g.vx - h.x, g.vz - h.z) < 1.3) { this.viaX = g.vx; this.via = false; }
     if (!g.via) this.viaX = NaN;
     const x = this.via ? g.vx : g.x, z = this.via ? g.vz : g.z;
+    // Whoever is there has done something, and the next place is real: at once, also when it is where they were before.
+    if (this.at) { this.lastX = this.lastZ = NaN; this.firm = this.sure = 0; }
     // Some wishes look at where the hero is and change their mind half way: to and fro is no way to follow.
     if ((this.firm -= 0.2) > 0 && !this.via) return;
     if (Math.hypot(x - this.tx, z - this.tz) > 3) {
@@ -115,8 +148,9 @@ export class Side {
     this.tx = x;
     this.tz = z;
     this.stop = this.via ? 0.5 : g.stop;
-    this.x = g.look && !this.via ? g.lx : this.tx;
-    this.z = g.look && !this.via ? g.lz : this.tz;
+    const look = g.look && !this.via && (is.party.atWork[this.who] || Math.hypot(g.lx - g.x, g.lz - g.z) < SIGHT);
+    this.x = look ? g.lx : this.tx;
+    this.z = look ? g.lz : this.tz;
     const low = Math.max(0, is.ground.height(this.x, this.z)) + 2.3;
     this.y = this.via ? low : Math.max(low, g.y + 0.4);
   }

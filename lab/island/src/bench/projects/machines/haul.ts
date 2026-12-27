@@ -3,6 +3,7 @@
  * what it comes near, and sets it down on the pile. Each side of the crane is a hand of its own.
  * A tap on a load, or letting go on the way, and the crane does the rest by itself.
  */
+import { Party } from '../../steps/party.ts';
 import { Group, Vector3, type Mesh } from 'three';
 import { Spring, clamp, damp } from '../../../core/math.ts';
 import { PAL } from '../../../render/palette.ts';
@@ -184,7 +185,9 @@ class HaulStep implements Step {
   private readonly o: HaulOpts;
   private sides: Side[] = [];
   private notes = 0;
+  private readonly party: Party;
   constructor(b: Bench, o: HaulOpts) {
+    this.party = new Party(b, { ...o.shot, at: [0, 1.5, 0] }, undefined, (i) => { b.friend?.joy(); b.host.sound.play('honk', { gain: 0.45, pitch: 1.1 + i * 0.1 }); });
     this.b = b;
     this.o = o;
     this.group.visible = false;
@@ -211,6 +214,7 @@ class HaulStep implements Step {
     });
   }
   exit(): void {
+    this.party.end();
     this.o.exit?.();
   }
   set(s: Side, l: Load): void {
@@ -225,6 +229,7 @@ class HaulStep implements Step {
       b.friend?.joy();
       b.fx.star(v.set(l.x, l.y + 0.6, 0.2), { n: 14, size: 0.08, out: 1.6, up: 1.2 });
       b.sfx('done', 0.6);
+      if (this.complete() || b.players === 1) { this.party.end(); this.party.start(); }
     }
   }
   private get built(): number {
@@ -236,7 +241,11 @@ class HaulStep implements Step {
     return this.sides.length > 0 && this.built === this.o.n * 2;
   }
   ready(): boolean {
-    return this.built >= 2;
+    // A whole house for one child, for two a piece from each and the rest as they like.
+    return this.b.players === 2 ? this.built >= 2 : this.sides.some((s) => s.built === this.o.n);
+  }
+  idle(half: Half): boolean {
+    return this.sides[half]?.built === 0;
   }
   /** In a game of two each child has the side it sits on. */
   private side(f: Finger): Side {
@@ -251,6 +260,7 @@ class HaulStep implements Step {
     return s.finger?.live ? null : s;
   }
   update(dt: number): void {
+    this.party.update(dt);
     for (const s of this.sides) { s.update(dt); if (s.finger) this.o.look?.(s.x); }
   }
   private open(half: Half): Side | null {

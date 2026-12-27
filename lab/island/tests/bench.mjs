@@ -1,6 +1,6 @@
 // The workshop, played by hands of every kind. Build and serve first:
 //   ISLAND_OUT=<dir> npx vite build --config tests/bench.vite.mjs && npx vite preview --config tests/bench.vite.mjs --outDir <dir> --port 6102 --strictPort
-//   node tests/bench.mjs [part ...]      parts: tap swipe scribble hold drop idle two draft mash budget live
+//   node tests/bench.mjs [part ...]      parts: tap swipe scribble hold drop idle two draft mash budget live share brief trace
 import { chromium, webkit } from 'playwright';
 
 const BASE = process.env.BENCH_URL ?? 'http://127.0.0.1:6102/bench-dev.html';
@@ -289,6 +289,156 @@ if (wants('idle'))
       ok(`idle: ${project} still comes to its end`, r.over && r.hand > 5, `${r.t} s, longest ${r.worst}, waited for a choice: ${r.waited}`);
     }
     ok('   no errors (idle)', !page.bad.length, page.bad[0] ?? '');
+    await page.close();
+  });
+
+if (wants('share'))
+  jobs.push(async () => {
+    // Two children, every step: she does her part, then he presses everything he can reach, and she again. What the
+    // other one made is still there, and each of them has something of their own to do.
+    const page = await open();
+    for (const project of Object.keys(PROJECTS)) {
+      const r = await page.evaluate((p) => {
+        const B = window.__bench, T = window.T, bad = [];
+        let steps = 0, done = 0;
+        const made = (s) => {
+          const o = {};
+          for (const [k, v] of Object.entries(s.chosen ?? {})) for (const [g, id] of Object.entries(v)) o[`place ${k} ${g}`] = id;
+          for (const [k, v] of Object.entries(s.done && typeof s.done === 'object' ? s.done : {})) o['part ' + k] = v;
+          (s.prints ?? []).forEach((q) => (o[`print ${q.x ?? q.u} ${q.y ?? q.v} ${q.z ?? ''} ${q.shape} ${q.hex ?? q.hue}`] = 1));
+          (s.drops ?? []).forEach((q, i) => (o['drop ' + i] = JSON.stringify(q)));
+          return o;
+        };
+        const tap = (h, x, y) => { T.send('pointerdown', 20 + h, x, y); B.step(0.05); T.send('pointerup', 20 + h, x, y); B.step(0.9); };
+        for (const [level, seed] of [[1, 3], [2, 11], [3, 5], [5, 8]]) {
+          B.open({ project: p, players: 2, level, seed, fresh: true });
+          T.arrive();
+          for (let i = 0; i < 9 && B.b.phase === 'work'; i++) {
+            const b = B.b, s = b.step, id = b.project.steps[b.index].id;
+            steps++;
+            if (s.end === 'tick' && b.tray.items.length) {
+              const own = [0, 1].map((h) => s.hint(h, {}));
+              if (!own[0] || !own[1]) bad.push(`${id} L${level}: nothing for ${own[0] ? 'the right' : 'the left'} child`);
+              for (const h of [0, 1, 0, 1]) {
+                const was = made(s), mine = [];
+                for (const it of b.tray.items.filter((q) => q.half === h)) { tap(h, it.hx, it.hy); mine.push(it.id); done++; }
+                if (b.phase !== 'work' || b.step !== s) break;
+                const now = made(s);
+                // Changing one's own mind is allowed: only the first two rounds are each child's own first things.
+                if (!s.turns) s.turns = [new Set(), new Set()];
+                for (const [k, v] of Object.entries(was)) if (s.turns[h ? 0 : 1].has(k) && now[k] !== v) bad.push(`${id} L${level}: ${k} was ${v}, now ${now[k]}`);
+                for (const [k, v] of Object.entries(now)) if (was[k] !== v) { s.turns[h].add(k); s.turns[h ? 0 : 1].delete(k); }
+              }
+            }
+            if (b.phase === 'work' && b.step === s) { const q = T.play('tap', 2); if (!q.done) { bad.push('stuck ' + id); break; } }
+            for (let k = 0; k < 80 && B.b.phase === 'next'; k++) B.step(0.05);
+          }
+        }
+        return { bad: [...new Set(bad)], steps, done };
+      }, project);
+      ok(`share: ${project} nobody undoes what the other made`, !r.bad.length, `${r.steps} steps, ${r.done} choices ${r.bad.slice(0, 4).join(' | ')}`);
+    }
+    ok('   no errors (share)', !page.bad.length, page.bad[0] ?? '');
+    await page.close();
+  });
+
+if (wants('brief'))
+  for (const [w, h] of [[667, 375], [932, 430]])
+    jobs.push(async () => {
+      // One calm tap a second: no step drags on, nothing lies over what is to be touched, and two hands never cover one another.
+      const page = await open('idle&q=0.25', { width: w, height: h });
+      const r = await page.evaluate(() => {
+        const B = window.__bench, T = window.T, bad = [];
+        let steps = 0, worst = ['', 0];
+        const over = (q) => ['.bn-card', '.bn-plan i', '.bn-exit:not(.bn-also)', '.bn-tick.on'].find((sel) => [...document.querySelectorAll(sel)].some((e) => { const r = e.getBoundingClientRect(); return r.width && Math.hypot(Math.max(r.left - q.x, 0, q.x - r.right), Math.max(r.top - q.y, 0, q.y - r.bottom)) < 22; }));
+        for (const p of B.ids)
+          for (const [level, players] of [[1, 1], [2, 2], [3, 1], [5, 1], [5, 2]]) {
+            B.open({ project: p, players, level, seed: 6 + level, fresh: true });
+            T.arrive();
+            for (let i = 0; i < 9 && B.b.phase === 'work'; i++) {
+              const b = B.b, s = b.step, at = b.index, id = `${p} ${b.project.steps[at].id} L${level}x${players}`, most = level < 3 ? 8.5 : 12.5, wait = [0.8, 1.1];
+              let t = 0, near = 1e9, hid = '';
+              while (b.phase === 'work' && b.index === at && t < 40 && !(s.end === 'tick' && b.state().ready)) {
+                if (b.some[0] && b.some[1] && players === 2) near = Math.min(near, Math.hypot(b.hints[0].x - b.hints[1].x, b.hints[0].y - b.hints[1].y));
+                for (let k = 0; k < players; k++) {
+                  const q = T.hint(k);
+                  if (!q) continue;
+                  if (!q.tray && t > 0.5) hid ||= over(q) ?? '';
+                  if (t < wait[k]) continue;
+                  T.send('pointerdown', 30 + k, q.x, q.y);
+                  B.step(0.05);
+                  T.send('pointerup', 30 + k, q.x, q.y);
+                  t += 0.05;
+                  wait[k] = t + 0.9;
+                  if (b.phase !== 'work' || b.index !== at) break;
+                }
+                B.step(0.1);
+                t += 0.1;
+              }
+              steps++;
+              if (t > worst[1]) worst = [id, +t.toFixed(1)];
+              if (t > most) bad.push(`${id} takes ${t.toFixed(1)} s`);
+              if (near < 60) bad.push(`${id} two hands ${near.toFixed(0)} px apart`);
+              if (hid) bad.push(`${id} lies under ${hid}`);
+              if (b.phase === 'work' && b.index === at && !T.play('tap', players).done) { bad.push(id + ' stuck'); break; }
+              for (let k = 0; k < 80 && b.phase === 'next'; k++) B.step(0.05);
+            }
+          }
+        return { bad, steps, worst };
+      });
+      ok(`brief: every step at ${w}x${h}`, !r.bad.length, `${r.steps} steps, longest ${r.worst.join(' ')} s ${r.bad.length ? r.bad.length + ': ' + r.bad.slice(0, 8).join(' | ') : ''}`);
+      ok('   no errors (brief)', !page.bad.length, page.bad[0] ?? '');
+      await page.close();
+    });
+
+if (wants('trace'))
+  jobs.push(async () => {
+    // Every tap that counts leaves something one can still see when the hand and the tool are gone: compared are two
+    // still pictures, before and after. Otherwise a child thinks that nothing has happened, and stops.
+    const page = await open();
+    for (const project of Object.keys(PROJECTS)) {
+      const r = await page.evaluate((p) => {
+        const B = window.__bench, T = window.T, bad = [], all = [], c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
+        c.width = 422;
+        c.height = 195;
+        const still = () => {
+          B.step(1.5);
+          const hidden = B.b.tools.map((t) => t.mesh).filter((m) => m?.visible);
+          for (const m of hidden) m.visible = false;
+          B.draw();
+          g.drawImage(B.renderer.domElement, 0, 0, c.width, c.height);
+          for (const m of hidden) m.visible = true;
+          return g.getImageData(0, 0, c.width, c.height).data;
+        };
+        for (const [level, players, seed] of [[1, 1, 3], [2, 2, 4], [2, 1, 9], [4, 1, 5], [5, 2, 7]]) {
+          B.open({ project: p, players, level, seed, fresh: true });
+          T.arrive();
+          for (let i = 0; i < 9 && B.b.phase === 'work'; i++) {
+            const b = B.b, s = b.step, at = b.index, id = b.project.steps[at].id;
+            if (s.spots?.length && s.spots[0].spec) for (let k = 0; k < 2 && b.phase === 'work' && b.index === at; k++) {
+              const h = T.hint(0);
+              if (!h) break;
+              const got = () => s.spots.reduce((n, q) => n + q.got, 0), was = got(), a = still(), q = T.hint(0) ?? h;
+              T.send('pointerdown', 9, q.x, q.y);
+              B.step(0.06);
+              T.send('pointerup', 9, q.x, q.y);
+              const z = still();
+              if (got() <= was || b.phase !== 'work' || b.index !== at) break;
+              // Points (of the picture at half its size) that look clearly different.
+              let n = 0;
+              for (let j = 0; j < a.length; j += 4) if (Math.abs(a[j] - z[j]) + Math.abs(a[j + 1] - z[j + 1]) + Math.abs(a[j + 2] - z[j + 2]) > 60) n++;
+              all.push(id + ' ' + n);
+              if (n < 200) bad.push(`${id} L${level}x${players} tap ${k + 1}: ${n} points`);
+            }
+            if (b.phase === 'work' && b.index === at && !T.play('tap', players).done) break;
+            for (let k = 0; k < 80 && b.phase === 'next'; k++) B.step(0.05);
+          }
+        }
+        return { bad, all };
+      }, project);
+      ok(`trace: ${project} every tap leaves its mark`, !r.bad.length, r.bad.length ? r.bad.join(' | ') : r.all.sort((a, b) => a.split(' ')[1] - b.split(' ')[1]).slice(0, 5).join(', ') || 'nothing of this kind');
+    }
+    ok('   no errors (trace)', !page.bad.length, page.bad[0] ?? '');
     await page.close();
   });
 

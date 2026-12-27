@@ -2,35 +2,29 @@
 .way{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .35s ease-in-out,visibility 0s .35s}
 .way.on{opacity:1;visibility:visible;transition-delay:0s}
 #ui.sailing .way,#ui:not(.playing) .way{opacity:0!important;visibility:hidden!important}
-#ui .way-card{position:absolute;left:50%;top:max(8px,var(--t));height:78px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:6px 20px 6px 8px;border-radius:39px;background:var(--paper);box-shadow:0 5px 0 rgba(74,64,96,.12),0 10px 24px rgba(74,64,96,.22);white-space:nowrap}
+#ui .way-card{position:absolute;left:50%;top:max(8px,var(--t));height:62px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:5px 20px 5px 6px;border-radius:31px;background:var(--paper);box-shadow:0 5px 0 rgba(74,64,96,.12),0 10px 24px rgba(74,64,96,.22);white-space:nowrap}
+/* Easy to hit, also beside it. */
+.way-card::after{content:"";position:absolute;inset:-9px}
 #ui .way:not(.on) button{pointer-events:none}
+/* Nothing of the guide lies over the menu. */
+.panel.on~.way,.panel.on~.invite{opacity:0!important;visibility:hidden!important}
 .way-card.down{filter:none;opacity:.85}
-.way-pic{display:block;width:64px;height:64px;padding:5px;border-radius:50%;background:#d9eefa}
-.way-act{display:block;width:44px;height:44px;margin-left:-20px;margin-bottom:-26px;padding:6px;border-radius:50%;background:#e6f4fc;box-shadow:0 0 0 4px #ffc94d;transition:transform .3s ease-in-out}
-.way-act.none{display:none}
-.way-say{font-size:22px;line-height:1;padding-left:4px}
+.way-pic{display:block;width:52px;height:52px;padding:4px;border-radius:50%;background:#d9eefa}
+.way-say{font-size:21px;line-height:1;padding-left:2px}
 .way-card.new{animation:way-new .5s ease-in-out}
 .way-card.yes .way-pic{animation:way-yes .6s ease-in-out}
-.way-row{position:absolute;left:50%;top:calc(max(8px,var(--t)) + 84px);transform:translateX(-50%);display:flex;gap:5px}
-.way-dot{position:relative;width:30px;height:30px;padding:4px;border-radius:50%;background:rgba(255,250,240,.86)}
-.way-dot.now{box-shadow:0 0 0 3px #ffc94d;background:var(--paper)}
-.way-dot.done>svg:first-child{opacity:.45}
-.way-dot .tick{position:absolute;right:-3px;bottom:-3px;width:17px!important;height:17px!important}
+/* One small dot for each step: how far it is, without a word and without a second picture. */
+.way-row{position:absolute;left:50%;top:calc(max(8px,var(--t)) + 70px);transform:translateX(-50%);display:flex;gap:6px;align-items:center;pointer-events:none}
+.way-dot{width:8px;height:8px;border-radius:50%;background:var(--paper);box-shadow:0 1px 3px rgba(74,64,96,.35);opacity:.8}
+.way-dot.now{opacity:1;background:#ffc94d}
+.way-dot.done{opacity:1;background:#6fcf97}
 .way-dot.pop{animation:way-yes .6s ease-in-out}
-.party .way-row{gap:9px;padding:6px 14px;border-radius:30px;background:rgba(255,250,240,.92);top:calc(max(8px,var(--t)) + 90px)}
-.party .way-dot{width:44px;height:44px;background:none}
+/* A lantern is won: the five of them, for a moment. */
+.party .way-row{gap:9px;padding:6px 14px;border-radius:30px;background:rgba(255,250,240,.92);top:calc(max(8px,var(--t)) + 74px)}
+.party .way-dot{width:44px;height:44px;padding:4px;background:none;box-shadow:none;opacity:1}
 .way-dot.wait>svg{opacity:.35}
 @keyframes way-new{0%{transform:translateX(-50%) translateY(-14px);opacity:.2}100%{transform:translateX(-50%)}}
 @keyframes way-yes{50%{transform:scale(1.28)}}
-/* That way! A big round picture with a nose, at the rim. */
-#ui .way-edge{position:absolute;left:-42px;top:-42px;width:84px;height:84px;border-radius:50%;background:var(--paper);box-shadow:0 6px 18px rgba(74,64,96,.26);opacity:0;visibility:hidden;transition:opacity .3s ease-in-out;--c:#ffb020}
-#ui .way-edge.unicorn{--c:#ff6fb0}
-#ui .way-edge.on{opacity:1;visibility:visible}
-.way-edge::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 0 0 6px var(--c)}
-.way-edgepic{width:52px;height:52px}
-.way-nose{position:absolute;left:0;top:0;width:84px;height:84px;transform:rotate(var(--aim,0deg))}
-.way-nose::after{content:"";position:absolute;left:80px;top:20px;border:22px solid transparent;border-left:26px solid var(--c);border-right:0;animation:way-nose 1.3s ease-in-out infinite}
-@keyframes way-nose{50%{transform:translateX(8px)}}
 /* Softly: there for whoever looks for it. */
 .way.soft .way-card,.way.soft .way-row{opacity:.78}
 /* The bird on the picture map. */

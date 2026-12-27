@@ -14,7 +14,7 @@ export const PRINTS = ['star', 'heart', 'flower', 'drop'] as const;
 export type Print = (typeof PRINTS)[number];
 export const PRINT_COLOR: Record<Print, number> = { star: PAL.sun, heart: PAL.pink, flower: PAL.lilac, drop: PAL.mint };
 export const SNOW_PARTS = ['body', 'cabin', 'arms'] as const;
-export interface SnowLook { coat: Coat; tool: SnowTool | null; prints: Print[]; lamps: number[] }
+export interface SnowLook { coat: Coat; /** Only when two built it. */ back?: SnowTool; tool: SnowTool | null; prints: Print[]; lamps: number[] }
 const COLORS: Record<string, number> = { body: PAL.coral, cabin: PAL.sun, arms: PAL.sky };
 
 // ---- The belt: a long loop round two rollers ----
@@ -72,6 +72,9 @@ export interface SnowCat {
   way: number;
   lamps: Piece[];
   setTool(id: SnowTool | null): void;
+  /** A second tool, looking back: two children, a tool each. */ setBack(id: SnowTool | null): void;
+  back: Group;
+  backSpin: Group;
   setPrint(i: number, p: Print | null): void;
   /** Put every link where it belongs. */
   roll(): void;
@@ -121,6 +124,20 @@ export function buildSnow(look: SnowLook, nPrints: number): SnowCat {
   tool.add(spin);
   arms.add(tool);
   root.add(arms);
+  const back = new Group(), backSpin = new Group();
+  back.position.set(0.12, 0.72, -1.72);
+  back.rotation.y = Math.PI;
+  back.scale.setScalar(0.95);
+  backSpin.userData.keep = true;
+  back.add(backSpin);
+  root.add(back);
+  const mount = (id: SnowTool, on: Group, turn: Group): void => {
+    const a = new Builder(), c = SNOW_TOOL[id];
+    c.still(a);
+    if (on === back) for (const s of [-1, 1]) a.box(0.12, 0.14, 0.62, 0.05, PAL.cream, { at: [s * 0.42, 0.06, -0.4] });
+    on.add(a.mesh());
+    if (c.spin) { const d = new Builder(); c.spin(d); turn.add(d.mesh()); }
+  };
   const n = Math.max(2, look.lamps.length || 3), lamps = Array.from({ length: n }, (_, i) => {
     const l = new Piece(look.lamps[i] ?? 0xfff0b8, (b, h) => { b.tube(0.1, 0.12, 0.07, FRAME, { at: [0, 0, 0], seg: 12 }).ball(0.13, h, { at: [0, 0.1, 0], seg: 12, pat: h === DARK ? 'plain' : 'glow', color2: h }); }, false);
     l.mesh.position.set(...lampAt(i, n));
@@ -128,17 +145,18 @@ export function buildSnow(look: SnowLook, nPrints: number): SnowCat {
     return l;
   });
   const cat: SnowCat = {
-    root, body, pieces, eyes, arms, tool, spin, links, way: 0, lamps,
+    root, body, pieces, eyes, arms, tool, spin, back, backSpin, links, way: 0, lamps,
     prints: Array.from({ length: nPrints }, () => null),
     setTool(id) {
       drop(tool);
       drop(spin);
       spin.scale.setScalar(1);
-      if (!id) return;
-      const a = new Builder(), c = SNOW_TOOL[id];
-      c.still(a);
-      tool.add(a.mesh());
-      if (c.spin) { const d = new Builder(); c.spin(d); spin.add(d.mesh()); }
+      if (id) mount(id, tool, spin);
+    },
+    setBack(id) {
+      drop(back);
+      drop(backSpin);
+      if (id) mount(id, back, backSpin);
     },
     setPrint(i, p) {
       const was = cat.prints[i];
@@ -171,6 +189,7 @@ export function buildSnow(look: SnowLook, nPrints: number): SnowCat {
     },
   };
   cat.setTool(look.tool);
+  cat.setBack(look.back ?? null);
   look.prints.slice(0, nPrints).forEach((p, i) => cat.setPrint(i, p));
   cat.roll();
   return cat;
@@ -184,7 +203,7 @@ export function readSnow(x: unknown): SnowLook {
   for (const p of SNOW_PARTS) { const q = coatOf(c.coat, p, COLORS[p]!); coat[p] = [q.hue, q.pat]; }
   const lamps = Array.isArray(c.lamps) ? c.lamps.filter((h): h is number => typeof h === 'number' && h >= 0 && h <= 0xffffff).slice(0, 5) : [];
   const prints = Array.isArray(c.prints) ? c.prints.filter((p): p is Print => PRINTS.includes(p as Print)).slice(0, 6) : [];
-  return { coat, tool: c.tool === null ? null : oneOf(c.tool, SNOW_TOOLS, 'blade'), prints: prints.length ? prints : ['star', 'heart', 'star'], lamps: lamps.length > 1 ? lamps : [0xfff0b8, 0xffd0dc, 0xfff0b8] };
+  return { coat, ...(SNOW_TOOLS.includes(c.back as SnowTool) ? { back: c.back as SnowTool } : {}), tool: c.tool === null ? null : oneOf(c.tool, SNOW_TOOLS, 'blade'), prints: prints.length ? prints : ['star', 'heart', 'star'], lamps: lamps.length > 1 ? lamps : [0xfff0b8, 0xffd0dc, 0xfff0b8] };
 }
 /** The whole machine as one mesh, facing +z, 2.1 high at scale 1; for outside. */
 export function showSnow(x: unknown, scale = 0.55): Object3D {

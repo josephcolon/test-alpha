@@ -39,6 +39,9 @@ export class Folk {
   readonly friends: Friend[] = [];
   /** A puddle of paint, for a truck that has no colour yet. */
   puddle: Spot | null = null;
+  /** All three of them, and a way to dip in without having to hit the middle. */
+  puddles: readonly Spot[] = [];
+  dip: (who: Who, x: number, z: number) => void = () => {};
   /** Paint this very thing (set by the brush), whatever else stands near. */
   brush: ((who: Who, thing: Paintable) => void) | null = null;
   /** Clothes the children made for the friends: is.folk.dress(kind, outfit). */
@@ -49,6 +52,9 @@ export class Folk {
   private readonly is: Island;
   private readonly eyes: Eyes;
   private readonly goal: Goal = newGoal();
+  /** The place of the step, and the time until somebody looks again who stands before it. */
+  private readonly view: Goal = newGoal();
+  private aside = 0;
   private readonly swaying: { g: Group; k: number }[] = [];
   /** Friends that take a tap themselves (somebody who wants to be carried). */
   private readonly busy = new Map<Friend, () => boolean>();
@@ -336,10 +342,31 @@ export class Folk {
 
   // ---- Every step, every picture ----
 
+  /** Nobody stands between the picture and what the step is about: whoever happens to be there steps to the side. */
+  private stepAside(): void {
+    const { is, view } = this, { current } = is.adventures ?? {};
+    if (!current?.target || is.camera.staged) return;
+    for (let k = 0; k < WHO.length; k++) {
+      const w = WHO[k]!, h = is.heroes[w].pos;
+      if (is.party.count === 1 && w !== is.party.lead) continue;
+      view.then = null;
+      view.friend = false;
+      current.target(w, view);
+      if (view.friend || Math.hypot(view.x - h.x, view.z - h.z) > 14) continue;
+      for (let i = 0; i < this.friends.length; i++) {
+        const f = this.friends[i]!, dx = f.x - view.x, dz = f.z - view.z;
+        // Whoever stands right on it is the one it is about.
+        if (f.on || f.going || f.stay || f.swim !== null || dz < 0.4 || dz > 4.6 || Math.abs(dx) > 1.7 || Math.hypot(dx, dz) < 1.2) continue;
+        f.goTo(view.x + (dx < 0 ? -3.4 : 3.4), f.z);
+      }
+    }
+  }
+
   update(dt: number): void {
     const t = this.is.time;
     this.wardrobe.update(this.is.camera.dist);
     this.keepErrands(dt);
+    if ((this.aside -= dt) <= 0) { this.aside = 0.5; this.stepAside(); }
     for (let i = 0; i < this.friends.length; i++) this.friends[i]!.update(dt);
     for (let i = 0; i < this.swaying.length; i++) {
       const s = this.swaying[i]!;

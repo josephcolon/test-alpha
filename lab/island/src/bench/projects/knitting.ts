@@ -38,10 +38,10 @@ const W = 16, CELL = 0.115, ROW = 0.088, NEEDLE = 1.42;
 const v = new Vector3(), Q = Math.PI / 2;
 
 /** The thing itself, standing on the table: what came from the needles, sewn together. */
-function form(k: Builder, id: Thing, own: Own, pom: number | null, buttons: number | null): void {
+function form(k: Builder, id: Thing, own: Own, pom: number | null, buttons: number | null, mid: number | null = null): void {
   if (id === 'cap' || id === 'roofcap') {
     k.tube(0.3, 0.36, 0.3, PAL.wood, { at: [0, 0.15, 0], seg: 18 });
-    buildCap(k, { own, pom: null, dots: buttons }, 0.28, 0, 1.5);
+    buildCap(k, { own, pom: null, dots: buttons, mid }, 0.28, 0, 1.5);
     if (pom !== null) fluff(k, 0.24, pom, [0, 1.24, 0], 40);
   } else if (id === 'scarf') {
     k.tube(0.05, 0.05, 1.7, PAL.wood, { at: [0, 1.28, 0], rot: [0, 0, Q], seg: 8 });
@@ -49,7 +49,7 @@ function form(k: Builder, id: Thing, own: Own, pom: number | null, buttons: numb
     ownBoard(k, own, 1.2, 0.95, (x, y, back, o) => o.set(x, 0.86 + y, 0.07 + (back ? -0.03 : 0) + Math.sin(x * 6) * 0.025));
     for (let i = 0; i < 12; i++) k.pill(0.032, 0.13, own.hues[i % own.hues.length]!, { at: [(i - 5.5) * 0.1, 0.3, 0.07 + Math.sin((i - 5.5) * 0.6) * 0.025], seg: 6 });
     // The pompom belongs on a cap from the same wool.
-    if (pom !== null) buildCap(k, { own, pom, dots: buttons }, 0.03, 0.62, 0.72, 0.95);
+    if (pom !== null) buildCap(k, { own, pom, dots: buttons, mid }, 0.03, 0.62, 0.72, 0.95);
   } else {
     // A jumper on a stand.
     k.tube(0.05, 0.05, 0.5, PAL.woodDark, { at: [0, 0.2, 0], seg: 8 }).tube(0.32, 0.36, 0.07, PAL.wood, { at: [0, 0.035, 0], seg: 18 });
@@ -58,7 +58,7 @@ function form(k: Builder, id: Thing, own: Own, pom: number | null, buttons: numb
     k.ring(0.27, 0.075, own.hues[0]!, { at: [0, 1.19, 0], rot: [Q, 0, 0], scale: [1, 0.75, 1], seg: 24 }).ring(0.45, 0.06, own.hues[0]!, { at: [0, 0.37, 0], rot: [Q, 0, 0], scale: [1, 0.72, 1], seg: 28 });
     if (pom !== null) for (const s of [-1, 1]) fluff(k, 0.09, pom, [s * 0.13, 0.98, 0.37], 12);
   }
-  if (buttons !== null && id === 'jumper') for (const p of BUTTONS) k.tube(0.075, 0.075, 0.05, buttons, { at: p, rot: [Q, 0, 0], seg: 14 }).ball(0.02, 0xfff7e8, { at: [p[0], p[1], p[2] + 0.03], seg: 6 });
+  if (buttons !== null && id === 'jumper') for (const p of BUTTONS) k.tube(0.075, 0.075, 0.05, p === BUTTONS[1] ? mid ?? buttons : buttons, { at: p, rot: [Q, 0, 0], seg: 14 }).ball(0.02, 0xfff7e8, { at: [p[0], p[1], p[2] + 0.03], seg: 6 });
 }
 const BUTTONS = [0, 1, 2].map((i): [number, number, number] => [0, 0.88 - i * 0.17, 0.385]);
 /** A ball of cut ends. */
@@ -75,8 +75,8 @@ function pony(k: Builder, y: number, q: number): void {
   for (let i = 0; i < 4; i++) k.ball(0.14, i % 2 ? PAL.lilac : PAL.pink, { at: [0.05 - i * 0.02, y + (0.4 - i * 0.13) * q, (-0.1 - i * 0.09) * q], seg: 8 });
 }
 /** For the tray: the thing on the one who will wear it. */
-function little(k: Builder, id: Thing): void {
-  const own = sampleOwn('knit', { cap: PAL.pink, roofcap: PAL.sky, scarf: PAL.mint, jumper: PAL.coral }[id]);
+function little(k: Builder, id: Thing, hex?: number): void {
+  const own = sampleOwn('knit', hex ?? { cap: PAL.pink, roofcap: PAL.sky, scarf: PAL.mint, jumper: PAL.coral }[id]);
   const eyes = (y: number, z: number, x = 0.2): void => { for (const s of [-1, 1]) k.ball(0.07, PAL.ink, { at: [s * x, y, z], seg: 8 }); };
   if (id === 'cap') {
     pony(k, -0.05, 1.12);
@@ -95,14 +95,14 @@ function little(k: Builder, id: Thing): void {
     stitched(k, own, 20, 8, (u, q, o) => { const a = -u * Math.PI * 2, r = 0.24 + Math.sin(Math.min(1, q * 1.6) * Q) * 0.18; o.set(Math.sin(a) * r, 0.08 - q * 0.62, Math.cos(a) * r * 0.85); }, 2, 1);
   }
 }
-interface Made { thing: Thing; own: Own; pom: number | null; buttons: number | null; friend: string | null }
+interface Made { thing: Thing; own: Own; pom: number | null; buttons: number | null; /** The one in the middle, when two sewed them on. */ mid?: number | null; friend: string | null }
 const readMade = (d: unknown): Made => {
   const x = (d && typeof d === 'object' ? d : {}) as Partial<Made>;
-  return { thing: THINGS.includes(x.thing as Thing) ? (x.thing as Thing) : 'cap', own: readOwn(x.own) ?? sampleOwn('knit', PAL.pink), pom: typeof x.pom === 'number' ? x.pom : null, buttons: typeof x.buttons === 'number' ? x.buttons : null, friend: typeof x.friend === 'string' ? x.friend : null };
+  return { thing: THINGS.includes(x.thing as Thing) ? (x.thing as Thing) : 'cap', own: readOwn(x.own) ?? sampleOwn('knit', PAL.pink), pom: typeof x.pom === 'number' ? x.pom : null, buttons: typeof x.buttons === 'number' ? x.buttons : null, mid: typeof x.mid === 'number' ? x.mid : null, friend: typeof x.friend === 'string' ? x.friend : null };
 };
-const outfitOf = (m: Made): Outfit => ({ ...plainOutfit(), cut: 'jumper', fabric: 'knit', hex: ownMain(m.own), own: m.own, pins: m.buttons === null ? [] : [0, 1, 2].map((i) => ({ shape: 'dot' as const, hex: m.buttons!, u: 0.5, v: 0.24 + i * 0.2 })), hat: m.pom === null ? null : { id: 'knit', hex: m.pom, own: m.own } });
+const outfitOf = (m: Made): Outfit => ({ ...plainOutfit(), cut: 'jumper', fabric: 'knit', hex: ownMain(m.own), own: m.own, pins: m.buttons === null ? [] : [0, 1, 2].map((i) => ({ shape: 'dot' as const, hex: (i === 1 ? m.mid : null) ?? m.buttons!, u: 0.5, v: 0.24 + i * 0.2 })), hat: m.pom === null ? null : { id: 'knit', hex: m.pom, own: m.own } });
 const lookOf = (was: unknown, m: Made): Record<string, unknown> =>
-  m.thing === 'scarf' ? { ...(m.pom === null ? ((was as object) ?? { v: 1 }) : withCraft(was, { cap: { own: m.own, pom: m.pom, dots: m.buttons } })), collar: { id: 'scarf', fabric: 'knit', hex: ownMain(m.own), print: 'plain', hex2: 0xfff6e4, own: m.own } } : withCraft(was, { cap: { own: m.own, pom: m.pom, dots: m.buttons } });
+  m.thing === 'scarf' ? { ...(m.pom === null ? ((was as object) ?? { v: 1 }) : withCraft(was, { cap: { own: m.own, pom: m.pom, dots: m.buttons, mid: m.mid } })), collar: { id: 'scarf', fabric: 'knit', hex: ownMain(m.own), print: 'plain', hex2: 0xfff6e4, own: m.own } } : withCraft(was, { cap: { own: m.own, pom: m.pom, dots: m.buttons, mid: m.mid } });
 const wearer = (t: Thing): 'unicorn' | 'truck' | null => (t === 'jumper' ? null : t === 'roofcap' ? 'truck' : 'unicorn');
 
 export const knitting: ProjectDef = {
@@ -112,7 +112,7 @@ export const knitting: ProjectDef = {
   show: (c): Object3D => {
     const m = readMade(c), k = new Builder();
     if (!c.own) m.pom = PAL.sun;
-    form(k, m.thing, m.own, m.pom, m.buttons);
+    form(k, m.thing, m.own, m.pom, m.buttons, m.mid);
     return k.mesh(undefined, false);
   },
   home(is, result) {
@@ -146,7 +146,7 @@ function build(b: Bench): Project {
   body.castShadow = body.receiveShadow = true;
   const again = (instant = true): void => {
     const k = new Builder();
-    form(k, m.thing, m.own, m.pom, m.buttons);
+    form(k, m.thing, m.own, m.pom, m.buttons, m.mid);
     swap(body, k.build().geometry);
     if (!instant) b.tween(0.4, (q) => body.scale.setScalar(1 + Math.sin(q * Math.PI) * 0.08));
   };
@@ -156,14 +156,21 @@ function build(b: Bench): Project {
   };
 
   const sketch = drawn(() => {});
+  let first: number | undefined;
   steps.push(pick(b, {
     id: 'thing', icon: 'bn:knitcap', shot: wide, on: stage, at: [0, 0.65, 0], r: 0.6, arrive: 0.7, sound: 'cloth',
-    items: () => b.vary('thing', THINGS, 3).map((t) => model(t, 0.8, [0, 0, 0], (k) => little(k, t))),
+    // Two children: one says what it will be, the other in which wool.
+    items: () => [...b.vary('thing', THINGS, 3).map((t) => model(t, 0.8, [0, 0, 0], (k) => little(k, t), two ? { half: 0 } : {})), ...(two ? b.varyHues('firsthue', HUES, 3).map((h) => yarnItem(h, { half: 1 })) : [])],
     enter: () => stage.add(sketch),
     show: (i, now) => {
-      m.thing = i as Thing;
+      if (i.startsWith('hue:')) {
+        const h = i.slice(4), was = hues.indexOf(h);
+        if (was >= 0) hues[was] = hues[1]!;
+        hues[1] = h;
+        first = hexOf(h);
+      } else m.thing = i as Thing;
       const k = new Builder();
-      little(k, m.thing);
+      little(k, m.thing, first);
       swap(sketch, k.build().geometry);
       sketch.scale.setScalar(1.05);
       sketch.position.y = 0.72;
@@ -171,7 +178,11 @@ function build(b: Bench): Project {
     },
     exit: () => sketch.removeFromParent(),
   }));
-  if (has('wind')) steps.push(winding(b, stage, hues, two, L));
+  if (has('wind')) {
+    // Its wool is known only when the step begins.
+    const wind = winding(b, stage, hues, two, L);
+    steps.push({ ...wind, make: () => winding(b, stage, hues, two, L).make() });
+  }
 
   // ---- The needles ----
   const frame = new Group(), loop = knitLoop(CELL, ROW), tips = [0, 1].map((i) => {
@@ -286,11 +297,17 @@ function build(b: Bench): Project {
       b.tween(0.9, (k) => { q.scale.setScalar(0.5 + Math.min(1, k * 3) * 0.5 + Math.sin(k * Math.PI * 3) * 0.14 * (1 - k)); q.position.y = 0.72 + Math.abs(Math.sin(k * Math.PI * 2)) * 0.25 * (1 - k); });
     },
   }));
+  let outer = false;
   if (has('buttons')) steps.push(cloth(b, {
     id: 'buttons', icon: 'bn:button', shot: formShot, on: stage, at: [0, 0.75, 0.3], r: 0.6, arrive: 0.3, sound: 'bead',
     enter: () => { pop?.removeFromParent(); card.removeFromParent(); put(); fall(b, body, 0); },
-    items: () => b.varyHues('button', HUES, two ? 4 : 5).map((h) => model('btn:' + h, 0.5, [0, 0, 0], (k) => { k.tube(0.42, 0.42, 0.16, hexOf(h), { rot: [Q, 0, 0], seg: 22 }).ring(0.38, 0.07, shade(hexOf(h), 0.9), { at: [0, 0, 0.06], seg: 22 }); for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) k.ball(0.055, 0xfff7e8, { at: [x * 0.12, y * 0.12, 0.09], seg: 8 }); })),
-    show: (i, now) => { m.buttons = hexOf(i.slice(4)); again(now); },
+    items: () => b.varyHues('button', HUES, two ? 4 : 5).map((h, i) => model((two && i % 2 ? 'mid:' : 'btn:') + h, 0.5, [0, 0, 0], (k) => { k.tube(0.42, 0.42, 0.16, hexOf(h), { rot: [Q, 0, 0], seg: 22 }).ring(0.38, 0.07, shade(hexOf(h), 0.9), { at: [0, 0, 0.06], seg: 22 }); for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) k.ball(0.055, 0xfff7e8, { at: [x * 0.12, y * 0.12, 0.09], seg: 8 }); })),
+    show: (i, now) => {
+      // Two children: his button in the middle, hers above and below.
+      const hex = hexOf(i.slice(4));
+      if (i.startsWith('mid:')) { m.mid = hex; if (!outer) m.buttons = hex; } else { m.buttons = hex; outer = true; }
+      again(now);
+    },
   }));
 
   // ---- Snow, and somebody who is warm now ----

@@ -15,6 +15,10 @@
     "vo:check": "node scripts/vo-check.mjs",
     "vo:script": "node scripts/vo-script.mjs",
     "icons": "node scripts/make-icons.mjs",
+    "release:icons": "node scripts/release/icons.mjs",
+    "release:build": "node scripts/release-build.mjs",
+    "release:serve": "node scripts/release/serve.mjs",
+    "release:test": "node scripts/release/upgrade-check.mjs",
     "check": "npm run typecheck && npm run test && npm run vo:check"
   },
   "devDependencies": {

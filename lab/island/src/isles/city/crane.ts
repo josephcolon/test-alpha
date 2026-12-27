@@ -397,9 +397,15 @@ export class Crane implements Part, Post {
   private lx = 0; private lz = 0;
   private framed = false;
 
-  /** Alone, the picture shows the whole site while the crane works. With two children it stays with both. */
+  /** The other child is at the building ground too: then the picture with hook and load is good for both. */
+  private beside(who: Who): boolean {
+    const p = this.city.is.heroes[who === 'truck' ? 'unicorn' : 'truck'].pos, k = this.framed ? 1.5 : 0;
+    return p.x > 7 - k && p.x < 28 + k && p.z > 3 - k && p.z < 16 + k;
+  }
+
+  /** The picture shows the whole site while the crane works; with two children only while both are there. */
   private frame(who: Who | null): void {
-    const { camera, party } = this.city.is, want = who !== null && party.count === 1 && who === party.lead;
+    const { camera, party } = this.city.is, want = who !== null && (party.count === 1 ? who === party.lead : this.beside(who));
     if (want && !this.framed && !camera.shot) { camera.shot = this.shot; this.framed = true; }
     if (!want && this.framed) { if (camera.shot === this.shot) camera.shot = null; this.framed = false; }
     this.shot.y = 3 + Math.max(0, this.city.site.highest - 3) * 0.5;

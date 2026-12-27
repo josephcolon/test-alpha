@@ -6,6 +6,7 @@
 import { clamp } from '../../core/math.ts';
 import type { Who } from '../../core/types.ts';
 import type { Island } from '../../island.ts';
+import type { Choice, Touch } from '../../guide/types.ts';
 import type { Goal } from '../../life/wishes.ts';
 import { ink } from '../../toys/build/shared.ts';
 import { MIX } from '../../toys/paint/brush.ts';
@@ -26,6 +27,18 @@ export function steps(is: Island) {
   const farm = farmOf(is), { folk } = is;
   const has = (w: Who, kinds: readonly Good[], hex = 0): boolean => farm.goods.carried[w].some((c) => kinds.includes(c.kind) && same(c.hex, hex));
 
+  /** Into the river beside (.., z), and drink: whatever lay in the bed is put down first. */
+  const river = (o: Goal, z: number): void => {
+    const rz = clamp(z, -10, 9);
+    folk.to(o, riverX(rz), rz, 0.9, 0.5);
+    o.then = folk.sign('water', (v) => { if (farm.goods.carried[v].length) farm.goods.drop(v); folk.doing('tipAway', 0.1)(v); folk.stay(v, 2.2); });
+  };
+  /** The ripe one of this kind that was touched. */
+  const anyRipe = (at: Touch, kind: Crop): Choice | false => {
+    const C = farm.crops, k = CROPS.indexOf(kind), i = C.find(at.x, at.z, (n) => C.kind[n] === k && C.ripe(n) && at.on(C.x(n), is.ground.height(C.x(n), C.z(n)) + 0.6, C.z(n), 0.9));
+    return i >= 0 && ((o) => { if (!C.ripe(i) || C.kind[i] !== k) return false; folk.to(o, C.x(i), C.z(i), 1.3); o.then = folk.sign(kind, (v) => { if (C.ripe(i)) C.pick(i, v); }); return true; });
+  };
+
   /** Water on the plants (or sheep) round a point. */
   const water = (w: Who, o: Goal, x: number, z: number): void => {
     const W = farm.water;
@@ -35,12 +48,7 @@ export function steps(is: Island) {
       o.then = folk.sign('rain', (v) => { if (!folk.doing('rain', 1.8)(v)) folk.stay(v, 2); });
       return;
     }
-    if (W.tank < 0.15) {
-      const rz = clamp(z, -10, 9);
-      folk.to(o, riverX(rz), rz, 0.9, 0.5);
-      o.then = folk.sign('water', (v) => { if (farm.goods.carried[v].length) farm.goods.drop(v); folk.doing('tipAway', 0.1)(v); folk.stay(v, 2.2); });
-      return;
-    }
+    if (W.tank < 0.15) { river(o, z); return; }
     folk.to(o, x, z, 3.5, 1);
     folk.face(o, x, z);
     o.then = folk.sign('spray', (v) => { folk.doing('spray', 1.6)(v); });
@@ -58,10 +66,13 @@ export function steps(is: Island) {
     o.then = (v) => { is.heroes[v].jolt(1.4); C.till(PLACES.field.x, PLACES.field.z - 2, 2.4, true); };
   };
 
-  const colourIn = (o: Goal, hex: number): void => {
+  /** Two children stand side by side in it, one to the left and one to the right. */
+  const colourIn = (o: Goal, hex: number, w: Who | null = null): void => {
     // The three puddles; the mixed colours need two of them, so what is asked for is always a plain one.
     const P = PLACES.paint, at = hex === RED ? [-1.2, 0.65] : hex === SUN ? [1.25, 0.7] : [0, -0.85];
-    folk.to(o, P.x + at[0]!, P.z + at[1]!, 0.4, 0.4);
+    const x = P.x + at[0]! + (is.party.count === 2 ? (w === 'truck' ? 0.75 : w ? -0.75 : 0) : 0), z = P.z + at[1]!;
+    folk.to(o, x, z, 0.5, 0.4);
+    o.then = folk.sign('jump', (v) => { if (ink[v].left <= 0 || ink[v].hex !== hex) { ink[v].left = 0; folk.dip(v, P.x + at[0]!, z); } });
   };
 
   /** One of these things, into the bed or onto her magic. Leaves the goal alone and says true when it is there already. */
@@ -106,7 +117,7 @@ export function steps(is: Island) {
     if (hex) dye(w, o, hex); else wait(o, PLACES.meadow.x, PLACES.meadow.z);
   };
   const dye = (w: Who, o: Goal, hex: number): void => {
-    if (ink[w].left <= 0 || ink[w].hex !== hex) { colourIn(o, hex); return; }
+    if (ink[w].left <= 0 || ink[w].hex !== hex) { colourIn(o, hex, w); return; }
     const h = is.heroes[w].pos, s = farm.flock.nearest(h.x, h.z, (q) => q.wool > 0.6 && q.wagon < 0 && q.hex !== hex);
     if (!s) { wait(o, PLACES.meadow.x, PLACES.meadow.z); return; }
     folk.to(o, s.x, s.z, 2.1, 1);
@@ -142,6 +153,6 @@ export function steps(is: Island) {
     if (c) farm.goods.send(c, t, w);
   };
   const growOne = (w: Who, o: Goal, kind: Good): void => grow(w, o, [kind]);
-  return { farm, growOne, has, get, give, water, shear, dye, shake, ride, gift, wait, puddle: colourIn };
+  return { farm, river, anyRipe, growOne, has, get, give, water, shear, dye, shake, ride, gift, wait, puddle: colourIn };
 }
 export type Steps = ReturnType<typeof steps>;

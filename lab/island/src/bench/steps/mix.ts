@@ -87,6 +87,8 @@ class MixStep implements Step {
   private readonly o: MixOpts;
   private drops: Base[] = [];
   private k = 0;
+  /** Which child has put something in. */
+  private readonly gave = [false, false];
   private turn = 0;
   private speed = 0;
   private stale = true;
@@ -137,7 +139,7 @@ class MixStep implements Step {
     this.b.store[this.o.id] = { drops: this.drops, k: Math.round(this.k * 100) / 100 };
   }
   complete(): boolean {
-    return this.drops.length >= 2 && this.k > 0.85;
+    return this.drops.length >= 1 && this.k > 0.85;
   }
   ready(): boolean {
     return this.complete();
@@ -146,7 +148,8 @@ class MixStep implements Step {
     this.keep();
     return this.drops.length;
   }
-  private drop(q: Base, x: number, y: number): void {
+  private drop(q: Base, x: number, y: number, half: Half): void {
+    this.gave[half] = true;
     if (this.drops.length >= 9) this.drops.shift();
     const { b, o } = this, ball = new Builder().ball(0.1, BASES[q], { seg: 12 }).mesh(), from = new Vector3(), to = new Vector3();
     v.set(...o.at);
@@ -184,7 +187,7 @@ class MixStep implements Step {
     const it = this.b.tray.hit(f);
     if (it) {
       it.pop = -0.12;
-      this.drop(it.id.slice(5) as Base, it.hx, it.hy);
+      this.drop(it.id.slice(5) as Base, it.hx, it.hy, f.half);
       return this.hand; // the same finger may go on and stir
     }
     return this.hand;
@@ -200,7 +203,7 @@ class MixStep implements Step {
     if (go > 0.05) {
       this.turn += go * dt;
       this.place(0);
-      if (this.drops.length && this.k < 1) this.k = Math.min(1, this.k + go * dt * (this.drops.length > 1 ? 0.085 : 0.05));
+      if (this.drops.length && this.k < 1) this.k = Math.min(1, this.k + go * dt * 0.2);
       this.stale = true;
       this.sound += go * dt;
       if (this.sound > 2.4) { this.sound = 0; this.b.sfx('squish', 0.7, 0.85 + this.k * 0.35); }
@@ -220,7 +223,8 @@ class MixStep implements Step {
     out.size = this.o.r;
     out.tray = false;
     const mine = this.b.tray.items.filter((i) => this.b.players === 1 || i.half === half);
-    if (this.drops.length < 2 || (this.drops.length < 4 && this.k > 0.85)) {
+    // First something goes in, from each child; then the spoon goes round; then it is ready. More drops are always welcome.
+    if (!this.drops.length || this.idle(half)) {
       const it = mine[(this.drops.length * 2 + this.b.seed) % Math.max(1, mine.length)];
       if (!it) return false;
       out.motion = 'carry';
@@ -233,13 +237,16 @@ class MixStep implements Step {
     }
     if (this.k > 0.85) return false;
     out.motion = 'turn';
-    out.x = scr.x + (this.b.players === 2 ? (half ? 26 : -26) : 0);
+    out.x = scr.x + (this.b.players === 2 ? (half ? 40 : -40) : 0);
     out.y = scr.y;
     return true;
   }
+  idle(half: Half): boolean {
+    return this.b.players === 2 && !this.gave[half] && this.drops.length < 2;
+  }
   help(half: Half, dt: number): void {
     this.help2 += dt;
-    if (this.drops.length < 2) {
+    if (!this.drops.length) {
       if (this.help2 < 1.4) return;
       this.help2 = 0;
       // Which colours go in is the child's own choice: the drops only ask to be taken.

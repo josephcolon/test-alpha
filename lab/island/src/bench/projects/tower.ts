@@ -1075,9 +1075,13 @@ export const tower: ProjectDef = {
     }
     const hatIn = b.vary(
       'hat',
-      HATS.filter((h) => !jobs.includes('gems') || h.gems.length > 0).map((h) => h.id),
-      two ? 4 : 5,
+      HATS.filter((h) => !(two || jobs.includes('gems')) || h.gems.length > 0).map((h) => h.id),
+      two ? 3 : 5,
     );
+    // Two children, one hat: one chooses it, the other the stones on it. With a step for the stones it is the last one only.
+    const stones = jobs.includes('gems');
+    let stone: number | null = null;
+    const studded = (): (number | null)[] => (stone === null ? [] : (hatOf(look.hat)?.gems ?? []).map((_g, i, all) => (!stones || i === all.length - 1 ? stone : null)));
     if (jobs.includes('hat'))
       add(
         pick(b, {
@@ -1090,19 +1094,25 @@ export const tower: ProjectDef = {
           arrive: 1,
           stand: [-0.2, 0, 0],
           sound: 'seat',
-          items: () =>
-            hatIn.map((id) =>
+          items: () => [
+            ...hatIn.map((id) =>
               model(
                 id,
                 id === 'princess' ? 0.78 : id === 'sunhat' ? 0.8 : 0.58,
                 [0, id === 'princess' ? 0.45 : 0.2, 0],
                 hatOf(id)!.build,
-                { turn: [0.22, -0.3, 0] },
+                { turn: [0.22, -0.3, 0], ...(two ? { half: 0 as const } : {}) },
               ),
             ),
+            ...(two
+              ? hue('hat-stone', 3).map((h) => model('gem:' + h, 0.5, [0, 0, 0], (k) => { gem(k, hexOf(h), [0, 0, 0], 0, 0.42); }, { half: 1 }))
+              : []),
+          ],
           show: (id, now) => {
-            look.hat = id;
-            look.gems = [];
+            if (id.startsWith('gem:')) stone = hexes(id);
+            else look.hat = id;
+            if (!hatOf(look.hat)?.gems.length && two) look.hat = hatIn[0]!;
+            look.gems = studded();
             dress.hats();
             mirror.renew();
             if (!now) {
@@ -1133,7 +1143,7 @@ export const tower: ProjectDef = {
             })),
           places: () => {
             const h = hatOf(look.hat) ?? HATS[0]!;
-            return h.gems.map((_g, i) => {
+            return h.gems.slice(0, two && jobs.includes('hat') ? -1 : undefined).map((_g, i) => {
               const p = gemAt(h, i);
               return { id: 'g' + i, on: rig.slots.hat!, at: [p[0], p[1], p[2]] as V3, r: 0.1 };
             });

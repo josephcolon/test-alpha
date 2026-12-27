@@ -131,6 +131,8 @@ export interface Step {
   grab(f: Finger): Holdable | null;
   /** Fill in where to point for this half. False: nothing left to do there. */
   hint(half: Half, out: Hint): boolean;
+  /** Two children, free making: this one has not done anything yet, so its hand still shows the work and not the tick. */
+  idle?(half: Half): boolean;
   /** The friend lends a hand: do a little of the next thing. Called every frame while helping; `dt` seconds. */
   help(half: Half, dt: number): void;
   /** Show the finished state at once (when a draft is opened, for steps already done). */

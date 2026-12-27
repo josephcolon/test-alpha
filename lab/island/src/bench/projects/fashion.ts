@@ -103,6 +103,7 @@ function build(b: Bench): Project {
     here().wear(o);
     if (!now) star!.poke(1);
   };
+  let dream: FCut = wish[0]!;
   const wishes = (): void => {
     bubble?.removeFromParent();
     // What it dreams of: a picture, not an order.
@@ -110,7 +111,7 @@ function build(b: Bench): Project {
       k.tube(0.52, 0.52, 0.05, 0xffffff, { at: [0, 0, -0.12], rot: [Q, 0, 0], seg: 32 }).ball(0.1, 0xffffff, { at: [-0.46, -0.48, -0.1], scale: [1, 1, 0.4], seg: 12 }).ball(0.06, 0xffffff, { at: [-0.62, -0.62, -0.1], scale: [1, 1, 0.4], seg: 10 });
     });
     const small = new Builder();
-    stand(small, { ...o, cut: wish[0]!, trim: 'gold' });
+    stand(small, { ...o, cut: dream, trim: 'gold' });
     const m = small.mesh();
     m.scale.setScalar(0.52);
     m.position.set(0, -0.36, 0.06);
@@ -120,8 +121,13 @@ function build(b: Bench): Project {
   };
   steps.push(pick(b, {
     id: 'customer', icon: 'bn:who', shot: body, on: stage, at: [0, 0.8, 0], r: 0.7, sound: 'pick',
-    items: () => guests.map((k) => ({ id: k, size: 0.5, obj: () => { const l = lookOf(k)!, h = l.head; const e = new Builder(), [x, y, z, r] = l.eyes; for (const s of [-1, 1]) e.eye(r, [s * x, y, z], { rot: [-0.08, s * 0.42, 0] }); const m = h.mesh(); m.geometry.translate(0, -0.3, 0); const eyes = e.mesh(undefined, false); eyes.position.y = -0.3; m.add(eyes); m.geometry.computeBoundingSphere(); return m; } })),
-    show: (i, now) => { enterStage(i, now); if (at('customer')) wishes(); },
+    // Two children: one asks a friend in, the other says what it dreams of.
+    items: () => [...guests.slice(0, two ? 3 : 4).map((k) => ({ id: k, size: 0.5, ...(two ? { half: 0 as const } : {}), obj: () => { const l = lookOf(k)!, h = l.head; const e = new Builder(), [x, y, z, r] = l.eyes; for (const s of [-1, 1]) e.eye(r, [s * x, y, z], { rot: [-0.08, s * 0.42, 0] }); const m = h.mesh(); m.geometry.translate(0, -0.3, 0); const eyes = e.mesh(undefined, false); eyes.position.y = -0.3; m.add(eyes); m.geometry.computeBoundingSphere(); return m; } })), ...(two ? wish.map((c) => ({ ...cutItem(c), half: 1 as const })) : [])],
+    show: (i, now) => {
+      const c = i.replace(/^.*:/, '');
+      if (isCut(c)) { dream = o.cut = c; here(); } else enterStage(i, now);
+      if (at('customer')) wishes();
+    },
     exit: () => { here(); bubble?.removeFromParent(); },
   }));
 
@@ -156,7 +162,7 @@ function build(b: Bench): Project {
     id: 'draw', icon: 'bn:draw', shot: { ...body, at: [0, STAGE + 0.88, 0.1] }, on: stage, n: FRONT, min: -1, max: 1, sound: 'pick',
     at: (i, value, q) => { const f = first + i, was = o.hem[f]!; o.hem[f] = value; onOutfit(o.cut!, o.hem, f / (HEM_POINTS - 1), 1, q, 0.05, here().fit); o.hem[f] = was; },
     first: () => new Array<number>(FRONT).fill(0),
-    items: () => wish.slice(0, two ? 2 : 3).map((c) => cutItem(c)),
+    items: () => (two ? [] : wish.map((c) => cutItem(c))),
     picked: (_h, _g, c) => { if (isCut(c)) { o.cut = c; paper.draw(c, o.hem, here().fit); here().poke(1); b.store['~cut'] = c; } },
     enter: () => { here(); paper.mesh.visible = true; paper.draw(o.cut!, o.hem, star!.fit); },
     show: (line) => { hemOf(line); if (star && paper.mesh.visible) paper.draw(o.cut!, o.hem, star.fit); },
@@ -282,7 +288,7 @@ function build(b: Bench): Project {
 
   // ---- Hat, shoes, bag ----
   if (has('extras')) {
-    const hats = b.vary('hat', FHATS.filter((h) => h !== 'knit'), 2) as FHat[], shoes = b.vary('shoes', SHOES, 2) as Shoe[], bags = b.vary('bag', BAGS, two ? 2 : 2) as Bag[], hh = b.varyHues('extra', HUES, 6).map(hexOf);
+    const hats = b.vary('hat', FHATS.filter((h) => h !== 'knit'), 2) as FHat[], shoes = b.vary('shoes', SHOES, two ? 3 : 2) as Shoe[], bags = b.vary('bag', BAGS, two ? 1 : 2) as Bag[], hh = b.varyHues('extra', HUES, 6).map(hexOf);
     const items = [
       ...hats.map((h, i) => model('hat:' + h, 0.52, [0, 0.2, 0], (k) => buildFriendHat(k, { id: h, hex: hh[i]!, own: null }, 0, 16))),
       ...shoes.map((h, i) => model('shoe:' + h, 0.5, [0, 0.16, 0.25], (k) => buildShoes(k, h, hh[2 + i]!, 14))),
@@ -290,7 +296,7 @@ function build(b: Bench): Project {
     ];
     steps.push(cloth(b, {
       id: 'extras', icon: 'bn:hatshoe', shot: { ...body, at: [0, STAGE + 1.1, 0.1], h: 2.75 }, on: stage, at: [0, 0.8, 0.3], r: 0.7, sound: 'pick',
-      items: () => (two ? items.map((q, i) => ({ ...q, half: (i % 2) as 0 | 1 })) : items),
+      items: () => (two ? items.map((q) => ({ ...q, half: (q.id.startsWith('shoe') ? 1 : 0) as 0 | 1 })) : items),
       enter: () => { table.clear(); wear(); },
       show: (id, now) => {
         const q = word(id);

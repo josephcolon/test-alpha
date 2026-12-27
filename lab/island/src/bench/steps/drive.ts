@@ -9,6 +9,7 @@ import type { Object3D } from 'three';
 import { clamp, damp } from '../../core/math.ts';
 import type { Bench } from '../bench.ts';
 import type { Finger, Half, Hint, Holdable, Shot, Step, StepDef, V3 } from '../types.ts';
+import { mostWork } from './effort.ts';
 
 export type Mode = 'turn' | 'rock' | 'pull';
 export interface DriveSpec {
@@ -38,8 +39,12 @@ export class Drive implements Holdable {
   pos = 0;
   vel = 0;
   p = 0;
+  /** How much further the work goes than the thing itself moves: 1 or more, so that nobody turns for ever. */
+  ease = 1;
   done = false;
   hands = 0;
+  /** How far it was when the finger came down. */
+  private from = 0;
   private beats = 0;
   /** A stroke or pull that runs by itself after a tap: where it is going. */
   private auto = 0;
@@ -78,7 +83,7 @@ export class Drive implements Holdable {
 
   private gain(amount: number): void {
     if (this.done) return;
-    this.p = Math.min(1, this.p + Math.abs(amount) / this.spec.need);
+    this.p = Math.min(1, this.p + (Math.abs(amount) * this.ease) / this.spec.need);
     const n = Math.floor(this.p * this.spec.need * (this.spec.mode === 'turn' ? 4 : 1) + 1e-6);
     if (n > this.beats) {
       this.beats = n;
@@ -89,6 +94,7 @@ export class Drive implements Holdable {
 
   down(f: Finger): void {
     this.hands++;
+    this.from = this.p;
     this.place();
     this.bx = f.x;
     this.by = f.y;
@@ -105,7 +111,7 @@ export class Drive implements Holdable {
       const rx = f.x - scr.x, ry = f.y - scr.y, l = Math.max(this.px * 0.45, Math.hypot(rx, ry));
       let a = (rx * dy - ry * dx) / (l * l);
       const way = Math.hypot(dx, dy) / Math.max(l, this.px);
-      if (Math.abs(a) < way * 0.35) a = way * 0.35 * (a < 0 || (a === 0 && this.vel < 0) ? -1 : 1);
+      if (Math.abs(a) < way * 0.55) a = way * 0.55 * (a < 0 || (a === 0 && this.vel < 0) ? -1 : 1);
       a = clamp(a, -1.2, 1.2);
       this.pos += a;
       this.vel = damp(this.vel, a * 60, 14, 1 / 60);
@@ -149,11 +155,17 @@ export class Drive implements Holdable {
       this.gain(this.stretch * 0.6);
       this.vel = -6;
     }
+    // Any honest stroke is worth a touch: what it lacks the thing does by itself.
+    const lack = f.path < 14 ? 0 : Math.min(1, f.path / 45) - ((this.p - this.from) * this.spec.need) / this.ease;
+    if (lack > 0.25) {
+      if (this.spec.mode === 'turn') this.vel = clamp(this.vel + (this.vel < 0 ? -9 : 9) * lack, -18, 18);
+      else if (!this.auto) this.go();
+    }
     this.stretch = 0;
   }
 
   tap(): void {
-    if (this.spec.mode === 'turn') this.vel = clamp(this.vel + (this.vel < 0 ? -7 : 7), -16, 16);
+    if (this.spec.mode === 'turn') this.vel = clamp(this.vel + (this.vel < 0 ? -9 : 9), -18, 18);
     else if (this.auto) this.queue = Math.min(2, this.queue + 1);
     else this.go();
   }
@@ -247,6 +259,11 @@ export class DriveStep implements Step {
       q.place();
       q.half = b.players === 2 ? (q.spec.half ?? ((q.world.x - o.shot.at[0]) * c + (q.world.z - o.shot.at[2]) * d > 0 ? 1 : 0)) : 0;
     }
+    // A turn is about one touch and a bit, a stroke or a pull is one.
+    for (let h = 0; h < b.halves; h++) {
+      const mine = this.drives.filter((q) => q.half === h), all = mine.reduce((n, q) => n + q.spec.need * (q.spec.mode === 'turn' ? 1.2 : 1), 0);
+      for (const q of mine) q.ease = Math.max(1, all / (mostWork(b) - 1));
+    }
   }
   enter(): void {
     this.o.enter?.();
@@ -294,7 +311,7 @@ export class DriveStep implements Step {
   }
   hint(half: Half, out: Hint): boolean {
     const d = this.next(half);
-    if (!d || (this.b.players === 2 && d.half !== half && d.hands > 0)) return false;
+    if (!d) return false;
     d.place();
     out.motion = d.spec.mode === 'turn' ? 'turn' : d.spec.mode === 'rock' ? 'pump' : 'line';
     out.x = scr.x;

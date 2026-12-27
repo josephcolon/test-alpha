@@ -27,7 +27,7 @@ function parasol(a: number, c: number, towel: number, yaw: number): Model {
   b.part('towel').box(1.1, 0.07, 2, 0.03, towel, { at: [Math.cos(yaw) * 1.35, 0.05, Math.sin(yaw) * 1.35 + 0.35], rot: [0, 0.18, 0], pat: 'stripes', color2: PAL.cream }); b.box(0.72, 0.16, 0.4, 0.07, c, { at: [Math.cos(yaw) * 1.35 - 0.1, 0.15, Math.sin(yaw) * 1.35 - 0.3], rot: [0, 0.18, 0] });
   return b.build();
 }
-const buoy = (): Model => { const b = new Builder(); b.lathe([[0, -0.5], [0.3, -0.46], [0.56, -0.12], [0.56, 0.06], [0.46, 0.14]], 0xfff6e4, { seg: 11 }).lathe([[0.47, 0.12], [0.36, 0.5], [0.2, 0.84], [0, 0.86]], 0xff8a7a, { seg: 11 }).tube(0.31, 0.38, 0.17, 0xfff6e4, { at: [0, 0.5, 0], seg: 11 }).ball(0.15, 0xfff1cf, { at: [0, 0.98, 0], seg: 9, rings: 6, pat: 'glow', color2: 0xffcf6b }).ring(0.52, 0.07, 0x7cc8ee, { at: [0, 0, 0], rot: [Math.PI / 2, 0, 0], seg: 11 }); return b.build(); };
+const buoy = (): Model => { const b = new Builder(); b.lathe([[0, -0.5], [0.3, -0.46], [0.56, -0.12], [0.56, 0.06], [0.46, 0.14]], 0xfff6e4, { seg: 11 }).lathe([[0.47, 0.12], [0.36, 0.5], [0.2, 0.84], [0, 0.86]], 0xff8a7a, { seg: 11 }).tube(0.31, 0.38, 0.17, 0xfff6e4, { at: [0, 0.5, 0], seg: 11 }).lathe([[0.42, 0.96], [0.4, 1.02], [0.31, 1.12], [0.27, 1.34], [0.2, 1.52], [0, 1.6]], 0xffc94d, { seg: 11 }).ball(0.12, 0xc4925f, { at: [0, 0.94, 0], seg: 7, rings: 5 }).ball(0.11, 0xfff1cf, { at: [0, 1.66, 0], seg: 7, rings: 5, pat: 'glow', color2: 0xffcf6b }).ring(0.52, 0.07, 0x7cc8ee, { at: [0, 0, 0], rot: [Math.PI / 2, 0, 0], seg: 11 }); return b.build(); };
 
 /** A line of flags and small lights that sags between two points. */
 function bunting(b: Builder, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, n: number): void {

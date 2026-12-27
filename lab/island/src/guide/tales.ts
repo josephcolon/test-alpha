@@ -3,6 +3,7 @@
  * each time with another friend, place or thing. An isle picks what it has (`commonTales`) and adds
  * its own with is.adventures.endless().
  */
+import type { Goal } from '../life/wishes.ts';
 import { hole, hop, idleFriend, paint, seek } from '../life/asks.ts';
 import type { Island } from '../island.ts';
 import { ink } from '../toys/build/shared.ts';
@@ -10,6 +11,7 @@ import type { Friend } from '../life/friends.ts';
 import type { Spot } from '../isles/types.ts';
 import { faceOf } from './faces.ts';
 import { anyone } from './parts.ts';
+import { each } from './steps.ts';
 import type { AdventureSpec, StepSpec } from './types.ts';
 
 /** What can be made here: the door, what is behind it, and how to say it. */
@@ -20,11 +22,15 @@ export const hopWith = (is: Island, f: Friend): StepSpec => is.adventures.step.a
 
 /** The truck's brush is dry: through a puddle first. The unicorn has her horn, and skips it. */
 export const fetchPaint = (is: Island): StepSpec => ({
-  picture: 'brush', action: 'brush', caption: 'fetch some paint', near: 1.2,
+  picture: 'brush', action: 'brush', caption: 'fetch some paint',
   can: () => (is.party.count === 2 || is.party.lead === 'truck') && ink.truck.left <= 0 && is.folk.puddle !== null,
-  done: () => ink.truck.left > 0,
-  target: (_w, o) => { const p = is.folk.puddle!; is.folk.to(o, p.x, p.z, 0.4, 0.6); },
+  done: each(is, (w) => ink[w].left > 0),
+  // Each child has a puddle of its own: in the same one they would stand in each other's way.
+  target: (w, o) => { const p = w === 'unicorn' && is.folk.puddles[0] ? is.folk.puddles[0] : is.folk.puddle!; into(is, o, p); },
+  also: (_w, at) => { for (const p of is.folk.puddles) if (at.on(p.x, is.ground.height(p.x, p.z), p.z, 1.2)) return (o) => { into(is, o, p); return true; }; return false; },
+  help: (w) => { const p = is.folk.puddle!; is.folk.dip(w, p.x, p.z); },
 });
+const into = (is: Island, o: Goal, p: Spot): void => { is.folk.to(o, p.x, p.z, 0.5, 0.6); o.then = is.folk.sign('brush', (v) => { if (ink[v].left <= 0) is.folk.dip(v, p.x, p.z); }); };
 
 /** Show this friend what has just been made. */
 export const showTo = (is: Island, f: Friend): StepSpec => is.adventures.step.hello(() => f, { picture: faceOf(f.kind), caption: `show the ${f.kind}` }, () => {

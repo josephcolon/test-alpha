@@ -29,7 +29,7 @@ export class Geode {
         k.cone(0.055, h, i % 3 ? hex : shade(hex, 1.4), { at: [-s * (h / 2), Math.cos(a) * r, Math.sin(a) * r], rot: [0, 0, s * (Math.PI / 2 + Math.cos(a) * 0.25)], seg: 5 });
       }
     }));
-    this.cracks = [0, 1, 2, 3, 4].map((i) => drawn((k) => { const a = 0.2 + i * 0.5; for (let j = 0; j < 3; j++) { const e = a + j * 0.14; k.box(0.018, 0.09, 0.02, 0.005, 0x6f6880, { at: [Math.sin(j * 2.6 + i) * 0.025, Math.cos(e) * 0.42, Math.sin(e) * 0.45], rot: [e - Math.PI / 2 + 1.57, 0, j % 2 ? 0.5 : -0.5] }); } }));
+    this.cracks = [0, 1, 2, 3, 4].map((i) => drawn((k) => { const a = 0.2 + i * 0.5; for (let j = 0; j < 3; j++) { const e = a + j * 0.14; k.box(0.045, 0.11, 0.03, 0.01, 0x5d5570, { at: [Math.sin(j * 2.6 + i) * 0.025, Math.cos(e) * 0.42, Math.sin(e) * 0.45], rot: [e - Math.PI / 2 + 1.57, 0, j % 2 ? 0.5 : -0.5] }); } }));
     this.root.add(...this.halves, ...this.cracks);
     this.show(0, 0);
   }
@@ -37,6 +37,9 @@ export class Geode {
   show(p: number, kick: number): void {
     // First the cracks; the last taps open it wider and wider.
     this.open(clamp((p - 0.55) / 0.45, 0, 1));
+    // From the first tap on it gapes a little, and something shines in there.
+    const gap = Math.min(p, 0.55) * 0.16;
+    this.halves.forEach((h, i) => { h.position.x += (i ? 1 : -1) * gap; h.rotation.z = (i ? -1 : 1) * gap * 1.6; });
     this.cracks.forEach((c, i) => { c.visible = p * 9 > i + 0.4 && p < 0.55; });
     this.root.scale.set(1 + kick * 0.04, 1 - kick * 0.07, 1 + kick * 0.04);
   }

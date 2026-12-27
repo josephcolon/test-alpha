@@ -167,7 +167,9 @@ export const installGarden: InstallToy = (is) => {
     h.face(x, z, 1);
     h.jolt(w === 'truck' ? 2 : -1.8);
     if (--s.n <= 0) { seeds[w] = null; is.tasks.after(0.4, () => { if (!seeds[w]) { T.wear(null); T.put(0, -50, 0); } }); }
-    fx.burst('dot', T.x, T.y, T.z, { n: 3, color: 0xf3dcae, size: 0.12, out: 0.6, up: 0.6, life: 0.5 });
+    // Seen at once: a ring where it goes, and earth that jumps.
+    fx.burst('ring', x, y + 0.12, z, { n: 1, size: 1.8, life: 0.9, color: 0xffe9b0 });
+    fx.burst('dot', T.x, T.y, T.z, { n: 8, color: 0xf3dcae, size: 0.24, out: 0.9, up: 1.6, fall: 0.7, life: 0.6 });
     is.tasks.after(0.28, () => {
       if (list.length >= MAX) pull(list.find((p) => p.g === 0 || p.g === 3) ?? list[0]!);
       if (deep > 0.1) { is.sand.pour(x, z, 0.9, deep * 0.5); is.events.emit('sand', { x, z, volume: 0 }); }
@@ -175,7 +177,8 @@ export const installGarden: InstallToy = (is) => {
       p.pop = 1;
       sown++;
       sound.play('knock', { x, z, pitch: 0.8 });
-      fx.burst('dot', x, y + 0.2, z, { n: 7, color: 0xd9a884, size: 0.17, out: 1.1, up: 1.8, fall: 0.9, life: 0.6 });
+      fx.burst('dot', x, y + 0.2, z, { n: 14, color: [0xd9a884, 0xb98560], size: 0.3, out: 1.8, up: 2.8, fall: 0.9, life: 0.8 });
+      fx.burst('star', x, y + 0.8, z, { n: 6, color: [0xffe28a, 0xffffff], size: 0.22, out: 1.2, up: 1.6, fall: 0.2, life: 1 });
       is.events.emit('garden', { what: 'sown', kind: s.k, x, z, who: w });
       keep();
     });
@@ -271,7 +274,8 @@ export const installGarden: InstallToy = (is) => {
     let bd = 1e9;
     for (let i = 0; i < 40; i++) {
       const x = -18.4 + (i % 8) * 1.95, z = 4.6 + Math.floor(i / 8) * 1.45;
-      if (!is.sand.diggable(x, z) || list.some((p) => Math.hypot(p.x - x, p.z - z) < 1.6)) continue;
+      // Not beside the stall: a plant behind its corner is hard to see and hard to press.
+      if (!is.sand.diggable(x, z) || Math.hypot(x - cart.x, z - cart.z) < 2.6 || list.some((p) => Math.hypot(p.x - x, p.z - z) < 1.6)) continue;
       const d = Math.hypot(x - h.x, z - h.z);
       if (d < bd && d > 1) { bd = d; best.x = x; best.z = z; }
     }

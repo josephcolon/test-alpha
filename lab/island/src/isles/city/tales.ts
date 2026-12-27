@@ -26,8 +26,8 @@ export function installTales(is: Island, W: Ways): void {
   function petals(): StepSpec {
     let n = 0;
     return {
-      picture: 'flower', caption: 'let flowers fall', button: 'post', action: (w) => (W.turning(w) ? 'flower' : 'wheel'), target: W.toWheel,
-      begin: () => { n = city.wheel!.thrown; }, done: () => city.wheel!.thrown > n + 2, help: (w) => { if (W.turning(w)) city.wheel!.press(w); },
+      picture: 'flower', caption: 'let flowers fall', button: 'post', action: (w) => (W.turning(w) ? 'flower' : 'wheel'), target: W.toWheel, also: W.turning,
+      begin: () => { n = city.wheel!.thrown; }, done: () => city.wheel!.thrown > n + 2, help: (w) => { if (W.turning(w)) city.wheel!.press(w); }, end: W.offWheel,
     };
   }
   tale('bridge', (f) => (room() && !site.pieces.some((o) => o.kind === 3 && o.y > 1) ? [W.intoCrane(), W.lift('highbridge', 'build a bridge', () => (site.pieces.some((o) => o.kind === 3 && o.y > 1) ? null : asks.span()[0] ?? null)), thank(f)] : null));
@@ -68,9 +68,9 @@ export function installTales(is: Island, W: Ways): void {
     const x = plotX(0) - 1;
     /** It hangs on the hook and looks at the whole town. */
     const up: StepSpec = {
-      picture: face(f), caption: 'lift me up', action: (w) => (city.posts.on(crane) === w ? crane.icon() : 'crane'), button: 'post', target: W.crew(() => 0),
+      picture: face(f), caption: 'lift me up', action: (w) => (city.posts.on(crane) === w ? crane.icon() : 'crane'), button: 'post', near: W.atLever, target: W.crew(() => 0),
       begin: () => { if (!f.on) f.goTo(x, 13, () => { f.home(x, 13); f.stay = true; }); crane.guest = f; },
-      end: () => { crane.guest = null; f.stay = false; },
+      end: () => { crane.guest = null; f.stay = false; W.offCrane(); },
       done: () => crane.friend === f && crane.y > 4, help: () => { if (!f.on) { f.put(x, 13); crane.lift(f); } },
     };
     return [W.intoCrane(), up];

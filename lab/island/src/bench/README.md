@@ -113,7 +113,7 @@ Rules that keep it good:
 | `string` | beads on a string | `items(), slots, slot(i), open(half), bead(item)` |
 | `paint` | spray freely | `target` (a `Coat`), `colors`, `items()` |
 | `stamp` | press shapes | `items(), surface(x, y, out), middle, place(i), show(prints), first, max` |
-| `test` | switch it on and play | `lever, start(), run(t, dt, push), cheer` |
+| `test` | switch it on and play | `lever, start(), run(t, dt, push), cheer, hop(), beat(i)` |
 
 `effort(b, {...})` and `line(b, {...})` are the general forms, for a new tool from tools.ts.
 Tray items come from items.ts: `pot`, `drop`, `tile`, `stamper`, `swatch`, `model`. An item id is `group:name`; a place
@@ -121,6 +121,7 @@ holds one of each group, so a dress can have a fabric and a colour.
 
 What every kind gives you without asking:
 
+- **Never dull**: however many places a step has and whatever `need` says, one child has it done after about 4 touches at levels 1 and 2 and 9 later (one for each spot at least) (`mostWork` in effort.ts); `loom`, `knit`, `drive` and `pipes` keep to it too. `need` only shares the work out.
 - **Work steps**: a tap is one notch (three by default). Any movement counts, in any direction. Holding works by itself.
 - **Choosing steps**: a tap sends the thing to its place, and so does letting go anywhere. Let go right at a place and it goes there.
   Nobody ever chooses for the child: the hand shows how, and the step waits. Only `once` parts that each have exactly one place left are put in by the friend.
@@ -130,9 +131,16 @@ What every kind gives you without asking:
 - **A long pause**: the friend helps until it is done (work only, never a choice).
 - **Two children**: each finger belongs to the half it came down on. A child who is finished may help on the other side.
   Choices are dealt out evenly: with an odd number one thing is left out, so both trays hold the same count. `once` parts are all dealt.
+- **What one child made stays**, whatever the other one presses (`tests/bench.mjs share`). Places, parts to paint, stamps and lines belong to whoever filled them. So a
+  step where only one thing fits needs **two jobs**: give the children different groups (`thing:` to the one, `hue:` to the other, both `half`) or a place each (a tool in front, one behind).
+  A child that has not had its turn yet still sees its hand when the other one is ready (`Step.idle`).
+- **Two hands for one thing** stand side by side in the colours of the two children, never on top of one another.
+- **It works!** `test` and `finale` open rays behind the thing, let it hop three times (`hop` gives the object, `beat` adds a horn or puffs) and throw paper stars for about three seconds (`steps/party.ts`).
+- **The top 72 px** belong to the card and the row of steps beside it. Nothing that is to be touched may lie there (`tests/bench.mjs brief`).
+- **Every tap leaves a trace.** After each blow, stroke or turn something looks different and stays so, also with the tool out of the way: a wedge slides sideways, a stone gapes. What moves straight towards or away from the eye is not seen (`tests/bench.mjs trace`).
 - **Leaving with two**: the arrow leaves at once when the other child has not touched anything for 5 s. Otherwise that child gets a second
   arrow (`data-tap="bench-exit-too"`) on its side; pressing it, or 5 s of rest, agrees; working on, by whoever asked, takes it back.
-- **Free steps** end with the green tick; with two, both say so, or one does and the other has stopped for a while. Whoever has pressed gets no hand any more; the other one's tick gets it a second later.
+- **Free steps** end with the green tick; with two, both say so, or one does and the other has stopped for a while (6 s, or 10 s when it has not had its turn). While a pressed tick waits, the friend's face stands beside it. Whoever has pressed gets no hand any more; the other one's tick gets it a second later.
 
 ### More kinds, for machines
 
@@ -166,7 +174,7 @@ Open `/bench-dev.html?project=dressing-tower&players=2&level=4&seed=7`. More: `s
 a reload), `calm` (reduced motion), `idle` (opens nothing), `manual` (no clock; `__bench.step(sec)`), `q` (pixel ratio).
 
 `node tests/bench.mjs [part ...]` plays everything with real pointer events: `tap swipe scribble hold drop two idle draft
-mash budget live`. `BENCH_BROWSER=webkit` runs it in WebKit (not `budget` and `live`). Every kind of hand must finish every step of every project. `idle` touches nothing, except one tap at a time where a choice waits for more than a minute.
+mash budget live share brief trace`. `trace`: every tap that counts leaves something one can still see. `share`: nobody undoes what the other made. `brief`: no step drags on, nothing lies under the card, hands stand apart. `BENCH_BROWSER=webkit` runs it in WebKit (not `budget` and `live`). Every kind of hand must finish every step of every project. `idle` touches nothing, except one tap at a time where a choice waits for more than a minute.
 `BENCH_URL` is the page, by default `http://127.0.0.1:6102/bench-dev.html`. The margins are thin: 60 of 60 calls (garage, paint) and 79k of 80k triangles (tower, hat). A new project is added to `PROJECTS` there.
 
 ## Crafts: cloth, clothes, jewels, cake

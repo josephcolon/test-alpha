@@ -286,6 +286,8 @@ export const installSled: InstallToy = (is) => {
       else if (mode === 'fly') fly(dt);
       else if (soon > 0 && anybody()) { soon -= dt; if (soon <= 0) start(); }
       pose(dt);
+      // Down at the lake it has done its work: a tap still finds it, but it asks for nobody.
+      inside.quiet = is.adventures.guiding && mode === 'wait' && s > 1 && !anybody();
       if ((think -= dt) > 0) return;
       if (mode === 'wait') {
         // The friend who only came along gets out when the child does.

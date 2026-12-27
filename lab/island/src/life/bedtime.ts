@@ -93,7 +93,8 @@ export const installBedtime: InstallToy = (is) => {
       done: () => asleep,
       goal: (_w, o) => {
         is.folk.to(o, x, z + (home ? 1.8 : 0), 2, y - 2);
-        o.then = is.folk.sign(home ? 'bed' : 'ferry', (v) => {
+        // One picture for both children, wherever they are.
+        o.then = is.folk.sign('bed', (v) => {
           if (home) is.together.ask({ who: v, icon: 'bed', x, z, go: goToBed });
           else is.interact.things.find((t) => t.id === 'ferry')?.acts[v]?.run(v);
         });

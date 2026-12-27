@@ -7,18 +7,22 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 #ui{pointer-events:none;color:var(--ink);font-family:Andika,ui-rounded,system-ui,sans-serif}
 #ui button{pointer-events:auto;touch-action:none;border:0;padding:0;margin:0;background:none;color:inherit;font:inherit;cursor:pointer;display:grid;place-items:center}
 #ui svg{display:block;width:100%;height:100%}
-.act{position:absolute;bottom:calc(max(20px,var(--b)) + 6px);width:98px;height:98px;border-radius:50%;opacity:0;visibility:hidden;transform:scale(.5);transition:transform .32s cubic-bezier(.3,1.5,.5,1),opacity .25s,visibility 0s .3s;box-shadow:0 8px 0 rgba(74,64,96,.14),0 12px 26px rgba(74,64,96,.2)}
+.act{position:absolute;bottom:calc(max(20px,var(--b)) + 8px);width:112px;height:112px;border-radius:50%;opacity:0;visibility:hidden;transform:scale(.5);transition:transform .32s cubic-bezier(.3,1.5,.5,1),opacity .25s,visibility 0s .3s;box-shadow:0 8px 0 rgba(74,64,96,.14),0 12px 26px rgba(74,64,96,.2)}
 #ui .act{background:var(--paper)}
-.act svg{width:62px!important;height:62px!important;pointer-events:none}
+.act svg{width:72px!important;height:72px!important;pointer-events:none}
 .act.on{opacity:1;visibility:visible;transform:none;transition-delay:0s}
 .act.on.down{transform:translateY(5px) scale(.95);transition-duration:.08s}
 .act::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 0 0 7px var(--c)}
 .act.truck{right:calc(max(18px,var(--r)) + 4px);--c:#ffc94d}.act.unicorn{right:calc(max(18px,var(--r)) + 4px);--c:#ffa9ca}
 .two .act.unicorn,.two.swapped .act.truck{right:auto;left:calc(max(18px,var(--l)) + 4px)}
 .two.swapped .act.unicorn{left:auto;right:calc(max(18px,var(--r)) + 4px)}
-#ui .swap{position:absolute;left:calc(max(16px,var(--l)) + 2px);bottom:calc(max(18px,var(--b)) + 4px);width:78px;height:78px;border-radius:50%;background:var(--paper);box-shadow:0 6px 0 rgba(74,64,96,.12),0 10px 22px rgba(74,64,96,.16);overflow:hidden;opacity:0;visibility:hidden;transition:opacity .3s,transform .12s}
-.playing:not(.two) .swap{opacity:1!important;visibility:visible!important}
-.swap.down{transform:scale(.93)}.swap .face{width:92%;height:92%}
+/* To be the other one: small and quiet, up in the corner, where it cannot look like the way on. The finger may be 80 px off. */
+#ui .swap{position:absolute;left:max(12px,var(--l));top:max(12px,var(--t));width:48px;height:48px;border-radius:50%;background:rgba(255,250,240,.72);opacity:0;visibility:hidden;transition:opacity .3s,transform .12s}
+.swap::after{content:"";position:absolute;inset:-12px -20px -20px -12px;border-radius:40px}
+.playing:not(.two) .swap{opacity:.82!important;visibility:visible!important}
+.room .swap{opacity:0!important;pointer-events:none!important}
+.nook .menu{opacity:.38!important}
+.swap.down{transform:scale(.93)}.swap .face{width:88%;height:88%;border-radius:50%}
 #ui .menu{position:absolute;right:calc(max(12px,var(--r)));top:calc(max(12px,var(--t)));width:48px;height:48px;border-radius:50%;background:rgba(255,250,240,.82);opacity:0;visibility:hidden;transition:opacity .3s}
 .menu svg{width:28px!important;height:28px!important}.playing .menu{opacity:1!important;visibility:visible!important}
 .title{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(max(4vh,var(--t))) 20px calc(max(5vh,var(--b)));opacity:0;visibility:hidden;transition:opacity .45s,visibility 0s .45s}
@@ -34,7 +38,7 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 .turn{display:none;position:fixed;inset:0;z-index:50;pointer-events:auto;touch-action:none;place-items:center;background:#cdeefa}
 .turn svg{width:min(46vw,190px);height:min(46vw,190px);animation:rock 3.6s ease-in-out infinite}
 @keyframes rock{0%,20%{transform:rotate(0)}55%,80%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
-.panel{position:absolute;inset:0;display:flex;flex-direction:column;gap:16px;align-items:center;justify-content:center;background:rgba(74,64,96,.28);opacity:0;visibility:hidden;transition:opacity .25s,visibility 0s .25s}
+.panel{position:absolute;inset:0;display:flex;flex-direction:column;gap:16px;align-items:center;justify-content:center;z-index:30;background:rgba(74,64,96,.28);opacity:0;visibility:hidden;transition:opacity .25s,visibility 0s .25s}
 .panel.on{opacity:1;visibility:visible;pointer-events:auto;transition-delay:0s}
 .box,.sure{display:flex;gap:16px;padding:18px;border-radius:40px;background:var(--paper);box-shadow:0 14px 40px rgba(74,64,96,.3);flex-wrap:wrap;justify-content:center;max-width:94vw}
 .sure{display:none}.sure.on{display:flex}
@@ -81,13 +85,14 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 .bubble.far i::after{content:"";position:absolute;right:-2px;top:34px;border:12px solid transparent;border-left:15px solid #ffb84d;border-right:0;border-radius:4px;animation:call 1.8s ease-in-out infinite}
 @keyframes call{50%{transform:translateX(5px)}}
 
-/* Come along? On the side of the child who is asked, next to its own big button. */
-#ui .invite{position:absolute;bottom:calc(max(20px,var(--b)) + 122px);width:96px;height:96px;border-radius:50%;background:var(--paper);box-shadow:inset 0 0 0 8px var(--c),0 10px 26px rgba(74,64,96,.26);animation:invite 1.7s ease-in-out infinite}
-#ui .invite svg{width:58px;height:58px;pointer-events:none}
-.invite.truck{right:calc(max(18px,var(--r)) + 5px);--c:#ffc94d}
-.invite.unicorn{left:calc(max(18px,var(--l)) + 5px);--c:#ffa9ca}
-.swapped .invite.truck{right:auto;left:calc(max(18px,var(--l)) + 5px)}
-.swapped .invite.unicorn{left:auto;right:calc(max(18px,var(--r)) + 5px)}
+/* Come along? For the child who is asked: exactly where its own big button is, which makes room meanwhile. */
+#ui .invite{position:absolute;bottom:calc(max(20px,var(--b)) + 8px);width:112px;height:112px;border-radius:50%;background:var(--paper);box-shadow:inset 0 0 0 8px var(--c),0 10px 26px rgba(74,64,96,.26);animation:invite 1.7s ease-in-out infinite}
+.asked-truck .act.truck,.asked-unicorn .act.unicorn{opacity:0!important;visibility:hidden!important}
+#ui .invite svg{width:72px;height:72px;pointer-events:none}
+.invite.truck{right:calc(max(18px,var(--r)) + 4px);--c:#ffc94d}
+.invite.unicorn{left:calc(max(18px,var(--l)) + 4px);--c:#ffa9ca}
+.swapped .invite.truck{right:auto;left:calc(max(18px,var(--l)) + 4px)}
+.swapped .invite.unicorn{left:auto;right:calc(max(18px,var(--r)) + 4px)}
 .sailing .invite{display:none!important}
 @keyframes invite{50%{transform:scale(1.07)}}
 @media (prefers-reduced-motion:reduce){.bubble.far i::after,#ui .invite{animation:none}}
@@ -107,29 +112,29 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 #ui .lullaby.whole polyline{opacity:1}
 @keyframes sung{50%{transform:scale(1.7)}}
 
-/* The button of the next step: the only one that breathes, with a hand on it (guide/). */
+/* The button of the next step (guide/): always there, always in this place, and it grows round its own middle, so that it never slips away from under a
+   finger. It breathes, with a hand on it, while there is something to press. */
 .act .ic{display:grid;place-items:center;pointer-events:none}
-.act .tapper{position:absolute;left:46px;top:50px;width:62px;height:62px;opacity:0;pointer-events:none;transition:opacity .3s ease-in-out}
+.act .tapper{position:absolute;left:56px;top:58px;width:62px;height:62px;opacity:0;pointer-events:none;transition:opacity .3s ease-in-out}
 #ui .act .tapper svg{width:62px!important;height:62px!important}
 #ui .act.on.step{background:#e6f4fc}
-.act.on.step{animation:step 1.3s ease-in-out infinite;box-shadow:0 0 0 9px rgba(255,255,255,.75),0 12px 30px rgba(74,64,96,.3)}
-.act.truck.step{transform-origin:85% 85%}.act.unicorn.step{transform-origin:85% 85%}.two .act.unicorn.step,.two.swapped .act.truck.step{transform-origin:15% 85%}.two.swapped .act.unicorn.step{transform-origin:85% 85%}
-.act.on.step .tapper{opacity:1;animation:tapper 1.3s ease-in-out infinite}
-.act.on.step.down{animation:none;transform:scale(1.12)}
-@keyframes step{0%,100%{transform:scale(1.16)}50%{transform:scale(1.3)}}
+.act.on.step,.act.on.goes{animation:step 1.5s ease-in-out infinite;box-shadow:0 0 0 7px rgba(255,255,255,.75),0 12px 30px rgba(74,64,96,.3)}
+.act.on.step .tapper,.act.on.goes .tapper{opacity:1;animation:tapper 1.5s ease-in-out infinite}
+.act.on.step.down,.act.on.goes.down{animation:none;transform:scale(.96)}
+@keyframes step{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
 @keyframes tapper{0%,100%{transform:translate(8px,10px)}50%{transform:translate(-4px,-6px) scale(.92)}}
-#ui.calm .act.on.step{animation:none;transform:scale(1.22)}#ui.calm .act.on.step .tapper{animation:none}
-@media (prefers-reduced-motion:reduce){.act.on.step{animation:none;transform:scale(1.22)}.act.on.step .tapper{animation:none}}
-/* What else one could do here: smaller, and it does not call. */
-.aside .act.on:not(.step){transform:scale(.78);opacity:.85;animation:none;box-shadow:0 6px 16px rgba(74,64,96,.18)}.aside .act.on.down:not(.step){transform:scale(.84)}
+/* The hero is at it, or has done its part: nothing to press just now, but it stays where it is. */
+.act.on.waits{animation:none;box-shadow:0 6px 16px rgba(74,64,96,.18)}.act.on.waits:not(.down) .ic{opacity:.7}.act.on.waits .tapper{opacity:0;animation:none}
+#ui.calm .act.on.step,#ui.calm .act.on.goes,#ui.calm .act.on .tapper{animation:none}
+@media (prefers-reduced-motion:reduce){.act.on.step,.act.on.goes,.act.on .tapper{animation:none}}
+/* Between two adventures: what one could do here, smaller, and it does not call. */
+.aside .act.on:not(.step):not(.goes){transform:scale(.8);opacity:.88;animation:none;box-shadow:0 6px 16px rgba(74,64,96,.18)}.aside .act.on.down:not(.step):not(.goes){transform:scale(.86)}
 /* A wish that is not the next step: small and still. */
 .bubble.mini b{transform:scale(.72);transform-origin:50% 110%;animation:none}
 
 /* On the way: the button goes there. A nose turns to where the place is. */
 .act .nose{position:absolute;inset:0;transform:rotate(var(--aim,0deg));opacity:0;pointer-events:none}
-.act .nose::after{content:"";position:absolute;left:calc(100% - 5px);top:50%;margin-top:-17px;border:17px solid transparent;border-left:21px solid var(--c);border-right:0}
-.act.on.goes .nose{opacity:1}
-.aside .act.on.goes:not(.step){transform:scale(.92);opacity:1}.aside .act.on.goes.down:not(.step){transform:scale(.98)}
-.aside .act.truck.goes{transform-origin:75% 75%}.aside .act.unicorn.goes{transform-origin:75% 75%}
+.act .nose::after{content:"";position:absolute;left:calc(100% - 4px);top:50%;margin-top:-20px;border:20px solid transparent;border-left:24px solid var(--c);border-right:0}
+.act.on.goes:not(.blunt) .nose{opacity:1}
 /* A step of several presses: the ring fills. */
 .act.fills::before{content:"";position:absolute;inset:-9px;border-radius:50%;background:radial-gradient(closest-side,#e6f4fc 84%,transparent 85%),conic-gradient(#6fcf97 var(--full,0%),#fff 0);z-index:-1}

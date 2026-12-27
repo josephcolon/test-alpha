@@ -166,6 +166,7 @@ export const boatYard: ProjectDef = {
     steps.push(test(b, {
       id: 'test', icon: 'bn:wave', shot: { at: [0.1, 1.55, 0.2], yaw: 0, pitch: 0.15, w: 3.9, h: 2.3 }, lever, sec: 4.5,
       start: () => { wind = 1; b.host.sound.play('whoosh', { gain: 0.7, pitch: 1.1 }); sway.v = 2; },
+      beat: (i) => { sway.v += i % 2 ? -2.2 : 2.2; kick.v += 3; if (i === 1) b.host.sound.play('honk', { gain: 0.5, pitch: 1.3 }); },
       run: (_t, _dt, push) => { water.swell = damp(water.swell, 0.075 + push * 0.05, 2, _dt); wind = 0.6 + push; },
       cheer: wave,
     }));
@@ -331,18 +332,21 @@ function chocks(b: Bench, level: number, shot: Shot, free: () => void, settled: 
     spots: () => {
       left = n;
       return w.map((m) => {
-        const x = m.position.x;
+        const x = m.position.x, way = x > 0.3 ? 1 : -1, at: [number, number, number] = [x, 0.3, 0.98];
         return {
-          on: b.table, at: [x, 0.3, 0.98] as V3, out: [0, 0, 1] as V3, r: 0.32,
+          on: b.table, at, out: [0, 0, 1] as V3, r: 0.32,
           show: (k, kick) => {
             if (m.userData.off) return;
-            m.rotation.z = clamp(kick, -1, 1) * 0.3;
-            m.position.y = 0.1 - k * 0.05;
+            // Every knock drives it a good piece out from under the boat, to the side and leaning over: straight
+            // towards the eye, as it was once, nobody could see that anything had happened.
+            m.rotation.z = -way * k * 0.5 + clamp(kick, -1, 1) * 0.3;
+            m.position.x = at[0] = x + way * k * 0.5;
+            m.position.z = 0.78 + k * 0.3;
           },
           end: (now) => {
             m.userData.off = true;
             if (now) m.visible = false;
-            else b.tween(0.6, (k) => { m.position.set(x, 0.05 + Math.sin(k * Math.PI) * 0.5 - k * 0.3, 0.78 + k * 1.6); m.rotation.x = k * 5; if (k === 1) m.visible = false; });
+            else b.tween(0.6, (k) => { m.position.set(x + way * (0.5 + k * 0.7), 0.05 + Math.sin(k * Math.PI) * 0.5 - k * 0.3, 1.08 + k * 1.2); m.rotation.z = -way * (0.5 + k * 4.6); if (k === 1) m.visible = false; });
             if (--left === 0) { if (now) settled(); else free(); }
           },
         };

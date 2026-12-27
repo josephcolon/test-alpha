@@ -5,11 +5,12 @@
  * the wool house, the orchard, the table. After that small stories for ever (tales.ts).
  */
 import type { Who } from '../../core/types.ts';
-import { answer, grew, nightfall, once, route, someone } from '../../guide/parts.ts';
+import { answer, grew, nightfall, once, someone } from '../../guide/parts.ts';
 import { each } from '../../guide/steps.ts';
 import type { StepSpec } from '../../guide/types.ts';
 import type { InstallToy } from '../../island.ts';
 import type { Friend } from '../../life/friends.ts';
+import { driveField } from './furrows.ts';
 import type { Good } from './goods.ts';
 import { PLACES } from './land.ts';
 import { HUES, partsOf } from './parts.ts';
@@ -31,7 +32,6 @@ export const installAdventures: InstallToy = (is) => {
 
   // ---- The truck's: build a tractor, drive it through the field, and the pig gets what grows there ----
   const tractor = is.interact.things.find((t) => t.id === 'ride-tractor'), drives = (w: Who): boolean => aboard[w] && !farm.train.seats[w].sits();
-  const F = PLACES.field, rows = route(is, [[F.x + 7, F.z - 1], [F.x, F.z + 1], [F.x - 7, F.z - 1]], (w) => drives(w));
   A.add({
     id: 'tractor', suits: 'truck', order: 1, friend: friend('pig'),
     steps: [
@@ -41,7 +41,7 @@ export const installAdventures: InstallToy = (is) => {
         target: (_w, o) => { if (tractor) folk.to(o, tractor.x, tractor.z, 2.6, 2.6); },
         help: (w) => tractor?.acts[w]?.run(w),
       },
-      { ...rows, picture: 'plough', action: 'tractor', caption: 'drive the field', drive: true, can: () => P.either(drives), end: () => farm.crops.stand('carrot', 6) },
+      driveField(is, drives),
       P.fetch('carrot', 'pick a carrot'),
       P.feed('carrot', 'pig'),
     ],
@@ -73,7 +73,7 @@ export const installAdventures: InstallToy = (is) => {
       P.fetch('wheat', 'pick some wheat'),
       P.bring('wheat', 'windmill', { picture: 'mill', caption: 'fill the mill' }, milled),
       { ...ground, picture: 'gust', action: 'gust', caption: 'blow the mill', button: 'windmill-blow', can: () => !!mill, target: blow, help: () => { if (!farm.mills.wind.jobs.length) farm.mills.wind.jobs.push({ kind: 'wheat', hex: 0, who: null }); farm.mills.gust(null); } },
-      step.workshop('kitchen', 'cake', { picture: 'cake', caption: 'bake a cake' }),
+      step.workshop('kitchen', 'cake', { picture: 'cake', action: 'cake', caption: 'bake a cake' }),
     ],
     payoff: () => { joy('goose', 'pig', 'cow'); answer(is, 'flour'); grow.to(2); },
   });

@@ -25,8 +25,9 @@ export const GARDEN = {
 
 /** Where made things stand: the shelf, and free places on the grass before it. */
 export const LAWN = {
-  shelf: { x: 18.2, z: -4 },
-  spots: [{ x: 15.4, z: -2.6 }, { x: 18.2, z: -0.6 }, { x: 13.6, z: -0.6 }, { x: 21, z: -1.8 }, { x: 16, z: 0.8 }, { x: 15.2, z: -5 }, { x: 21.2, z: -4.6 }, { x: 19.6, z: 1.8 }],
+  /** Beside the way to the treehouse, not in front of its ladder. */
+  shelf: { x: 22, z: -2.4 },
+  spots: [{ x: 15.4, z: -2.6 }, { x: 18.2, z: -0.6 }, { x: 13.6, z: -0.6 }, { x: 18.8, z: -3.4 }, { x: 16, z: 0.8 }, { x: 13, z: -3.8 }, { x: 17.4, z: 3.2 }, { x: 19.8, z: 2.2 }],
 } as const;
 
 /** The nest, and where the eggs lie: the first in the flowers, the others where the ferry brings them. */

@@ -10,6 +10,7 @@ import type { Island } from '../../island.ts';
 import type { Friend } from '../../life/friends.ts';
 import type { Goal } from '../../life/wishes.ts';
 import { aboard } from '../../toys/build/shared.ts';
+import { letOff, wheel } from '../../toys/machines/ride.ts';
 import * as ask from './asks.ts';
 import './faces.ts';
 import type { Figure } from './figures.ts';
@@ -38,12 +39,12 @@ export function partsOf(is: Island) {
   const toSled = (w: Who, o: Goal): void => { if (sits(w)) { stay(w, o); return; } folk.to(o, S.x, S.z, 2.8, 2); folk.face(o, S.x, S.z); o.then = (v) => S.board(v); };
   const rides = once(() => S.rides);
   const hopOn: StepSpec = { picture: 'sled', action: 'sled', caption: 'hop on', begin: rides.begin, done: each(is, sits), target: toSled, help: (w) => { if (S.waiting) S.board(w); } };
-  const flyUp: StepSpec = { picture: 'balloon', action: 'balloon', caption: 'up we go', button: 'whee', done: () => S.mode === 'ride' || rides.done(), can: () => either(sits), target: (w, o) => {
+  const flyUp: StepSpec = { picture: 'balloon', action: 'balloon', caption: 'up we go', button: 'whee', rides: () => S.mode !== 'wait', also: sits, done: () => S.mode === 'ride' || rides.done(), can: () => either(sits), target: (w, o) => {
     toSled(w, o);
     // It starts by itself after a moment; whoever presses is off at once.
     if (S.waiting && hub.riders?.settled(w)) o.then = folk.sign('balloon', (v) => { const go = is.interact.verbs.find((k) => k.who === v && k.id === 'sledgo'); if (go?.can?.(v) !== false) go?.run(v); });
   } };
-  const slideDown: StepSpec = { picture: 'sled', action: 'sled', caption: 'whee', button: 'whee', done: rides.done, can: () => either(sits), target: toSled,
+  const slideDown: StepSpec = { picture: 'sled', action: 'sled', caption: 'whee', button: 'whee', rides: () => S.mode !== 'wait', also: sits, done: rides.done, can: () => either(sits), target: toSled,
     // They hop out on the shore. Left aboard they flew off again by themselves, and the next steps went on without them.
     end: () => getOff(S.x - 1, S.z + 2.8) };
 
@@ -60,6 +61,17 @@ export function partsOf(is: Island) {
         o.then = (v) => { hub.balls!.stack(v, b, at()); };
       },
       help: (w) => { const h = is.heroes[w].pos; hub.balls?.stack(w, hub.balls.nearest(h.x, h.z), at()); },
+      // Any ball that lies there will do.
+      also: (_w, t) => {
+        const b = hub.balls?.nearest(t.x, t.z);
+        return !!b && t.on(b.body.x, b.body.y, b.body.z, b.body.r * 1.3) && ((o) => {
+          if (hub.balls!.nearest(b.body.x, b.body.z) !== b) return false;
+          folk.to(o, b.body.x, b.body.z, 2.2 + b.body.r, b.body.y);
+          folk.face(o, b.body.x, b.body.z);
+          o.then = (v) => { hub.balls!.stack(v, b, at()); };
+          return true;
+        });
+      },
     };
   };
   const nearest = (p: Point): Figure | null => { let best: Figure | null = null, bd = 1e9; for (const g of F.list) { const d = Math.hypot(g.x - p.x, g.z - p.z); if (d < bd) { bd = d; best = g; } } return best; };
@@ -89,12 +101,12 @@ export function partsOf(is: Island) {
   };
   const wait = (p: Friend): void => { p.stay = true; if (p.going) p.goTo(p.x, p.z); };
   const driveTo = (f: () => Friend | null, caption: string): StepSpec => ({
-    get picture() { return 'face:' + (f()?.kind ?? 'penguin'); }, action: 'snowcat', caption, drive: true, can: () => either(drives),
+    get picture() { return 'face:' + (f()?.kind ?? 'penguin'); }, action: 'snowcat', caption, drive: true, ...wheel(is), can: () => either(drives),
     // It waits where it is: nobody drives after a bear that walks away.
     begin: () => { const p = f(); if (p) wait(p); },
     target: (_w, o) => { const p = f(); if (p) folk.to(o, p.x, p.z, 2.6, 1.8); },
     done: () => { const p = f(); return !p || either((w) => drives(w) && Math.hypot(is.heroes[w].pos.x - p.x, is.heroes[w].pos.z - p.z) < 5); },
-    end: () => { const p = f(); if (p) { p.stay = false; p.joy(3); } },
+    end: () => { const p = f(); if (p) { p.stay = false; p.joy(3); } letOff(is); },
   });
 
   // ---- Ice to build with ----
@@ -141,7 +153,7 @@ export function partsOf(is: Island) {
   // ---- The carousel and the sky ----
   const whirl = part({ picture: 'carousel', action: 'carousel', caption: 'ride the carousel' }, () => ({ ...ask.ride(is, any()), done: () => hub.carousel!.turns > from + 0.6 }));
   let from = 0;
-  const whirling: StepSpec = { ...whirl, begin: () => { from = hub.carousel!.turns; whirl.begin!(); }, end: () => { whirl.end!(); getOff(PLACES.fair.x + 3, PLACES.fair.z + 2.4); } };
+  const whirling: StepSpec = { ...whirl, rides: () => either(sits), begin: () => { from = hub.carousel!.turns; whirl.begin!(); }, end: () => { whirl.end!(); getOff(PLACES.fair.x + 3, PLACES.fair.z + 2.4); } };
   const sky = hub.aurora!, painted = once(() => sky.painted);
   const stroke = (w: Who): void => {
     const h = is.heroes[w];

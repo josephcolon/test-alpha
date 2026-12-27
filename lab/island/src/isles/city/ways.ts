@@ -6,14 +6,15 @@
  */
 import { WHO, type Who } from '../../core/types.ts';
 import { each } from '../../guide/steps.ts';
-import type { StepSpec } from '../../guide/types.ts';
+import type { StepSpec, Touch } from '../../guide/types.ts';
 import type { Island } from '../../island.ts';
 import type { Friend } from '../../life/friends.ts';
 import type { Goal } from '../../life/wishes.ts';
 import { Asks, FRONT_Z, type Job } from './asks.ts';
-import { PAD } from './crane.ts';
+import { MAST, PAD } from './crane.ts';
 import { LOT } from './land.ts';
 import { WALL } from './mural.ts';
+import { BOOM } from './models.ts';
 import { DRUM } from './parade.ts';
 import { STOPS } from './pegs.ts';
 import { plotX } from './site.ts';
@@ -21,7 +22,7 @@ import { cityOf } from './toys.ts';
 import { HOARD } from './treasure.ts';
 import { HYDRANTS } from './water.ts';
 import { WASH } from './wash.ts';
-import { WHEEL } from './wheel.ts';
+import { HIGH, R, WHEEL } from './wheel.ts';
 
 /** How near the tram has to be for a child to walk up to it; from farther away it comes to a stop. */
 const TRAM_NEAR = 13;
@@ -57,19 +58,31 @@ export function waysOf(is: Island) {
     folk.to(o, PAD.x, PAD.z, 1.6, 1);
     if (!on) o.then = folk.sign('crane', (v) => { crane.enter(v); });
   };
+  /** Whoever works the crane is there already: no arrows lead away from the lever. The big arrow shows where the hook goes. */
+  const atLever = (w: Who): number | undefined => (posts.on(crane) === w ? 99 : undefined);
+  /** The job is done and seen: the lever is let go, so that nothing of it is offered in the next step. */
+  const offCrane = (): void => { crane.finished(); const w = posts.on(crane); if (w) posts.leave(w); };
+  /** The crane is what the picture shows, not the pad one works it from: its mast, its arm and its hook count as well. */
+  const onCrane = (_w: Who, at: Touch): boolean => {
+    const y = is.ground.height(MAST.x, MAST.z);
+    for (let k = 0; k <= BOOM; k += 1.6) if (at.on(MAST.x, y + k, MAST.z, 1.3)) return true;
+    for (let k = 0; k <= 1; k += 0.25) if (at.on(MAST.x + (crane.x - MAST.x) * k, y + BOOM, MAST.z + (crane.z - MAST.z) * k, 1.1)) return true;
+    for (let k = crane.y; k < y + BOOM; k += 1.4) if (at.on(crane.x, k, crane.z, 1.3)) return true;
+    return false;
+  };
   const intoCrane = (): StepSpec => ({
-    picture: 'crane', action: 'crane', caption: 'into the crane', target: crew(() => 3),
+    picture: 'crane', action: 'crane', caption: 'into the crane', target: crew(() => 3), also: onCrane,
     done: () => posts.on(crane) !== null, help: (w) => { crane.enter(w); },
   });
   /** `next` says which piece is missing and where it goes; null when all of it stands. */
   const lift = (picture: string, caption: string, next: () => Job | null): StepSpec => {
     let left = true;
     return {
-      picture, caption, button: 'post',
+      picture, caption, button: 'post', near: atLever,
       action: (w) => (posts.on(crane) === w ? crane.icon() : posts.on(crane) ? 'brush' : 'crane'),
-      target: crew(() => next()?.plot ?? 3),
+      target: crew(() => next()?.plot ?? 3), also: (w, at) => !posts.on(crane) && onCrane(w, at),
       begin: () => { left = true; crane.plan = next; },
-      end: () => crane.finished(),
+      end: offCrane,
       // A house stands only when its last piece is off the hook.
       done: () => { if (!crane.busyHook) left = next() !== null; return !left; },
       help: () => { const j = next(); if (j) crane.build(j.kind, j.plot); },
@@ -82,6 +95,7 @@ export function waysOf(is: Island) {
   const front = (plot: () => number, words: { picture: string; caption: string }): StepSpec => ({
     ...words,
     action: (w) => (site.wants(w, plot()) === 'window' ? (w === 'truck' ? 'hammer' : 'sparkle') : 'brush'),
+    also: (_w, at) => { for (let k = 1; k < 7; k += 1.6) if (at.on(plotX(plot()), site.y + k, LOT.z, 1.6)) return true; return false; },
     target: (_w, o) => {
       const p = plot();
       folk.to(o, plotX(p), FRONT_Z, 0.9, 2);
@@ -122,8 +136,10 @@ export function waysOf(is: Island) {
   const passengers = (many = 1): StepSpec => {
     let from = 0;
     return {
-      picture: 'peg', caption: 'bring the passengers', action: (w) => (riding(w) ? 'bell' : 'tram'), button: 'post', target: toTram,
+      picture: 'peg', caption: 'bring the passengers', action: (w) => (riding(w) ? 'bell' : 'tram'), button: 'post', target: toTram, also: riding,
       begin: () => { from = arrived; traffic.crowd(); }, done: () => arrived >= from + many, help: () => { arrived = from + many; traffic.press(); },
+      // It stands at a stop: everybody out.
+      end: allOff,
     };
   };
   /** The tram stands or rolls slowly: everybody hops off beside whom they came to see. */
@@ -136,7 +152,7 @@ export function waysOf(is: Island) {
   const shortcut = (): StepSpec => {
     let from = 0;
     return {
-      picture: 'switch', caption: 'the short cut', action: (w) => (riding(w) ? 'bell' : 'tram'), button: 'post', target: toTram,
+      picture: 'switch', caption: 'the short cut', action: (w) => (riding(w) ? 'bell' : 'tram'), button: 'post', target: toTram, also: riding,
       can: () => traffic.middle,
       begin: () => { from = cuts; traffic.point(true, true); traffic.point(false, true); }, done: () => cuts > from, help: () => traffic.press(), end: allOff,
     };
@@ -146,15 +162,20 @@ export function waysOf(is: Island) {
 
   const fetch = (hydrant: { x: number; z: number }): StepSpec => ({
     picture: 'hydrant', action: 'hydrant', caption: 'fetch some water',
-    target: (_w, o) => { folk.to(o, hydrant.x, hydrant.z, 2.2, 1.4); o.then = (v) => water.fill(v, water.nearest(hydrant.x, hydrant.z)); },
+    target: (_w, o) => toHydrant(o, hydrant),
+    // Whichever hydrant they see first.
+    also: (_w, at) => { for (const n of HYDRANTS) if (at.on(n.x, is.ground.height(n.x, n.z) + 0.7, n.z, 1.3)) return (o) => { toHydrant(o, n); return true; }; return false; },
     done: each(is, (w) => water.tank[w] > 0.3), help: (w) => water.fill(w, water.nearest(hydrant.x, hydrant.z)),
+    // Who was slower gets some from the friend: nobody is sent back to the hydrant while the other one washes already.
+    end: () => { if (water.tank.truck > 0.3 || water.tank.unicorn > 0.3) for (const w of WHO) water.tank[w] = 1; },
   });
+  const toHydrant = (o: Goal, n: { x: number; z: number }): void => { folk.to(o, n.x, n.z, 2.2, 1.4); o.then = (v) => water.fill(v, water.nearest(n.x, n.z)); };
   /** One press, one splash: up to it, look at it, and there it goes. Without any water left to the hydrant first. */
-  const splash = (w: Who, o: Goal, x: number, z: number, stop: number): void => {
-    if (water.tank[w] <= 0) { const n = HYDRANTS[water.nearest(x, z)]!; folk.to(o, n.x, n.z, 2.2, 1.4); o.then = (v) => water.fill(v, water.nearest(x, z)); return; }
+  const splash = (w: Who, o: Goal, x: number, z: number, stop: number, sec = 2.2): void => {
+    if (water.tank[w] <= 0) { toHydrant(o, HYDRANTS[water.nearest(x, z)]!); return; }
     folk.to(o, x, z, stop, 2);
     folk.face(o, x, z);
-    o.then = (v) => { is.heroes[v].gaze(x, z, 1.4); water.sprayFor(v, 1.4); };
+    o.then = (v) => { is.heroes[v].gaze(x, z, sec); water.sprayFor(v, sec); folk.stay(v, sec); };
   };
   const hose = (w: Who): string => (water.tank[w] > 0 ? 'spray' : 'hydrant');
   /** Mud on the front of a house: it is thrown there when nobody has done it yet. */
@@ -164,7 +185,8 @@ export function waysOf(is: Island) {
       picture: 'muddyhouse', action: hose, caption,
       begin: () => { if (mud.stained(id()) <= 0) mud.soil(id()); },
       done: () => mud.stained(id()) <= 0,
-      target: (w, o) => { const p = at(); traffic.wait(1); splash(w, o, p.x, p.z + 2.2, 4.8); },
+      // The tram stays away meanwhile. When it stands right on the way to the house it has to move on, or it would bar the way for ever.
+      target: (w, o) => { const p = at(), h = is.heroes[w].pos; if (!traffic.between(h.x, h.z, p.x, p.z + 2.2)) traffic.wait(1); splash(w, o, p.x, p.z + 2.2, 4.8, 2.6); },
       help: () => { const p = at(); for (let i = 0; i < 8; i++) is.tasks.after(i * 0.2, () => city.onWet.forEach((g) => g(p.x, p.z + 1.9, 1.5, null))); },
     };
   };
@@ -221,16 +243,19 @@ export function waysOf(is: Island) {
     let goal = 1;
     const M = () => city.mural!, at = (w: Who): boolean => city.mural !== null && posts.at[w] === city.mural;
     return {
-      ...words, button: 'post', action: (w) => (at(w) ? 'stamp' : 'mural'), can: () => city.mural !== null,
+      ...words, button: 'post', near: (w) => (at(w) ? 99 : undefined), action: (w) => (at(w) ? 'stamp' : 'mural'), can: () => city.mural !== null,
       begin: () => { goal = Math.min(0.92, M().look().full + more); },
       // A wall that is nearly full does not get fuller: then it is enough to have printed.
       done: () => M().look().full >= goal || M().prints > 7,
+      also: (_w, at) => { for (let k = -3; k <= 3; k += 1.5) if (at.on(WALL.x + k, is.ground.height(WALL.x, WALL.z) + 2, WALL.z, 1.8)) return true; return false; },
       target: (_w, o) => {
         folk.to(o, WALL.x, WALL.z + 3, 1.6, 2.4);
         folk.face(o, WALL.x, WALL.z);
         if (!at(_w)) o.then = folk.sign('mural', (v) => M().begin(v));
       },
       help: () => { for (let i = 0; i < 4; i++) is.tasks.after(i * 0.4, () => M().stamp(0.15 + i * 0.23, 0.3 + (i % 2) * 0.3, i, 1 + i, 15)); },
+      // They step back from the wall to look at it.
+      end: () => { for (const w of WHO) if (at(w)) posts.leave(w); },
     };
   };
   const music = (many: () => number): StepSpec => {
@@ -239,10 +264,17 @@ export function waysOf(is: Island) {
       picture: 'band', action: 'band', caption: 'play the music', can: () => city.band !== null,
       done: () => B().playing >= many(),
       // One instrument after the other, and always the one the arrow stands on.
-      target: (_w, o) => { const i = Math.max(0, silent()), s = B().spot(i); folk.to(o, s.x, s.z, 2.3, 1.8); o.then = (v) => { is.heroes[v].jolt(0.4, 0, 1); if (!B().plays[i]) B().touch(i); }; },
+      target: (_w, o) => { const i = Math.max(0, silent()); play(o, i, B().spot(i)); },
+      // Any of them, and the big drum in front of the others too: it is the largest one, and the one on the picture.
+      also: (_w, at) => {
+        for (let i = 0; i < 4; i++) { const s = B().spot(i); if (!B().plays[i] && at.on(s.x, is.ground.height(s.x, s.z) + 0.8, s.z, 1.4)) return (o) => { play(o, i, s); return !B().plays[i]; }; }
+        const i = silent();
+        return i >= 0 && at.on(DRUM.x, is.ground.height(DRUM.x, DRUM.z) + 1.2, DRUM.z, 1.5) && ((o) => { play(o, i, DRUM, 2.7); return !B().plays[i]; });
+      },
       help: () => { const i = silent(); if (i >= 0) B().touch(i); },
     };
   };
+  const play = (o: Goal, i: number, at: { x: number; z: number }, stop = 2.3): void => { folk.to(o, at.x, at.z, stop, 1.8); o.then = (v) => { is.heroes[v].jolt(0.4, 0, 1); if (!city.band!.plays[i]) city.band!.touch(i); }; };
   const toDrum = (_w: Who, o: Goal): void => { folk.to(o, DRUM.x, DRUM.z, 2.6, 1.8); o.then = folk.sign('parade', (v) => { const P = city.parade!; if (!P.on) P.start(v); }); };
   const drum = (): StepSpec => ({
     picture: 'drum', action: 'parade', caption: 'start the parade', can: () => city.parade !== null, done: () => city.parade!.on, target: toDrum, help: (w) => { if (!city.parade!.on) city.parade!.start(w); },
@@ -251,21 +283,24 @@ export function waysOf(is: Island) {
     let i = 0;
     return {
       picture: 'parade', action: '', caption: 'lead the parade', near: 2.6,
-      begin: () => { i = 0; },
+      begin: () => { i = 0; city.parade!.led = true; },
       done: () => {
-        if (!city.parade!.on) return false;
+        // It walks for as long as the story is about it, whoever of the two goes first.
+        if (!city.parade!.on) city.parade!.start(is.party.lead);
         for (const w of WHO) if (i < ROUTE.length && Math.hypot(is.heroes[w].pos.x - ROUTE[i]!.x, is.heroes[w].pos.z - ROUTE[i]!.z) < 3) i++;
         return i >= ROUTE.length;
       },
-      target: (w, o) => { const p = ROUTE[Math.min(i, ROUTE.length - 1)]!; if (city.parade!.on) folk.to(o, p.x, p.z, 1.5, 2); else toDrum(w, o); },
+      target: (_w, o) => { const p = ROUTE[Math.min(i, ROUTE.length - 1)]!; folk.to(o, p.x, p.z, 1.5, 2); },
       help: () => { i++; },
-      end: () => city.parade?.stop(),
+      end: () => { const P = city.parade; if (P) { P.led = false; P.stop(); } },
     };
   };
 
   const turning = (w: Who): boolean => city.wheel !== null && posts.at[w] === city.wheel;
   const toWheel = (w: Who, o: Goal): void => { folk.to(o, WHEEL.x, WHEEL.z, 4.4, 3.4); if (!turning(w)) o.then = folk.sign('wheel', (v) => city.wheel!.enter(v)); };
-  const wheel = (): StepSpec => ({ picture: 'wheel', action: 'wheel', caption: 'ride the wheel', can: () => city.wheel !== null, done: each(is, turning), target: toWheel, help: (w) => city.wheel!.enter(w) });
+  /** Down again, a moment after the last petal: up there one sees best what has been done. */
+  const offWheel = (): void => { is.tasks.after(2.4, () => { if (is.adventures.current?.target !== toWheel) for (const w of WHO) if (turning(w)) posts.leave(w); }); };
+  const wheel = (): StepSpec => ({ picture: 'wheel', action: 'wheel', caption: 'ride the wheel', also: (_w, at) => at.on(WHEEL.x, is.ground.height(WHEEL.x, WHEEL.z) + HIGH, WHEEL.z, R), can: () => city.wheel !== null, done: each(is, turning), target: toWheel, help: (w) => city.wheel!.enter(w) });
 
-  return { city, asks, crew, intoCrane, lift, front, riding, board, passengers, visit, allOff, shortcut, fetch, washHouse, shower, bath, dig, crown, paintWall, music, drum, lead, turning, toWheel, wheel };
+  return { city, asks, crew, atLever, offCrane, offWheel, intoCrane, lift, front, riding, board, passengers, visit, allOff, shortcut, fetch, washHouse, shower, bath, dig, crown, paintWall, music, drum, lead, turning, toWheel, wheel };
 }

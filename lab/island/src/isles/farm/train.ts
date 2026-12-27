@@ -27,7 +27,7 @@ addIcon('wagon', '<path d="M6 22h38v20H6z" fill="#7cc8ee"/><path d="M4 18h42v7H4
 
 /** Distances behind the nose of the engine. */
 const BEHIND = [0, 2.75, 5.25, 7.7, 10.15] as const, HUES = [PAL.sun, PAL.sky, PAL.mint, PAL.pink] as const;
-const CRUISE = 4.7, PAUSE = 3;
+const CRUISE = 4.7, AMBLE = 2.5, PAUSE = 3;
 const o = new Object3D(), c = new Color(), q: Place = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
 
 interface Car extends Place {
@@ -112,6 +112,7 @@ export class Train {
       const act = { icon: 'bell', can: (): boolean => this.here !== s.id && this.goal !== s.id, run: (): void => { this.ring[i] = 1; is.sound.play('ding', { x, z }); is.fx.burst('ring', x, y + 1.7, z, { n: 1, size: 1.2, life: 0.9, color: 0xffe28a }); this.call(s.id); } };
       is.interact.add({ id: 'stop-' + s.id, x, y: y + 1.4, z, size: 1, reach: 2.8, rank: 1.22, acts: { truck: act, unicorn: act } });
     });
+    this.chimes.count = 4;
     is.scene.add(this.chimes);
     // The points.
     const flip = { icon: 'points', run: (w: Who): void => { this.way = this.way === 'west' ? 'short' : 'west'; is.heroes[w].jolt(1.2); is.sound.play('knock', { x: this.arm.position.x, z: this.arm.position.z }); is.fx.burst('star', this.arm.position.x, 1.8, this.arm.position.z, { n: 6, color: 0xffe28a, size: 0.16, out: 1, up: 1.4, life: 0.7 }); this.keep(); } };
@@ -157,6 +158,8 @@ export class Train {
   /** Somebody has just got on. A quick second press toots, it does not put them out again before it has come to a stop (or stands about for long, because something is in the way). */
   get leaves(): boolean { return this.is.time - this.begins < 14; }
   private begins = -9;
+  /** The ride of a story: slower, for the next stop is near, and a ride that is over before one has looked is none. */
+  outing = false;
 
   // ---- Riding ----
 
@@ -313,7 +316,7 @@ export class Train {
     if (this.ridden) {
       this.alone = 0;
       this.goal = null;
-      want = pull < -0.35 ? 0 : CRUISE + Math.max(0, push) * 3.4;
+      want = pull < -0.35 ? 0 : (this.outing ? AMBLE : CRUISE) + Math.max(0, push) * 3.4;
       if (this.pause > 0) want = 0;
     } else if (this.goal) want = 7.5;
     else if (!this.here) want = 3.4;

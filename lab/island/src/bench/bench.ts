@@ -64,7 +64,7 @@ const STILL = 5;
  * free making), and the friend lends a hand. A new step does not wait: its first thing glows
  * with it, and the hand is there after START.
  */
-export const PATIENCE = { glow: 0.7, hand: 2.2, tick: 3, pass: 6, friend: 11, share: 27 } as const;
+export const PATIENCE = { glow: 0.7, hand: 1.6, tick: 0.8, pass: 3.5, friend: 11, share: 27 } as const;
 const START = 0.8;
 
 export class Bench {
@@ -160,6 +160,7 @@ export class Bench {
       },
       this.project.steps,
       o.players === 2,
+      this.sides,
     );
     this.resize();
     if (d) this.resume(d);
@@ -447,7 +448,8 @@ export class Bench {
     this.host.sound.unlock();
     this.said[h] = true;
     this.sfx('pick', 1, 1.3);
-    if (this.players === 1 || this.said[h ? 0 : 1] || this.quiet[h ? 0 : 1]! > 4) this.finish();
+    const o = h ? 0 : 1; // a friend who has not had its turn yet is waited for
+    if (this.players === 1 || this.said[o] || (this.quiet[o]! > 4 && !this.step?.idle?.(o))) this.finish();
   }
 
   // ---- Fingers ----
@@ -573,19 +575,24 @@ export class Bench {
   /** Glow, then a hand, then the friend: each side of the picture has its own patience. */
   private guide(s: Step, dt: number): void {
     const free = s.end === 'tick',
-      ready = free && (s.ready?.() ?? s.complete());
+      ready = free && (s.ready?.() ?? s.complete()),
+      two = this.players === 2,
+      some = this.some;
+    // A child who has not had a turn yet is shown the work; the others are shown the tick.
+    for (let h = 0 as Half; h < this.halves; h++) some[h] = (!ready || (two && !!s.idle?.(h) && !this.said[h])) && s.hint(h, this.hints[h]!);
+    if (two && some[0] && some[1]) this.beside(this.hints[0]!, this.hints[1]!);
     this.readyFor = ready ? this.readyFor + dt : 0;
     for (let i = 0; i < this.halves; i++) {
       const h = i as Half,
         hint = this.hints[h]!,
         q = (this.quiet[h] = this.quiet[h]! + dt),
-        some = !ready && s.hint(h, hint);
+        here = some[h]!;
       const ui = this.players === 1 ? 1 : h;
-      this.ui.tick(ui, ready, this.said[h]!, q > PATIENCE.tick);
-      if (some && q > PATIENCE.glow) {
+      this.ui.tick(ui, ready, this.said[h]!, !here && (q > PATIENCE.tick || (two && this.said[h ? 0 : 1]!)));
+      if (here && q > PATIENCE.glow) {
         this.glow(hint, h);
       } else this.room.halo(h, null, 0, this.cam);
-      if (some && q > PATIENCE.hand) this.ui.hand(h, hint, q - PATIENCE.hand);
+      if (here && q > PATIENCE.hand) this.ui.hand(h, hint, q - PATIENCE.hand);
       else if (ready && !this.said[h] && (q > PATIENCE.pass || (this.players === 2 && this.said[h ? 0 : 1] && q > 1))) {
         const p = this.ui.tickAt(ui);
         hint.motion = 'tap';
@@ -593,7 +600,8 @@ export class Bench {
         hint.y = p.y;
         this.ui.hand(h, hint, q);
       } else this.ui.hand(h, null, 0);
-      if (q > PATIENCE.friend && some) {
+      // Nobody else finishes what a child is busy with, nor chooses for a child whose friend is at work.
+      if (q > PATIENCE.friend && here && !ready && !(two && !hint.tray && this.near && this.quiet[h ? 0 : 1]! < PATIENCE.friend)) {
         s.help(h, dt);
         this.friend?.lend(hint, dt);
         if (q > PATIENCE.friend + 2.2) this.quiet[h] = PATIENCE.hand + 1;
@@ -606,11 +614,33 @@ export class Bench {
           return;
         }
       }
-      if (ready && this.players === 2 && this.said[h ? 0 : 1] && q > 6 && this.phase === 'work') {
+      // One is done and the other sits still: it waits a while, longer when that child has not had its turn yet.
+      const alone = (this.alone[h] = this.said[h ? 0 : 1] ? Math.min(this.alone[h]! + dt, q) : 0);
+      if (ready && two && alone > (here ? 10 : 6) && this.phase === 'work') {
         this.finish();
         return;
       }
     }
+  }
+  private readonly some = [false, false];
+  /** Seconds that this child has sat still since the other one was done. */
+  private readonly alone = [0, 0];
+  private near = false;
+  /** Two hands for one and the same thing stand side by side, each on its child's side. */
+  private beside(a: Hint, b: Hint): void {
+    if (a.tray && b.tray && Math.hypot(a.tx - b.tx, a.ty - b.ty) < HANDS * 1.6) {
+      const x = (a.tx + b.tx) / 2;
+      a.tx = x - HANDS * 0.8;
+      b.tx = x + HANDS * 0.8;
+    }
+    this.near = !a.tray && !b.tray && Math.hypot(a.x - b.x, a.y - b.y) < HANDS * 2;
+    if (!this.near) return;
+    const x = (a.x + b.x) / 2, dx = Math.max(0, HANDS - Math.abs(a.x - b.x) / 2);
+    a.x = x - HANDS;
+    b.x = x + HANDS;
+    a.tx -= dx;
+    b.tx += dx;
+    b.size *= 1.22; // and two rings lie one round the other
   }
   private glow(h: Hint, half: Half): void {
     let { size } = h;
@@ -737,6 +767,8 @@ export class Bench {
 }
 /** Px from the middle of a thing in the tray to the ring round it. */
 const TRAY_RING = 34;
-/** Px at the top of the picture that belong to the card. */
-const CARD = 62;
+/** Px at the top of the picture that belong to the card and the row of steps beside it. */
+const CARD = 72;
+/** Px from the middle of a thing to each of two hands that both show it. */
+const HANDS = 38;
 const nothing = (): void => {};

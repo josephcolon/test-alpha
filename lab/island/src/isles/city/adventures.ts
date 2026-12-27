@@ -110,8 +110,8 @@ export const installAdventures: InstallToy = (is) => {
       step.workshop('station', 'tall-machine', { picture: 'tallcrane', action: 'hammer', caption: 'build a crane' }),
       W.wheel(),
       {
-        picture: 'lantern', caption: 'hang the lantern', button: 'hang', action: (w) => (W.turning(w) ? 'lantern' : 'wheel'), target: W.toWheel,
-        begin: () => { hanging = true; hung = false; }, end: () => { hanging = false; }, done: () => hung,
+        picture: 'lantern', caption: 'hang the lantern', button: 'hang', also: W.turning, action: (w) => (W.turning(w) ? 'lantern' : 'wheel'), target: W.toWheel,
+        begin: () => { hanging = true; hung = false; }, end: () => { hanging = false; W.offWheel(); }, done: () => hung,
       },
     ],
   });

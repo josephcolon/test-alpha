@@ -232,3 +232,14 @@ Calls made where the brief left room, each made for a calm ten minutes that two 
 184. **A new swatch waits in the hand after every part until the child picks one**, then that one stays. Quick tapping gives a lively result and choosing is respected.
 185. **The player's own unicorn is always one of the guests** in the salon, and its new colours become its mane on the road. The picture at the end has a gold frame and no flash; pigtails get a wider one.
 186. **Saved things are small coded words** (40 characters at most) and a few pieces, one of which stands for the whole. A word that cannot be read draws nothing.
+
+## Two games on one site
+
+187. **The islands are the main game and the board becomes the classic.** The islands lie at the address the family already has, so nobody has to install anything again; the board moves to `classic/` and is reached from the panel for grown-ups, so that children do not switch games by accident.
+188. **The classic shows the way back in its own panel.** An app on the Home Screen has no back button. The link is there only where the page says that islands lie beside it.
+189. **One service worker for the whole site, written by hand, at the old address.** Two workers would update at different times and store things twice. It lies at `/road-home/sw.js` because that is the only place where an installed phone looks.
+190. **The first time, an open page is moved on to the islands; later never.** The old page cannot know that it is old, and a parent who sees the board again would think that nothing happened. After that an update must not take a game out of a child's hands, so it waits for the next start.
+191. **Every file is checked against its hash before a version counts.** A release seen half way, or a lost connection, leaves the version before whole.
+192. **The release is one word in the workflow** (`SITE: board` or `islands`). The preparation can be merged and looked at without anything going out, and the way back is as short.
+193. **The private preview stays one self-contained page.** The site is another mode of the same build, so the preview has no tag, file or worker that its strict page would refuse.
+194. **The icon is a picture from the game**: the unicorn and the truck side by side under a low sun. A child looks for the two friends, not for a name.

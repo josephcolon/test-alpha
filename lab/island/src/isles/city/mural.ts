@@ -176,7 +176,7 @@ export class Mural implements Part, Post {
     this.prints++;
     // Steps of the golden section never land on the same place twice.
     h.u = 0.1 + ((h.u + 0.618 * 0.8) % 0.8);
-    h.v = 0.24 + ((h.stamp * 0.382) % 1) * 0.52;
+    h.v = 0.2 + ((h.stamp * 0.382) % 1) * 0.42;
     this.stamp(h.u, h.v, h.stamp % 4, h.ink, 15);
     const x = WALL.x + (h.ink - 1 - (POTS - 1) / 2) * 1.2;
     is.sound.play('plip', { x, z: WALL.z, pitch: note(h.ink) / note(0) });

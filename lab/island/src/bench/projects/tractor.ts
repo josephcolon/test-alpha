@@ -209,7 +209,7 @@ export const tractorShop: ProjectDef = {
     if (jobs.includes('paint')) {
       const { items } = paintItems(b);
       steps.push(tint(b, {
-        id: 'paint', icon: 'bn:pots', shot: whole, items: () => items,
+        id: 'paint', icon: 'bn:pots', shot: { ...whole, at: [0.2, 1.24, 0], h: 2.5 }, items: () => items,
         parts: () => [
           { id: 'hood', on: t.body, at: [0.3, 1.12, 0.68], r: 0.5 },
           { id: 'fender', on: t.body, at: [0.7, 1.0, REAR.z + 0.1], r: 0.42 },
@@ -251,7 +251,7 @@ export const tractorShop: ProjectDef = {
       (x) => (x < 1.5 ? 0 : 1.35 * easeOutBack(clamp((x - 1.5) / 0.6, 0, 1))));
     const lever = goPost(b, [-2.05, 0, 0.75]);
     steps.push(test(b, {
-      id: 'test', icon: 'bn:go', shot: { at: [0.2, 1.05, 0], yaw: 0, pitch: 0.2, w: 4.8, h: 2.4 }, lever, sec: 3.6,
+      id: 'test', icon: 'bn:go', shot: { at: [0.2, 1.05, 0], yaw: 0, pitch: 0.2, w: 4.8, h: 2.4 }, lever, sec: 3.6, hop: () => stage, beat: (i) => { sit.v += 1.5; puff(b, t.root, [CHIMNEY[0], CHIMNEY[1] + 0.1, CHIMNEY[2]], 0.16); if (i) b.host.sound.play('honk', { gain: 0.5, pitch: 0.8 + i * 0.1 }); },
       start: () => {
         engine(true);
         b.sfx('purr');

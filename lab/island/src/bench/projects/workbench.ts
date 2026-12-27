@@ -9,7 +9,7 @@ import { PAL } from '../../render/palette.ts';
 import { Builder } from '../../render/toy.ts';
 import { addIcon } from '../../ui/icons.ts';
 import type { Bench } from '../bench.ts';
-import { model } from '../items.ts';
+import { HUES, hexOf, model, pot } from '../items.ts';
 import { KIT } from '../kit.ts';
 import { fit, hammer, line, pick, row, saw, screw, screwMesh, test, tint } from '../steps/index.ts';
 import type { Project, ProjectDef, Shot, StepDef, V3 } from '../types.ts';
@@ -46,6 +46,9 @@ export const workbench: ProjectDef = {
     // Tall things need more room than long ones: this picture is changed when another thing is chosen.
     const near = { at: [0, 1.12, 0.2], yaw: 0, pitch: 0.12, w: 3.2, h: 2.1 } satisfies Shot;
     /** Another thing on the plate. Its parts keep nothing of the last one. */
+    /** Two children: one says what it will be, the other in which colour. */
+    let hue: number | null = null;
+    const dye = (): void => cur?.panels.forEach((q, i) => { if (hue !== null && i % 2 === 0) { q.wear({ hue }); look.coat[plan().panels[i]!.id] = [q.hue, q.pat]; } });
     const make = (t: Thing): void => {
       if (cur) { stage.remove(cur.root); cur.root.traverse((o) => { const m = o as Mesh; if (m.geometry && !m.userData.shared) m.geometry.dispose(); }); }
       look = { ...readThing({ thing: t, odds: {} }), odds: {} };
@@ -56,6 +59,7 @@ export const workbench: ProjectDef = {
       near.at[1] = tall ? 1.18 : 0.88;
       near.h = tall ? 2.15 : 1.6;
       near.w = tall ? 3 : 2.7;
+      dye();
     };
     const plan = (): (typeof PLANS)[Thing] => PLANS[look.thing];
     const bare = (off: boolean): void => {
@@ -66,9 +70,11 @@ export const workbench: ProjectDef = {
 
     steps.push(pick(b, {
       id: 'idea', icon: 'bn:idea', shot: near, on: b.table, at: [0, 1.0, 0.3], r: 0.7,
-      items: () => offers.map((t, i) => model('thing:' + t, 1.1, [0, 0.95, 0], (k) => { for (const q of PLANS[t].panels) q.draw(k, q.hue, 'plain', PAL.cream); PLANS[t].trim?.(k); }, { turn: [0.15, PLANS[t].turn, 0], half: two ? (i % 2 ? 1 : 0) : undefined })),
+      items: () => [...offers.slice(0, two ? 3 : 4).map((t) => model('thing:' + t, 1.1, [0, 0.95, 0], (k) => { for (const q of PLANS[t].panels) q.draw(k, q.hue, 'plain', PAL.cream); PLANS[t].trim?.(k); }, { turn: [0.15, PLANS[t].turn, 0], half: two ? 0 : undefined })), ...(two ? b.varyHues('ideahue', HUES, 3).map((h) => pot(h, { half: 1 })) : [])],
       show: (id, now) => {
-        make(id.slice(6) as Thing);
+        if (id.startsWith('hue:')) hue = hexOf(id.slice(4));
+        if (id.startsWith('thing:') || !cur) make(id.startsWith('thing:') ? (id.slice(6) as Thing) : offers[0]!);
+        else dye();
         showy = 1;
         if (!now) { pop(b, stage, 0.5); hop.v = 2; b.sfx('seat'); }
       },
@@ -88,7 +94,7 @@ export const workbench: ProjectDef = {
     if (has('cut')) steps.push(sawing(b, L));
     steps.push(fit(b, {
       id: 'parts', icon: 'bn:parts', shot: near, once: true, arrive: 1, sound: 'bonk',
-      items: () => plan().panels.map((q, i) => model('part:' + q.id, 0.72, q.at.map((x, k) => (k === 0 ? 0 : k === 2 ? (look.thing === 'wagon' && i === 2 ? 1 : 0) : x)) as unknown as V3, (k) => q.draw(k, q.hue, 'plain', PAL.cream), { turn: [0.15, plan().turn, 0], half: two ? (i % 2 ? 1 : 0) : undefined })),
+      items: () => plan().panels.map((q, i) => model('part:' + q.id, 0.72, q.at.map((x, k) => (k === 0 ? 0 : k === 2 ? (look.thing === 'wagon' && i === 2 ? 1 : 0) : x)) as unknown as V3, (k) => q.draw(k, cur?.panels[i]?.hue ?? q.hue, 'plain', PAL.cream), { turn: [0.15, plan().turn, 0], half: two ? (i % 2 ? 1 : 0) : undefined })),
       places: () => plan().panels.map((q, i) => ({ id: q.id, on: stage, at: q.at, r: q.r, half: two ? (i % 2 ? 1 : 0) : undefined, takes: (x: string) => x === 'part:' + q.id })),
       enter: () => bare(true),
       put: (pl, _id, now) => {
@@ -142,7 +148,7 @@ export const workbench: ProjectDef = {
     const moves = (): boolean => look.thing === 'wagon' || look.thing === 'kart';
     const lever = goPost(b, [1.85, 0, 0.9]);
     steps.push(test(b, {
-      id: 'try', icon: 'bn:go', shot: { at: [0, 1.25, 0.2], yaw: 0, pitch: 0.16, w: 4.1, h: 2.5 }, lever, sec: 4,
+      id: 'try', icon: 'bn:go', shot: { at: [0, 1.25, 0.2], yaw: 0, pitch: 0.16, w: 4.1, h: 2.5 }, lever, sec: 4, hop: () => stage,
       start: () => {
         trying = true;
         b.sfx('tada', 0.6);
@@ -328,7 +334,7 @@ function joining(b: Bench, stage: Group, shot: Shot, plan: () => (typeof PLANS)[
       m.rotation.set(0, out[0] ? Math.PI / 2 : 0, 0);
       return {
         on: stage, at, out, r: 0.24,
-        show: (k: number, kick: number) => { const d = 0.26 * (1 - k) + 0.01; m.position.set(at[0] + out[0] * d, at[1], at[2] + out[2] * d); m.rotation.x = clamp(kick, -1, 1) * 0.12 * (1 - k); },
+        show: (k: number, kick: number) => { const d = 0.4 * (1 - k) + 0.01; m.position.set(at[0] + out[0] * d, at[1], at[2] + out[2] * d); /* It leans at first and is straight in the end: from the front one cannot see how deep it is. */ m.rotation.x = clamp(kick, -1, 1) * 0.12 * (1 - k) - 1 * (1 - k); m.scale.setScalar(2.1 - k * 1.1); },
         notch: () => hit(),
       };
     }),

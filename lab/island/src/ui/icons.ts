@@ -32,5 +32,14 @@ const ICONS: Record<string, string> = {
   fresh: S(`<path d="M50 32a18 18 0 1 1-6-13.500" stroke="${I}" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M49 6v16H33z" fill="${I}"/>`),
 };
 export const icon = (name: string): string => ICONS[name] ?? ICONS.sparkle!;
+/** A workshop, with what is made there in its doorway: `color` is that of its shutter. One picture says both where to go and what for. */
+export function houseIcon(name: string, color: number): string {
+  const id = `in:${name}:${color}`;
+  if (!(id in ICONS)) {
+    const c = '#' + color.toString(16).padStart(6, '0');
+    ICONS[id] = S(`<path d="M7 24h50v32a4 4 0 0 1-4 4H11a4 4 0 0 1-4-4z" fill="#fff6e4"/><path d="M3 25 32 3l29 22z" fill="${c}" stroke="${c}" stroke-width="5" stroke-linejoin="round"/><path d="M13 28h38v32H13z" fill="#ffe3b0"/><path d="M13 28h38v5H13z" fill="${c}"/>${icon(name).replace('<svg ', '<svg x="15" y="31" width="34" height="29" ')}`);
+  }
+  return id;
+}
 export const hasIcon = (name: string): boolean => name in ICONS;
 export function addIcon(name: string, inner: string): void { ICONS[name] = S(inner); }

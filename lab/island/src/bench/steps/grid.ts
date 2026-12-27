@@ -11,6 +11,7 @@ import { hexOf } from '../items.ts';
 import { OwnMaker, type Own } from '../looks/own.ts';
 import type { TraySpec } from '../tray.ts';
 import type { Finger, Half, Hint, Holdable, Shot, Step, StepDef } from '../types.ts';
+import { mostWork } from './effort.ts';
 import { Palette, nothingMore } from './palette.ts';
 
 const m4 = new Matrix4(), v = new Vector3(), col = new Color(), scr = { x: 0, y: 0 }, zero = new Matrix4().makeScale(0, 0, 0);
@@ -177,9 +178,12 @@ class LoomStep extends GridStep {
   private wait = 0;
   private notes = 0;
   private readonly throwIt: Holdable;
+  /** Rows for one touch: the shuttle runs there and back by itself. */
+  private readonly rowsEach: number;
   constructor(b: Bench, o: LoomOpts) {
     super(b, o, 'felt');
     this.o = o;
+    this.rowsEach = Math.max(1, Math.ceil(o.h / b.halves / (mostWork(b) - 1)));
     this.throwIt = {
       down: (f) => { this.ask(f.half); },
       move: (f) => {
@@ -192,7 +196,7 @@ class LoomStep extends GridStep {
     };
   }
   private ask(half: Half): void {
-    this.want[half] = Math.min(2, this.want[half]! + 1);
+    this.want[half] = Math.min(this.rowsEach * 2, this.want[half]! + this.rowsEach);
   }
   grab(f: Finger): Holdable | null {
     if (this.palette.take(f)) return nothingMore;
@@ -200,7 +204,7 @@ class LoomStep extends GridStep {
   }
   private go(half: Half): void {
     this.want[half]!--;
-    this.fly = { half, t: 0, sec: this.want[half]! > 0 ? 0.3 : 0.44 };
+    this.fly = { half, t: 0, sec: this.want[half]! > 0 ? 0.26 : 0.38 };
     this.b.host.sound.play('whoosh', { gain: 0.3, pitch: 1.5 + this.rows * 0.02 });
   }
   private weave(half: Half): void {
@@ -233,7 +237,7 @@ class LoomStep extends GridStep {
         this.weave(half);
       }
     }
-    this.comb = Math.max(0, this.comb - dt * 3.4);
+    this.comb = Math.max(0, this.comb - dt * 4.2);
     o.beat(Math.sin(clamp(this.comb, 0, 1) * Math.PI), y);
     for (let h = 0; h < this.b.halves; h++) {
       const f = this.fly?.half === h ? easeInOut(clamp(this.fly.t / this.fly.sec, 0, 1)) : 0, s = this.side[h]!;
@@ -285,7 +289,6 @@ export interface KnitOpts extends GridBase {
   /** The needles: where the stitch is made (-1..1), and how lively. */
   needles(half: Half, x: number, busy: number, hex: number): void;
 }
-const PX_STITCH = 17;
 class KnitStep extends GridStep {
   private readonly o: KnitOpts;
   /** Stitches of the row in hand, from the left and from the right. */
@@ -295,11 +298,16 @@ class KnitStep extends GridStep {
   private readonly owed = [0, 0];
   private readonly lively = [0, 0];
   private tick = 0;
+  /** Stitches that one touch makes: a few touches knit it all. Px of way for one of them, and how fast they run off by themselves. */
+  private readonly each: number;
+  private readonly px: number;
   /** Rows made so far, softly: the cloth slides down from the needles. */
   slide = 0;
   constructor(b: Bench, o: KnitOpts) {
     super(b, o, 'knit');
     this.o = o;
+    this.each = Math.ceil((o.w * o.h) / b.halves / (mostWork(b) - 0.5));
+    this.px = Math.min(17, 130 / this.each);
     this.slide = this.rows;
   }
   /** Colour of a stitch: the yarn in hand, or the picture. */
@@ -328,12 +336,12 @@ class KnitStep extends GridStep {
   }
   private work(half: Half, n: number): void {
     this.owed[half]! += n;
-    for (let i = 0; i < 24 && this.owed[half]! >= 1; i++) { this.owed[half]!--; this.stitch(half); }
+    for (let i = 0; i < 40 && this.owed[half]! >= 1; i++) { this.owed[half]!--; this.stitch(half); }
   }
   private readonly hand: Holdable = {
-    down: (f) => this.auto[f.half]! += this.o.w * 0.45,
-    move: (f, dx, dy) => this.work(f.half, Math.min(80, Math.hypot(dx, dy)) / PX_STITCH),
-    stay: (f, dt) => { if (f.still > 0.2 && f.t > 0.3) this.work(f.half, dt * 13); },
+    down: (f) => { this.auto[f.half]! = Math.min(this.each * 2, this.auto[f.half]! + this.each); },
+    move: (f, dx, dy) => this.work(f.half, Math.min(80, Math.hypot(dx, dy)) / this.px),
+    stay: (f, dt) => { if (f.still > 0.2 && f.t > 0.3) this.work(f.half, dt * this.each); },
   };
   /** Stitches a tap still owes: they run off the needle one after the other. */
   private readonly auto = [0, 0];
@@ -343,8 +351,8 @@ class KnitStep extends GridStep {
   }
   update(dt: number): void {
     for (const h of [0, 1] as const) {
-      const n = Math.min(this.auto[h]!, dt * 34);
-      if (n > 0) { this.auto[h]! = Math.min(20, this.auto[h]! - n); this.work(h, n); }
+      const n = Math.min(this.auto[h]!, dt * this.each * 2);
+      if (n > 0) { this.auto[h]! -= n; this.work(h, n); }
       this.lively[h] = damp(this.lively[h]!, 0, 5, dt);
     }
     const was = this.slide;

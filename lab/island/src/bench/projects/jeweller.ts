@@ -127,7 +127,7 @@ function build(b: Bench): Project {
     polish: () => {
       const things = finds.map((f, i) => { const d = new Dull(f.shape, f.hex); d.mesh.position.set(i ? 0.68 : -0.68, 0.62, 0.1); d.mesh.rotation.x = -0.15; return d; }), n = things[0]!.cells.length;
       steps.push(cover(b, {
-        id: 'polish', icon: 'bn:polish', shot: { ...wide, at: [0, TOP + 0.62, 0], w: 3.0, h: 1.5 }, on: stage, r: 0.15, out: [0, 0, 1], tool: CLOTH, sound: 'scrub',
+        id: 'polish', icon: 'bn:polish', shot: { ...wide, at: [0, TOP + 0.62, 0], w: 3.0, h: 1.5 }, on: stage, r: 0.18, out: [0, 0, 1], tool: CLOTH, sound: 'scrub',
         cells: () => things.flatMap((d) => d.cells.map((c): V3 => [c[0] + d.mesh.position.x, c[1] + 0.62, 0.4])),
         show: (i, k) => things[Math.floor(i / n)]!.shine(i % n, k),
         hit: (i, at) => { if (i % 4 === 0) b.fx.star(at, { n: 1, size: 0.05, out: 0.4, up: 0.5 }); },
@@ -211,12 +211,16 @@ function build(b: Bench): Project {
       const K = 1.55, Y = 0.55, back = new Group(), set = new Group(), n = kind === 'medal' ? 1 : L > 3 || two ? 7 : 5;
       steps.push(fit(b, {
         id: 'gems', icon: 'bn:gem', shot: kind === 'medal' ? { ...wide, at: [0, TOP + 0.7, 0], w: 2.2, h: 1.5 } : { at: [0, TOP + 0.85, 0], yaw: 0, pitch: 0.06, w: 2.5, h: 1.75 }, end: 'tick', arrive: 0.32, sound: 'seat',
-        items: () => (has('geode') ? [secret, ...hues.slice(0, two ? 5 : 4)] : hues.slice(0, two ? 6 : 5)).slice(0, two ? 6 : 5).map((h) => model('gem:' + h, 0.46, [0, 0, 0], (k) => cutStone(k, h, 0.46))),
+        items: () => (has('geode') ? [secret, ...hues.slice(0, two ? 5 : 4)] : hues.slice(0, two ? 6 : 5)).slice(0, two ? 6 : 5).map((h, i) => model((kind === 'medal' && two && i % 2 ? 'rim:' : 'gem:') + h, 0.46, [0, 0, 0], (k) => {
+          if (kind !== 'medal' || !two || i % 2 === 0) { cutStone(k, h, 0.46); return; }
+          for (let j = 0; j < 6; j++) k.ball(0.15, h, { at: [Math.sin(j * 1.047) * 0.34, Math.cos(j * 1.047) * 0.34, 0], seg: 12 });
+        })),
         places: () => TIARA_GEMS.slice(0, n).map((s, i) => {
           if (kind === 'medal') return { id: 'g0', on: stage, at: [0, 0.72, 0.16] as V3, r: 0.3 };
           wireAt(crown, s, 0.44, v);
           return { id: 'g' + i, on: stage, at: [v.x * K, Y + v.y * K, v.z * K] as V3, r: 0.17, half: two ? ((s > 0 || (s === 0 && b.seed % 2)) ? 1 : 0) as 0 | 1 : undefined };
         }),
+        // Two children and one medal: the big stone is hers, the little ones round it are his.
         enter: () => {
           clean();
           back.clear();
@@ -229,6 +233,13 @@ function build(b: Bench): Project {
         },
         put: (q, item) => {
           const i = Number(q.id.slice(1)), hex = Number(word(item));
+          if (item.startsWith('rim:')) {
+            plate.rim = hex;
+            const plain = back.children[0] as Mesh | undefined, k = new Builder();
+            buildPendant(k, { ...plate, gem: null }, [0, 0.72, 0], 0.5, true);
+            if (plain) swap(plain, k.build().geometry);
+            return;
+          }
           if (kind === 'medal') plate.gem = hex;
           else crown.gems[i] = hex;
           const old = set.children.find((c) => c.userData.i === i);
@@ -291,11 +302,12 @@ function build(b: Bench): Project {
       steps.push(scribe(b, {
         id: 'engrave', icon: 'bn:engrave', shot: { at: [0, TOP + 0.85, 0], yaw: 0, pitch: 0.02, w: 2.0, h: 1.6 }, on: hang, z: 0.12, r: 0.43, turns: plate.turns, max: 46,
         enter: () => { clean(); stage.add(hang); again(); },
-        items: () => (has('enamel') ? Object.keys(METALS).slice(0, two ? 2 : 3).map((m) => model('metal:' + m, 0.42, [0, 0, 0], (k) => k.ring(0.32, 0.1, METALS[m]!, { seg: 24 }))) : tone.map((h) => model('hue:' + h, 0.46, [0, 0, 0], (k) => k.lathe([[0.34, 0], [0.42, 0.34], [0.36, 0.36], [0, 0.28]], 0xf7f0ff, { at: [0, -0.18, 0], seg: 18 }).tube(0.36, 0.34, 0.05, hexOf(h), { at: [0, 0.13, 0], seg: 20 }), { turn: [0.7, 0, 0] }))),
-        picked: (_h, g, q) => { if (g === 'metal') plate.metal = METALS[q] ?? plate.metal; else plate.enamel = hexOf(q); b.store['~tone'] = [plate.metal, plate.enamel]; again(); b.sfx('drip', 0.6, 1.2); },
+        items: () => [...(has('enamel') ? Object.keys(METALS).slice(0, two ? 2 : 3).map((m) => model('metal:' + m, 0.42, [0, 0, 0], (k) => k.ring(0.32, 0.1, METALS[m]!, { seg: 24 }), two ? { half: 0 } : {})) : []), ...(has('enamel') ? (two ? tone.slice(2) : []) : tone).map((h) => tone.indexOf(h)).map((i) => [tone[i]!, two && i > 1 ? 1 : 0] as const).map(([h, ink]) => model((ink ? 'ink:' : 'hue:') + h, 0.46, [0, 0, 0], (k) => k.lathe([[0.34, 0], [0.42, 0.34], [0.36, 0.36], [0, 0.28]], 0xf7f0ff, { at: [0, -0.18, 0], seg: 18 }).tube(0.36, 0.34, 0.05, hexOf(h), { at: [0, 0.13, 0], seg: 20 }), { turn: [0.7, 0, 0], ...(two ? { half: ink as 0 | 1 } : {}) }))],
+        // Two children: one colours the plate, the other the lines.
+        picked: (_h, g, q) => { if (g === 'metal') plate.metal = METALS[q] ?? plate.metal; else if (g === 'ink') plate.ink = hexOf(q); else plate.enamel = hexOf(q); b.store['~tone'] = [plate.metal, plate.enamel, ...(plate.ink === undefined ? [] : [plate.ink])]; again(); b.sfx('drip', 0.6, 1.2); },
         show: (lines) => { plate.lines = [...lines]; if (hang.parent) again(); },
         update: () => { hang.rotation.y = Math.sin(b.time * 0.8) * 0.05; },
-        exit: () => { const t = b.store['~tone']; if (Array.isArray(t)) { plate.metal = Number(t[0]) || plate.metal; plate.enamel = Number(t[1]) || plate.enamel; } },
+        exit: () => { const t = b.store['~tone']; if (Array.isArray(t)) { plate.metal = Number(t[0]) || plate.metal; plate.enamel = Number(t[1]) || plate.enamel; if (typeof t[2] === 'number') plate.ink = t[2]; } },
       }));
     },
     wear: () => {

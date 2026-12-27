@@ -12,7 +12,13 @@ import type { Ask } from '../life/asks.ts';
 import type { Friend } from '../life/friends.ts';
 import type { Wish } from '../life/wishes.ts';
 import type { Each, StepSpec } from './types.ts';
+import { houseIcon } from '../ui/icons.ts';
 import { ISLE, frames, sayWish } from './words.ts';
+
+/** Workshops whose picture is one of the heroes, and which one. */
+const OWN: Partial<Record<string, Who>> = { 'truck-garage': 'truck', 'dressing-tower': 'unicorn' };
+/** Water so deep (units) is the sea and no puddle. */
+const SEA = 0.5;
 
 /** A child whose friend has done it already gets this long to do it too. */
 export const TOO = 4;
@@ -77,7 +83,9 @@ export function stepsOf(is: Island): Steps {
       is.events.on('worked', (e) => { if (e.project === project && (e.thing || ++tries > 1)) made = true; });
       const thing = is.interact.things.find((t) => t.id === 'door:' + id);
       return {
-        ...words,
+        // The house and what is made in it: the thing alone (a truck!) often stands right beside them, and is not where to go.
+        picture: door ? houseIcon(words.picture, door.color) : words.picture,
+        caption: words.caption,
         action: words.action ?? 'hammer',
         can: () => !!door && !!known && !!thing,
         done: () => made,
@@ -85,6 +93,8 @@ export function stepsOf(is: Island): Steps {
           folk.to(out, thing!.x, thing!.z, 2.4, 3.4);
           out.then = (v) => thing!.acts[v]!.run(v);
         },
+        // The hero the picture shows stands right beside them, while the house is far away: a touch on it means the house.
+        also: (_who, at) => { const w = OWN[project], p = w && is.heroes[w].pos; return !!p && at.on(p.x, p.y + 1.1, p.z, 1.3); },
         begin: () => {
           if (!door) return;
           was = door.open;
@@ -107,6 +117,8 @@ export function stepsOf(is: Island): Steps {
           folk.to(out, d.x + Math.sin(d.yaw) * d.length * 0.75, d.z + Math.cos(d.yaw) * d.length * 0.75, 1.6, 2.4);
           out.then = (v) => boat.acts[v]!.run(v);
         },
+        // The picture shows a boat on the water: whoever touches the sea, or any part of the ferry, wants to sail.
+        also: (_who, at) => is.ground.depth(at.x, at.z) > SEA || at.on(boat.x, boat.y, boat.z, 3.5),
       };
     },
 

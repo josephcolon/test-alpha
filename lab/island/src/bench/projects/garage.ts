@@ -340,7 +340,8 @@ export const garage: ProjectDef = {
           icon: 'bn:sponge',
           shot: whole,
           wash: true,
-          need: 4,
+          // The first thing they ever do here: one touch, one spot gone.
+          need: L < 3 ? 1 : 4,
           enter: () => all(true),
           exit: () => all(false),
           spots: () =>
@@ -1109,6 +1110,15 @@ export const garage: ProjectDef = {
           b.host.sound.play('honk', { gain: 0.8 });
           leap.v += 6;
           horn();
+        },
+        // It hops on its lift, and puffs with the horn.
+        hop: () => rig.root,
+        beat: (i) => {
+          leap.v += 7;
+          for (const q of bounce) q!.v += 4;
+          if (!i) return;
+          horn();
+          b.host.sound.play('honk', { gain: 0.6, pitch: 1 + i * 0.1 });
         },
         run: (t, dt, push) => {
           spin = Math.min(1, t * 0.6) * (7 + push * 9);

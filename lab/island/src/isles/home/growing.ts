@@ -77,7 +77,7 @@ export function growing(is: Island, kind: PlantId, name: string, to: () => Taker
   const steps: StepSpec[] = [
     { picture: 'seeds', action: 'seeds', caption: 'fetch some seeds', target, begin: () => { had = got(); }, done: () => seeded() || !!young() || anyRipe() || anyHas() },
     { picture: plant, action: 'seeds', caption: 'plant the seeds', target, done: () => anyRipe() || anyHas() || (!!young() && !sowing()), help: sow },
-    { picture: 'raincloud', action: (w) => (garden().cloudWith(w) ? 'water' : 'raincloud'), caption: 'make it rain', target, done: () => anyRipe() || anyHas(), help: () => garden().grow() },
+    { picture: 'raincloud', action: (w) => (garden().cloudWith(w) ? 'water' : 'raincloud'), caption: 'make it rain', target, onward: true, done: () => anyRipe() || anyHas(), help: () => garden().grow() },
     { picture: plant, action: plant, caption: 'pick the ' + name, target, done: () => given() || anyHas(), help: () => garden().grow() },
     { picture: give.picture, action: plant, caption: give.caption, target, done: given, help: () => garden().grow() },
   ];

@@ -29,7 +29,7 @@ export const installResidents: InstallToy = (is) => {
   let kite: Group | null = null, play = false, castle = false, hatM: Mesh | null = null, pool: { x: number; z: number } | null = null;
 
   // ---- The rabbit's house, and then a ball to play with ----
-  is.wishes.add({ id: 'house', by: rabbit, icon: 'greyhouse|house', at: over(rabbit), goal: (w, o) => { const m = is.paint.get('house1')!.mesh.position; paintAt(w, o, m.x - 0.5, m.z + 2.9, 2.2); face(o, m.x, m.z); }, done: () => is.paint.get('house1')?.awake === true, grant: (again) => {
+  is.wishes.add({ id: 'house', by: rabbit, icon: 'greyhouse|house', at: over(rabbit), goal: (w, o) => { const m = is.paint.get('house1')!.mesh.position; paintAt(w, o, m.x - 0.5, m.z + 2.9, 2.2); face(o, m.x, m.z); }, /* Two are grey, and either one counts. */ done: () => is.paint.get('house1')?.awake === true || is.paint.get('house2')?.awake === true, grant: (again) => {
     const b = new Builder(), col = [PAL.coral, PAL.sun, PAL.sky, PAL.pink]; b.box(0.5, 0.36, 0.5, 0.1, PAL.wood, { at: [0, 0.18, 0] }); col.forEach((c, i) => { const x = Math.sin(i * 1.7) * 0.42, z = Math.cos(i * 1.7) * 0.3, y = 2.1 + i * 0.32; b.ball(0.33, c, { at: [x, y, z], scale: [0.92, 1.12, 0.92], seg: 9 }).tube(0.012, 0.012, y - 0.5, PAL.cream, { at: [x / 2, y / 2 + 0.14, z / 2], rot: [z / y, 0, -x / y], seg: 3 }); });
     folk.sway(pop(b, 8.7, -2.2, again), 0.05); if (!again) rabbit.joy(3); ball();
   } });
@@ -106,7 +106,7 @@ export const installResidents: InstallToy = (is) => {
       to(o, POND.x + 4.6, 14.6, 0.6, 0.4);
       face(o, POND.x, 14.6);
       // Nobody only waits for them: called, they swim faster.
-      o.then = folk.sign('hello', (v) => { is.interact.onHello(v); ducks.called = 4; });
+      o.then = folk.sign('hello', (v) => { is.interact.onHello(v); ducks.call(); });
       return;
     }
     // Her hooves reach less far ahead than his shovel.

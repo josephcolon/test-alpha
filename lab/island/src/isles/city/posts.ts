@@ -5,6 +5,8 @@
  */
 import { WHO, type Who } from '../../core/types.ts';
 import type { Island } from '../../island.ts';
+import type { StepSpec } from '../../guide/types.ts';
+import { newGoal } from '../../life/wishes.ts';
 import type { Verb } from '../../play/interact.ts';
 import { aboard } from '../../toys/build/shared.ts';
 
@@ -26,7 +28,9 @@ export interface Post {
   left(who: Who, spot: { x: number; z: number }): void;
 }
 
-const spot = { x: 0, z: 0 };
+const spot = { x: 0, z: 0 }, goal = newGoal();
+/** A step whose place is farther than this from the post is not about it; and so many seconds what was done stays to be seen. */
+const ELSEWHERE = 6, SEEN = 1.4;
 
 export class Posts {
   readonly at: Record<Who, Post | null> = { truck: null, unicorn: null };
@@ -136,5 +140,21 @@ export class Posts {
     this.still.unicorn += dt;
     this.led.truck += dt;
     this.led.unicorn += dt;
+    const { adventures } = this.is, step = adventures.guiding ? adventures.current : null;
+    if (step !== this.step) { this.step = step; this.calls = SEEN; }
+    if (step && this.calls > 0 && (this.calls -= dt) <= 0) for (const w of WHO) if (this.at[w] && !this.about(step, w)) this.leave(w);
+  }
+
+  /** The step under way, and the time until whoever still sits at the machine of the last one gets off. */
+  private step: StepSpec | null = null;
+  private calls = 0;
+
+  /** Is this step done at the post where this hero is? Then it stays. */
+  private about(step: StepSpec, w: Who): boolean {
+    if (step.button || step.near !== undefined) return true;
+    goal.then = null;
+    step.target(w, goal);
+    const { pos } = this.is.heroes[w];
+    return this.kept[w] === this.is.time || Math.hypot(goal.x - pos.x, goal.z - pos.z) < ELSEWHERE;
   }
 }

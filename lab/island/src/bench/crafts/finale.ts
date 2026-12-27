@@ -42,6 +42,7 @@ export function finale(b: Bench, o: FinaleOpts): { def: StepDef; update(dt: numb
         for (const a of animals) a.joy();
       });
     },
+    beat: () => { if (hero) hero.joy(); for (const a of animals) a.joy(); },
     run: (t, dt, push) => {
       if (hero) hero.spin = Math.max(hero.spin, push * 3);
       if (push > 0.6) for (const a of animals) a.joy(0.8);

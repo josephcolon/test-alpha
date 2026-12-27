@@ -46,6 +46,8 @@ interface Pet {
   wob: number;
   joy: number;
   hop: number;
+  /** Seconds the one who just hatched stays where everybody sees it. */
+  look: number;
   walk: boolean;
   whose: Who;
 }
@@ -84,8 +86,11 @@ export const installPets: InstallToy = (is) => {
     p.warm++;
     p.wob = 1;
     sound.play('hum', { x: p.x, z: p.z, pitch: 1.3 + p.warm * 0.15 });
-    fx.burst('heart', p.x, p.y + 1.5, p.z, { n: 3 + p.warm * 4, color: [0xff9fc4, 0xffc3d8], size: 0.2 + p.warm * 0.05, up: 1.6, out: 0.8, fall: 0.1, life: 1 });
-    if (p.warm >= 3) { p.warm = -99; is.tasks.after(0.9, () => hatch(p, w)); }
+    fx.burst('heart', p.x, p.y + 1.5, p.z, { n: Math.max(4, 3 + p.warm * 4), color: [0xff9fc4, 0xffc3d8], size: 0.2 + Math.max(0, p.warm) * 0.05, up: 1.6, out: 0.8, fall: 0.1, life: 1 });
+    // One touch is enough: the hero goes on cuddling, and every further touch makes it quicker. Whoever has touched the egg must see at once that this was right.
+    const n = p.warm;
+    if (n >= 3) { p.warm = -99; is.tasks.after(0.9, () => hatch(p, w)); }
+    else is.tasks.after(1.3, () => { const h = is.heroes[w].pos; if (p.state === 'nest' && p.warm === n && Math.hypot(h.x - p.x, h.z - p.z) < 4.5) cuddle(p, w); });
   };
   const hatch = (p: Pet, w: Who): void => {
     if (p.state !== 'nest') return;
@@ -98,10 +103,14 @@ export const installPets: InstallToy = (is) => {
     fx.burst('petal', p.x, p.y + 0.7, p.z, { n: 14, color: [0xfff6dc, 0xffffff], size: 0.24, out: 2.2, up: 3, fall: 0.6, life: 1.1 });
     fx.burst('star', p.x, p.y + 1.2, p.z, { n: 10, color: [0xffe28a, 0xffb9d6], size: 0.2, out: 1.8, up: 2.4, fall: 0.2, life: 1.2 });
     p.slot.wear(shapes[p.id].pet);
-    const { x, y, z } = p, a = Math.atan2(is.heroes[w].pos.x - x, is.heroes[w].pos.z - z), tx = x + Math.sin(a) * 1.7, tz = z + Math.cos(a) * 1.7, ty = ground.height(tx, tz);
+    const { x, y, z } = p, a = Math.atan2(is.heroes[w].pos.x - x, is.heroes[w].pos.z - z),
+      // Out of the nest to the free side of it, towards the picture: never behind the one who cuddled.
+      side = is.heroes[w].pos.x > x ? -1 : 1, tx = x + side * 1.9, tz = z + 1.5, ty = ground.height(tx, tz);
     p.hop = 9;
     is.tasks.tween(0.7, (k) => { p.x = x + (tx - x) * k; p.z = z + (tz - z) * k; p.y = y + (ty - y) * k + Math.sin(k * Math.PI) * 1.4; }, () => { p.hop = 0; });
-    p.yaw = a;
+    p.yaw = side * 0.35;
+    // Seen before it runs along behind them.
+    p.look = 2.6;
     for (const v of WHO) is.heroes[v].cheer();
     keep(p);
     is.events.emit('pet', { what: 'hatched', id: p.id, who: w });
@@ -163,7 +172,7 @@ export const installPets: InstallToy = (is) => {
       run: (w: Who): void => { if (p.state === 'egg') lift(p, w); else if (p.state === 'nest') cuddle(p, w); else stroke(p, w); },
     };
     const p: Pet = {
-      id, slot: pool.slot(800), state: out ? 'out' : 'egg', x: spot.x, y: ground.height(spot.x, spot.z), z: spot.z, yaw: 0, fed: Math.min(9, Math.max(0, Number(k?.fed) || 0)), warm: 0, wob: 0, joy: 0, hop: 0, walk: false, whose: is.party.lead,
+      id, slot: pool.slot(800), state: out ? 'out' : 'egg', x: spot.x, y: ground.height(spot.x, spot.z), z: spot.z, yaw: 0, fed: Math.min(9, Math.max(0, Number(k?.fed) || 0)), warm: 0, wob: 0, joy: 0, hop: 0, look: 0, walk: false, whose: is.party.lead,
       thing: is.interact.add({ id: 'pet', x: spot.x, y: 0, z: spot.z, size: 0.75, reach: 2.6, rank: 1.3, acts: { truck: act, unicorn: act } }),
     };
     if (out) { p.x = NEST.x + (PETS.indexOf(id) - 2) * 0.9; p.z = NEST.z + 1.9; p.y = ground.height(p.x, p.z); }
@@ -226,6 +235,13 @@ export const installPets: InstallToy = (is) => {
           continue;
         }
         if (p.hop > 1) { p.slot.put(p.x, p.y, p.z, p.yaw, size(p)); continue; }
+        if (p.look > 0) {
+          p.look -= dt;
+          p.slot.put(p.x, p.y + Math.abs(Math.sin(p.look * 6)) * 0.35 * (is.reduced ? 0.4 : 1), p.z, p.yaw, size(p));
+          place(p);
+          p.thing.quiet = true;
+          continue;
+        }
         const w = is.party.count === 1 ? is.party.lead : p.whose, n = w === 'truck' ? truck++ : uni++, h = is.heroes[w].pos;
         let going = false;
         if (night) going = walk(p, NEST.x + Math.cos(i * 1.26) * 1.75, NEST.z + 0.5 + Math.sin(i * 1.26) * 1.2, 0.3, dt);

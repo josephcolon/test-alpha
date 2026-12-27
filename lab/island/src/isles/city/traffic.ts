@@ -471,6 +471,13 @@ export class Traffic implements Part, Post {
     return this.train.v;
   }
 
+  /** Does the tram stand (or roll) between these two places? */
+  between(x0: number, z0: number, x1: number, z1: number): boolean {
+    const dx = x1 - x0, dz = z1 - z0, l = dx * dx + dz * dz || 1;
+    for (const o of this.poses) { const k = clamp(((o.x - x0) * dx + (o.z - z0) * dz) / l, 0, 1); if (Math.hypot(x0 + dx * k - o.x, z0 + dz * k - o.z) < 3.4) return true; }
+    return false;
+  }
+
   /** Stand still for a while: somebody is coming. */
   wait(sec: number): void {
     this.stay = Math.max(this.stay, sec);

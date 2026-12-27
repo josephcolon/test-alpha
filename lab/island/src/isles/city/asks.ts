@@ -172,6 +172,12 @@ export class Asks {
 
   // ---- The tram ----
 
+  /** Whoever rides already rings the bell, and the tram hurries on: every press is something to see. */
+  private aboardTram(w: Who, board: (w: Who) => void): (w: Who) => void {
+    const { traffic, posts, is } = this.city;
+    return posts.at[w] === traffic ? is.folk.sign('bell', (v) => { is.heroes[v].jolt(1.2); traffic.press(); }) : is.folk.sign('tram', board);
+  }
+
   /** Ride along until so many passengers have arrived. */
   tram(f: Friend, many = 2): Ask {
     const { traffic, is } = this.city;
@@ -179,7 +185,7 @@ export class Asks {
     const off = is.events.on('city:arrived', () => { if (traffic.ridden) n++; }), base = this.base(f, 'tram|peg');
     return {
       ...base, done: () => n >= many,
-      goal: (w, o) => { if (!this.city.posts.keep(w, traffic)) traffic.wait(5); const t = traffic.poses[1]!; is.folk.to(o, t.x, t.z, 3.4, 2); o.then = (v) => traffic.catch(v); },
+      goal: (w, o) => { if (!this.city.posts.keep(w, traffic)) traffic.wait(5); const t = traffic.poses[1]!; is.folk.to(o, t.x, t.z, 3.4, 2); o.then = this.aboardTram(w, (v) => traffic.catch(v)); },
       help: () => { n = many; traffic.bell(); },
       grant: (again) => { off(); base.grant(again); },
     };
@@ -192,7 +198,7 @@ export class Asks {
     const off = is.events.on('city:cut', (e) => { if (e.ridden) done = true; }), base = this.base(f, 'tram|switch');
     return {
       ...base, done: () => done,
-      goal: (w, o) => { if (!this.city.posts.keep(w, traffic)) traffic.wait(5); const t = traffic.poses[1]!; is.folk.to(o, t.x, t.z, 3.4, 2); o.then = (v) => { traffic.point(true, true); traffic.point(false, true); traffic.catch(v); }; },
+      goal: (w, o) => { if (!this.city.posts.keep(w, traffic)) traffic.wait(5); const t = traffic.poses[1]!; is.folk.to(o, t.x, t.z, 3.4, 2); o.then = this.aboardTram(w, (v) => { traffic.point(true, true); traffic.point(false, true); traffic.catch(v); }); },
       help: () => { traffic.point(true, true); traffic.point(false, true); this.when(() => traffic.speed > 1, () => { done = true; }, 30); },
       grant: (again) => { off(); base.grant(again); },
     };

@@ -19,6 +19,9 @@ for (const id of isles) {
   const fresh = async () => {
     await page.goto(`http://127.0.0.1:${process.env.PORT ?? 6011}/?isle=${id}&manual&nosave&q=0.4&seed=5`);
     await page.waitForFunction(() => window.__island);
+    // This is about the land and the doors. With the way shown a finger that comes down where the next step stands (a tram right
+    // before the bakery) means that step: tests/way.mjs, hold.mjs and reach.mjs have the way switched on.
+    await page.evaluate(() => { __island.island.settings.all.way = 'never'; });
     await page.evaluate(() => {
       const I = __island, is = I.island, V = document.getElementById('view'), o = { x: 0, y: 0, z: 0 }, q = { x: 0, z: 0 };
       const ev = (type, x, y) => V.dispatchEvent(new PointerEvent('pointer' + type, { pointerId: 1, clientX: x, clientY: y, bubbles: true, pointerType: 'touch', isPrimary: true }));

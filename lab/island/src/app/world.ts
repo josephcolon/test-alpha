@@ -394,11 +394,12 @@ export class World {
     this.guide.draw();
 
     // Far away: coarser ground, fewer small plants, and nothing outside the picture.
-    const half = Math.tan((camera.cam.fov * Math.PI) / 360), far = ui.choosing ? 0.8 : clamp((camera.dist - 23) / 6, 0, 1), round = camera.dist * half * Math.max(1, camera.cam.aspect) * 1.32 + 2;
+    const half = Math.tan((camera.cam.fov * Math.PI) / 360), low = camera.pitch < 0.6, far = ui.choosing ? 0.8 : Math.max(low ? 0.6 : 0, clamp((camera.dist - 23) / 6, 0, 1)), round = camera.dist * half * Math.max(1, camera.cam.aspect) * 1.32 + 2;
     terrain.detail(camera.dist > (terrain.isFar ? 19.5 : 21));
     // Wider still, with two at work far apart, nearly the whole isle is in the picture: one land instead of its tiles.
     terrain.wide(camera.dist > (terrain.isWide ? 24 : 25));
-    this.models.set(camera.dist > 26 ? 2 : terrain.isFar ? 1 : 0);
+    // Low over the ground (the lanterns) the picture reaches to the horizon: that is far, too.
+    this.models.set(camera.dist > 26 ? 2 : terrain.isFar || low ? 1 : 0);
     b.looks.far(terrain.isFar);
     scenery.tufts.keep = 1 - far;
     scenery.flowers.keep = terrain.isWide ? 0 : 1 - far * 0.65;
@@ -420,8 +421,8 @@ export class World {
     (shared.uSeeB.value as Vector3).set(see.x * r, (camera.height - see.y) * r, see.z);
     seeScale.value = (1.75 * camera.height * r) / (2 * half);
 
-    const low = sampleBase(baseH, f.x, f.z);
-    this.sea += (clamp(1 - low / 1.7, 0.15, 1) - this.sea) * 0.05;
+    const land = sampleBase(baseH, f.x, f.z);
+    this.sea += (clamp(1 - land / 1.7, 0.15, 1) - this.sea) * 0.05;
     sound.listen(f.x, f.z);
     sound.hum(app.paused ? 0 : clamp(Math.abs(T.speed) / T.feel.max, 0, 1), this.sea, Math.max(T.wading ? T.speed / 7 : 0, U.wading ? U.speed / 7 : 0), this.time);
     camera.toScreen(T.pos.x, T.pos.y + 1.7, T.pos.z, ui.faceAt[0]!);

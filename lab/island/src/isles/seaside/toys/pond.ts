@@ -8,7 +8,7 @@ import { SAND, SX, SZ } from '../../../world/land.ts';
 /** Middle of the pond. The sea begins about three steps further south. */
 export const POND = { x: -11.4, z: 11.6 } as const;
 /** Shared with the residents: how many ducklings have reached the open sea. */
-export const ducks = { open: false, free: 0, all: 3, x: -10.4, y: 0, z: 18.6, hop: 0, /** Seconds they still hurry, because a child has called them. */ called: 0 };
+export const ducks = { open: false, free: 0, all: 3, x: -10.4, y: 0, z: 18.6, hop: 0, /** Seconds they still hurry, because a child has called them. */ called: 0, /** A child calls: they all quack and hop; and where the way is open, one of them leaps out to sea. */ call: (): void => {} };
 const N = SX * SZ, WET = 0.07;
 export const installPond: InstallToy = (is) => {
   const S = is.sand, way = new Int16Array(N).fill(-1), queue = new Int32Array(N), R = SX * Math.round((21 - SAND.z0) / SAND.cell);
@@ -30,6 +30,15 @@ export const installPond: InstallToy = (is) => {
   const slow = [0, 0, 0], tries = [0, 0, 0], out = kids.map(() => home); let look = 0, busy = 14, t = 0; is.events.on('sand', () => { busy = 14; });
   for (const b of [mother, ...kids]) { b.onBump = () => is.sound.play('quack', { x: b.x, z: b.z, pitch: b === mother ? 0.8 : 1.5 }); }
   is.sound.define('quack', (k, at, g) => { for (let i = 0; i < 2; i++) k.tone(at + i * 0.13, 520 * g.pitch, 0.09, 0.06 * g.gain, 'triangle', 380 * g.pitch); });
+  ducks.call = () => {
+    let leaps = was; ducks.called = 7; is.sound.play('quack', { x: POND.x, z: POND.z, pitch: 1.5 });
+    kids.forEach((b, i) => {
+      is.fx.burst('heart', b.x, b.y + 0.6, b.z, { n: 3, color: 0xff9fc4, size: 0.24, up: 1.8, out: 0.7, fall: 0.1, life: 1 }); is.ripples.poke(b.x, b.z, -0.08, 1);
+      if (out[i] || !leaps) { b.vy = 3.4; return; }
+      leaps = false; b.vy = 7.5; b.vx = (ducks.x - b.x) * 0.6; b.vz = 18.4 - b.z; flying[i] = 1;
+    });
+  };
+  const flying = [0, 0, 0];
   const open = (): boolean => { const n = cell(POND.x, POND.z); return n >= 0 && way[n]! >= 0; }; let was = false; flood(); was = open();
   return {
     id: 'pond',
@@ -39,7 +48,7 @@ export const installPond: InstallToy = (is) => {
       const a = t * 0.16, mx = -10.6 + Math.cos(a) * 2.6, mz = 18.7 + Math.sin(a) * 1.0; push(mother, mx, mz, 0.9, dt); ducks.x = mother.x; ducks.y = mother.y + 0.9; ducks.z = mother.z;
       let free = 0;
       for (let i = 0; i < 3; i++) {
-        const b = kids[i]!; if (out[i]) { free++; const bx = mother.x - Math.sin(mother.yaw + (i - 1) * 0.55) * (1.5 + (i % 2) * 0.7), bz = mother.z - Math.cos(mother.yaw + (i - 1) * 0.55) * (1.5 + (i % 2) * 0.7); if (Math.hypot(b.x - bx, b.z - bz) > 0.4) push(b, bx, Math.max(bz, b.z < 17 ? 18 : 0), 1.7, dt); continue; }
+        const b = kids[i]!; if (flying[i]! > 0) { flying[i] = flying[i]! - dt; continue; } if (out[i]) { free++; const bx = mother.x - Math.sin(mother.yaw + (i - 1) * 0.55) * (1.5 + (i % 2) * 0.7), bz = mother.z - Math.cos(mother.yaw + (i - 1) * 0.55) * (1.5 + (i % 2) * 0.7); if (Math.hypot(b.x - bx, b.z - bz) > 0.4) push(b, bx, Math.max(bz, b.z < 17 ? 18 : 0), 1.7, dt); continue; }
         const n = cell(b.x, b.z), d = n < 0 ? 0 : way[n]!;
         if (d === 0 || b.z > 17.2) { out[i] = true; is.sound.play('quack', { x: b.x, z: b.z, pitch: 1.6 }); is.fx.burst('heart', b.x, b.y + 0.6, b.z, { n: 3, color: 0xff9fc4, size: 0.18, up: 1.6, out: 0.6, fall: 0.1, life: 1 }); continue; }
         if (!b.wet) { // Out on the sand: waddle back into the water.

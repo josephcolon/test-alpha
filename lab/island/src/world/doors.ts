@@ -47,6 +47,8 @@ export interface DoorSpec {
 
 export interface Door {
   readonly id: string;
+  /** Colour of its shutter. */
+  readonly color: number;
   open: ((who: Who) => void) | null;
   /** Who opened it and is inside now. */
   readonly inside: Who | null;
@@ -64,6 +66,7 @@ const HALF = 1.45;
 const DEEP = 2.2;
 const HIGH = 2.75;
 const SIGN = 128;
+const HOUSE = { x: 0, z: 0 };
 
 /** From this near a finger that points at the door is led in, round the posts and lamps. */
 const LEAD = 9;
@@ -115,6 +118,7 @@ class DriveIn implements Door {
   readonly x: number;
   readonly z: number;
   private readonly is: Island;
+  readonly color: number;
   private readonly sx: number;
   private readonly cx: number;
   private readonly facing: number;
@@ -138,13 +142,14 @@ class DriveIn implements Door {
     this.is = is;
     this.id = s.id;
     this.icon = s.icon;
+    this.color = s.color ?? PAL.sky;
     this.open = s.open ?? null;
     this.facing = s.facing;
     this.sx = Math.sin(s.facing);
     this.cx = Math.cos(s.facing);
     this.x = s.x;
     this.z = s.z;
-    const out = this.at(0, DEEP + 1.2), y = Math.max(is.ground.land(s.x, s.z), is.ground.land(out.x, out.z)), m = porch(s.color ?? PAL.sky);
+    const out = this.at(0, DEEP + 1.2), y = Math.max(is.ground.land(s.x, s.z), is.ground.land(out.x, out.z)), m = porch(this.color);
     const root = new Group();
     root.position.set(s.x, y - 0.02, s.z);
     root.rotation.y = s.facing;
@@ -170,6 +175,14 @@ class DriveIn implements Door {
   /** A point `side` to the right and `out` in front of the wall. */
   private at(side: number, out: number): { x: number; z: number } {
     return { x: this.x + this.sx * out + this.cx * side, z: this.z + this.cx * out - this.sx * side };
+  }
+
+  /** Is (x, z) the place before this door? Then `o` is a point inside its house. */
+  behind(x: number, z: number, o: { x: number; z: number }): boolean {
+    if (Math.hypot(this.x + this.sx * DEEP - x, this.z + this.cx * DEEP - z) > 3) return false;
+    o.x = this.x - this.sx * 0.8;
+    o.z = this.z - this.cx * 0.8;
+    return true;
   }
 
   /** Seconds a finger has meant this door, for each hero. */
@@ -462,6 +475,12 @@ export class Doors {
       best = Math.max(best, Math.min(1, (14 - up) / 3, (16 - side) / 4));
     }
     return best;
+  }
+
+  /** The middle of the house behind the door that stands at (x, z), or null when there is none. Valid until the next call. */
+  house(x: number, z: number): { x: number; z: number } | null {
+    for (let i = 0; i < this.list.length; i++) if (this.list[i]!.behind(x, z, HOUSE)) return HOUSE;
+    return null;
   }
 
   /** The door nearest to (x, z), or null on an isle without any. */

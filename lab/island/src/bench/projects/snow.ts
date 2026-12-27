@@ -120,14 +120,20 @@ export const snowMachine: ProjectDef = {
         },
       }));
     }
-    const tools = b.vary('snowtool', SNOW_TOOLS, L > 1 ? 4 : 3);
+    const tools = b.vary('snowtool', SNOW_TOOLS, L > 1 || two ? 4 : 3);
     steps.push(fit(b, {
       id: 'tool', icon: 'bn:blade', shot: { ...whole, at: [-0.35, 1.2, 0.3], w: 4.6 }, all: true,
       items: () => tools.map((id, i) => model('tool:' + id, SNOW_TOOL[id].size, SNOW_TOOL[id].mid, (k) => { SNOW_TOOL[id].still(k); SNOW_TOOL[id].spin?.(k); }, { turn: [0.25, -0.6, 0], half: two ? (i % 2 ? 1 : 0) : undefined })),
-      places: () => [{ id: 'tool', on: cat.arms, at: [0.4, 0, REACH + 0.1], r: 0.42 }],
-      put: (_pl, id, now) => {
-        cat.setTool(look.tool = id.slice(5) as SnowTool);
-        if (!now) { pop(b, cat.tool, 0.45); b.sfx('clink'); sit.v += 2; }
+      // Two children, a tool for each: one in front, one behind.
+      places: () => [
+        { id: 'tool', on: cat.arms, at: [0.4, 0, REACH + 0.1], r: 0.42, half: two ? 0 : undefined },
+        ...(two ? [{ id: 'back', on: cat.back, at: [-0.4, 0, 0.1] as V3, r: 0.42, half: 1 as const }] : []),
+      ],
+      put: (pl, id, now) => {
+        const mine = pl.id === 'back' ? cat.back : cat.tool;
+        if (pl.id === 'back') cat.setBack(look.back = id.slice(5) as SnowTool);
+        else cat.setTool(look.tool = id.slice(5) as SnowTool);
+        if (!now) { pop(b, mine, 0.45, pl.id === 'back' ? 0.95 : 1); b.sfx('clink'); sit.v += 2; }
       },
     }));
     if (has('pump')) steps.push(oil(b, cat, whole, L, lift, () => { sit.v += 1.2; }));
@@ -143,7 +149,7 @@ export const snowMachine: ProjectDef = {
     b.table.add(heap);
     let grown = 0, spray = 0;
     steps.push(test(b, {
-      id: 'test', icon: 'bn:go', shot: { at: [-0.15, 1.2, 0.3], yaw: 0, pitch: 0.2, w: 5, h: 2.6 }, lever: goPost(b, [-2.2, 0, 1.05]), sec: 4.2,
+      id: 'test', icon: 'bn:go', shot: { at: [-0.15, 1.2, 0.3], yaw: 0, pitch: 0.2, w: 5, h: 2.6 }, lever: goPost(b, [-2.2, 0, 1.05]), sec: 4.2, hop: () => stage, beat: (i) => { sit.v += 1.5; puff(b, cat.root, [0, 2.15, -0.7], 0.16); if (i) b.host.sound.play('honk', { gain: 0.5, pitch: 1 + i * 0.12 }); },
       start: () => {
         run = 1;
         lift[0] = lift[1] = 0.12;
@@ -191,6 +197,7 @@ export const snowMachine: ProjectDef = {
         cat.arms.rotation.x = damp(cat.arms.rotation.x, LOW + (HIGH - LOW) * ((lift[0]! + lift[1]!) / 2), 9, dt);
         cat.arms.rotation.z = damp(cat.arms.rotation.z, (lift[1]! - lift[0]!) * 0.3, 9, dt);
         cat.spin.rotation.x += speed * dt * (look.tool === 'ball' ? 1.6 : 4);
+        cat.backSpin.rotation.x -= speed * dt * 3;
         blink(cat.eyes, t);
         chug -= dt;
         if (run && chug < 0) { chug = 0.6; puff(b, cat.root, [0, 2.15, -0.7], 0.08); }

@@ -20,6 +20,8 @@ export interface Act {
   held?: (who: Who, dt: number) => void;
   /** The button was let go. */
   end?: (who: Who) => void;
+  /** Leads on: pressed again on the way it does not stop the hero (guide/side.ts). */
+  onward?: boolean;
 }
 export interface Thing {
   id: string;
@@ -65,18 +67,20 @@ export class Interact {
       if (act) { const o = this.slots[who]; o.act = act; o.thing = thing; o.icon = typeof act.icon === 'function' ? act.icon(who) : act.icon; this.offer[who] = o; } else this.offer[who] = null;
     }
   }
-  press(who: Who): void { const o = this.offer[who], h = this.heroes[who]; h.idle = 0; if (!o || (h.busy && !h.mount)) return; this.release(who); h.halt(); this.pressed[who] = o.act; this.onRun(who, o.act); o.act.run(who); }
+  press(who: Who): void { const o = this.offer[who], h = this.heroes[who]; h.idle = 0; if (!o || (h.busy && !h.mount)) return; this.release(who); if (!o.act.onward) h.halt(); this.pressed[who] = o.act; this.onRun(who, o.act); o.act.run(who); }
   private readonly autoT: Record<Who, number> = { truck: 0, unicorn: 0 };
   /** Do an act as if its button were held for a while. A press of the real button takes over. */
-  auto(who: Who, act: Act, sec: number): boolean { const h = this.heroes[who]; if (h.busy || (act.can && !act.can(who))) return false; this.release(who); h.halt(); this.pressed[who] = act; this.autoT[who] = sec; this.onRun(who, act); act.run(who); return true; }
+  auto(who: Who, act: Act, sec: number): boolean { const h = this.heroes[who]; if (h.busy || (act.can && !act.can(who))) return false; this.release(who); if (!act.onward) h.halt(); this.pressed[who] = act; this.autoT[who] = sec; this.onRun(who, act); act.run(who); return true; }
   release(who: Who): void { this.autoT[who] = 0; const p = this.pressed[who]; this.pressed[who] = null; if (p?.end) p.end(who); }
   /** Asked before anything else is looked for under a tap: wish pictures and friends. True when it was for them. */
   first: (who: Who, px: number, py: number) => boolean = () => false;
+  /** A tap of a child whose own hero is busy: it may be meant for the other one. */
+  meanwhile: (who: Who, px: number, py: number) => void = () => {};
   /** How near a tap is to a ball in the world: below 1 is a hit, 0 is the middle. Small things count as 34 px at least. */
   miss(px: number, py: number, x: number, y: number, z: number, r: number): number { const k = this.cam.height / (2 * Math.tan((this.cam.cam.fov * Math.PI) / 360)); this.cam.toScreen(x, y, z, s); if (s.z < 1) return 1e9; const d = Math.hypot(s.x - px, s.y - py), rr = Math.max(34, (r * k) / s.z); return d < rr ? d / rr : 1e9; }
   /** A tap on the picture of the world. */
   tap(who: Who, px: number, py: number): void {
-    let h = this.heroes[who]; h.idle = 0; const aboard = h.mount !== null; if (h.mount) h = h.mount; if (h.busy || this.first(who, px, py)) return;
+    let h = this.heroes[who]; h.idle = 0; const aboard = h.mount !== null; if (h.mount) h = h.mount; if (h.busy) { this.meanwhile(who, px, py); return; } if (this.first(who, px, py)) return;
     let pick: Thing | null = null, body: Body | null = null, best = 1e9;
     const miss = (x: number, y: number, z: number, r: number): number => this.miss(px, py, x, y, z, r);
     if (!aboard) for (const t of this.things) { const a = t.acts[who]; if (!t.on || !a || (a.can && !a.can(who))) continue; const d = miss(t.x, t.y, t.z, t.size); if (d < best) { best = d; pick = t; } }

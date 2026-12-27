@@ -3,6 +3,7 @@
  * of the hand, the sounds, the hints, two children at once and the draft come
  * with it.
  */
+import { Party } from './party.ts';
 import { Color, Mesh, Object3D, Quaternion, Vector3, type BufferGeometry, type Material } from 'three';
 import { clamp, easeInOut } from '../../core/math.ts';
 import { PAL } from '../../render/palette.ts';
@@ -372,6 +373,8 @@ export interface TestOpts {
   ): void;
   cheer?(f: Finger): void;
   /** Seconds before the tick shows. */ sec?: number;
+  /** What hops for joy when it works, and what else happens at each of the three hops (a horn, a leap of its own). */ hop?(): Object3D | null;
+  beat?(i: number): void;
 }
 class TestStep implements Step {
   readonly end = 'tick' as const;
@@ -381,7 +384,9 @@ class TestStep implements Step {
   private t = -1;
   private push = 0;
   private readonly any: Holdable;
+  private readonly party: Party;
   constructor(b: Bench, o: TestOpts) {
+    this.party = new Party(b, o.shot, o.hop && (() => o.hop!()), o.beat && ((i) => o.beat!(i)));
     this.b = b;
     this.o = o;
     this.any = {
@@ -408,6 +413,7 @@ class TestStep implements Step {
             this.t = 0;
             this.b.friend?.joy();
             o.start();
+            this.party.start();
           },
         },
       ],
@@ -439,12 +445,16 @@ class TestStep implements Step {
       this.t += dt;
       this.push *= Math.exp(-1.3 * dt);
       this.o.run(this.t, dt, this.push);
+      this.party.update(dt);
     }
   }
   hint(h: Half, out: Hint): boolean {
     if (this.t < 0) return this.lever.hint(h, out);
     if (this.complete()) return false;
     return false;
+  }
+  exit(): void {
+    this.party.end();
   }
   help(h: Half, dt: number): void {
     this.lever.help(h, dt * 3);

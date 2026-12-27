@@ -12,10 +12,10 @@ import { curveAt, shapeBadge, tubeThrough, type P4, type ShapeId, SHAPE_IDS } fr
 import { ownAt, readOwn, type Own } from './own.ts';
 import { gem } from './hats.ts';
 
-export interface Cap { own: Own; pom: number | null; /** Buttons on the brim. */ dots?: number | null }
+export interface Cap { own: Own; pom: number | null; /** Buttons on the brim. */ dots?: number | null; /** The middle one, when it has a colour of its own. */ mid?: number | null }
 /** `wire`: heights 0..1 from the middle outwards, the same on both sides. */
 export interface Tiara { metal: number; wire: number[]; gems: (number | null)[] }
-export interface Pendant { shape: ShapeId; metal: number; enamel: number; gem: number | null; /** Engraved lines, x0 y0 x1 y1 in hundredths. */ lines: number[]; turns: number }
+export interface Pendant { shape: ShapeId; metal: number; enamel: number; gem: number | null; /** Engraved lines, x0 y0 x1 y1 in hundredths. */ lines: number[]; turns: number; /** Little stones round the edge, and the colour of the lines: the second child's part. */ rim?: number; ink?: number }
 export interface Beads { /** 'round-<hex>', 'shell-<hex>', 'star-<hex>' ... */ beads: string[]; pendant: Pendant | null }
 export interface Crafts { cap?: Cap | null; tiara?: Tiara | null; neck?: Beads | null; flag?: Own | null }
 
@@ -29,6 +29,7 @@ export function readPendant(d: unknown): Pendant | null {
     shape: SHAPE_IDS.includes(p.shape as ShapeId) ? (p.shape as ShapeId) : 'dot',
     metal: num(p.metal, PAL.sun), enamel: num(p.enamel, PAL.sky), gem: typeof p.gem === 'number' ? p.gem : null,
     lines: list(p.lines).map((v) => clamp(num(v, 0), -100, 100)).slice(0, 480), turns: clamp(Math.round(num(p.turns, 5)), 1, 8),
+    ...(typeof p.rim === 'number' ? { rim: p.rim } : {}), ...(typeof p.ink === 'number' ? { ink: p.ink } : {}),
   };
 }
 export function readTiara(d: unknown): Tiara | null {
@@ -46,7 +47,7 @@ export function readCrafts(d: unknown): Crafts | null {
   const c = obj(d);
   if (!c) return null;
   const cap = obj(c.cap), own = readOwn(cap?.own), out: Crafts = {};
-  if (own) out.cap = { own, pom: typeof cap!.pom === 'number' ? cap!.pom : null, dots: typeof cap!.dots === 'number' ? cap!.dots : null };
+  if (own) out.cap = { own, pom: typeof cap!.pom === 'number' ? cap!.pom : null, dots: typeof cap!.dots === 'number' ? cap!.dots : null, ...(typeof cap!.mid === 'number' ? { mid: cap!.mid } : {}) };
   const tiara = readTiara(c.tiara), neck = readBeads(c.neck), flag = readOwn(c.flag);
   if (tiara) out.tiara = tiara;
   if (neck) out.neck = neck;
@@ -94,7 +95,7 @@ export function buildCap(b: Builder, c: Cap, y: number, z: number, k: number, x 
     o.set(x + Math.sin(a) * r * k, y + (0.06 + Math.sin(w) * 0.5) * k, z + Math.cos(a) * r * k);
   }, 1, 1);
   b.ring(0.41 * k, 0.085 * k, brim, { at: [x, y + 0.07 * k, z], rot: [Math.PI / 2, 0, 0], seg: 16 });
-  if (typeof c.dots === 'number') for (const s of [-0.5, 0, 0.5]) b.ball(0.06 * k, c.dots, { at: [x + Math.sin(s) * 0.49 * k, y + 0.08 * k, z + Math.cos(s) * 0.49 * k], seg: 7 });
+  if (typeof c.dots === 'number') for (const s of [-0.5, 0, 0.5]) b.ball(0.06 * k, s === 0 ? c.mid ?? c.dots : c.dots, { at: [x + Math.sin(s) * 0.49 * k, y + 0.08 * k, z + Math.cos(s) * 0.49 * k], seg: 7 });
   if (c.pom !== null)
     for (let i = 0; i < 6; i++) {
       const a = i * 2.4, h = i / 5 - 0.5;
@@ -162,7 +163,8 @@ export function buildPendant(b: Builder, q: Pendant, at: readonly [number, numbe
     .add(shapeBadge(q.shape, r * 0.98, r * 0.2, fine ? 40 : 18), q.enamel, { at: [at[0], at[1], at[2] - r * 0.02] })
     .ring(r * 0.2, r * 0.07, q.metal, { at: [at[0], at[1] + r * 1.2, at[2]], seg: 10 });
   const g = engraved(q.lines, q.turns, r * 0.72, r * 0.026, fine ? 480 : 120);
-  if (g) b.add(g, q.metal, { at: [at[0], at[1], at[2] + r * 0.19] });
+  if (g) b.add(g, q.ink ?? q.metal, { at: [at[0], at[1], at[2] + r * 0.19] });
+  if (q.rim !== undefined) for (let i = 0; i < 6; i++) { const a = ((i + 0.5) / 6) * Math.PI * 2; b.ball(r * 0.12, q.rim, { at: [at[0] + Math.sin(a) * r * 0.62, at[1] + Math.cos(a) * r * 0.62, at[2] + r * 0.2], seg: fine ? 10 : 6 }); }
   if (q.gem !== null) gem(b, q.gem, [at[0], at[1], at[2] + r * 0.2], 0, r * 0.3);
 }
 /** Where the string hangs: round her neck, or across his nose. t 0..1. */

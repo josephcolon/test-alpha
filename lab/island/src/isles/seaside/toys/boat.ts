@@ -7,22 +7,29 @@ import { Vector3 } from 'three';
 import { clamp, damp, easeInOut, turn } from '../../../core/math.ts';
 import { WHO, other, type Who } from '../../../core/types.ts';
 import type { InstallToy } from '../../../island.ts';
+import { Character } from '../../../play/character.ts';
 import type { Body } from '../../../play/physics.ts';
 import { aboard, ink } from '../../../toys/build/shared.ts';
+import { Pilot } from './pilot.ts';
 declare module '../../../core/events.ts' { interface IslandEvents { /** A bell on the water was touched. */ bell: { i: number } } }
-const BIG = 1.5, SMALL = 0.74, spot = { x: 0, z: 0 }, v = new Vector3();
-interface Wish { x: number; z: number; mag: number; fresh: boolean; goal: boolean; gx: number; gz: number; then: (() => void) | null; stop: number }
+/** Decks no boat sails through. */
+const BARS = new Set(['pier', 'bridge', 'jetty', 'ferry']);
+const BIG = 1.5, SMALL = 0.74, spot = { x: 0, z: 0 }, at0 = { x: 0, z: 0 }, v = new Vector3();
+interface Wish { x: number; z: number; mag: number; fresh: boolean; goal: boolean; gx: number; gz: number; then: (() => void) | null; stop: number; /** Seconds a finger has led while the boat sails home by itself. */ led: number }
 export const installBoat: InstallToy = (is) => {
-  const things: import('../../../play/interact.ts').Thing[] = [];
+  const things: import('../../../play/interact.ts').Thing[] = [], pilot = new Pilot((x, z) => room(x, z), (x, z) => beachAt(x, z, 5.5));
   const G = is.ground, H = is.heroes, wish: Record<Who, Wish> = { truck: blank(), unicorn: blank() };
   const seat: Record<Who, number> = { truck: -1, unicorn: -1 }, fly: Record<Who, number> = { truck: 0, unicorn: 0 }, from: Record<Who, Vector3> = { truck: new Vector3(), unicorn: new Vector3() };
   let speed = 0, blocked = 0, trail = 0, wake = 0, rides = 0, sailed = 0;
   // The heroes keep all their own ways; only while they sit in a boat do their wishes go to the boat.
+  const proto = Object.getOwnPropertyDescriptor(Character.prototype, 'going')!.get!;
   for (const w of WHO) {
     const h = H[w], steer = h.steer.bind(h), go = h.goTo.bind(h), halt = h.halt.bind(h), up = h.update.bind(h);
-    h.steer = (x, z, m) => { if (!aboard[w]) { steer(x, z, m); return; } const q = wish[w]; q.x = x; q.z = z; q.mag = m; q.fresh = true; q.goal = false; q.then = null; };
-    h.goTo = (x, z, o = {}) => { if (!aboard[w]) { go(x, z, o); return; } if (h.idle > 0.5) return; /* only a child's own tap, not the friend tagging along */ const q = wish[w]; q.goal = true; q.gx = x; q.gz = z; q.then = o.then ?? null; q.stop = o.stop ?? 0.4; };
+    h.steer = (x, z, m) => { if (!aboard[w]) { steer(x, z, m); return; } const q = wish[w]; if (pilot.on) { /* A finger that rests on the glass does not turn the boat round; one that leads does. */ q.led = m > 0.3 ? q.led + 1 / 60 : 0; if (q.led < 0.5) return; pilot.drop(); } q.led = 0; q.x = x; q.z = z; q.mag = m; q.fresh = true; q.goal = false; q.then = null; };
+    h.goTo = (x, z, o = {}) => { if (!aboard[w]) { go(x, z, o); return; } if (h.idle > 0.5 && !(o.then && is.folk.onErrand(w))) return; /* only a child's own tap, not the friend tagging along */ if (o.then && G.depth(x, z) < 0.5) { homeward(w, x, z); return; } pilot.drop(); const q = wish[w]; q.goal = true; q.gx = x; q.gz = z; q.then = o.then ?? null; q.stop = o.stop ?? 0.4; };
     h.halt = () => { halt(); wish[w].goal = false; };
+    // Under way in the boat is under way: an errand (folk.ask) lasts until the boat is there.
+    Object.defineProperty(h, 'going', { configurable: true, get: () => (aboard[w] ? wish[w].goal || pilot.on : proto.call(h)) });
     h.update = (dt) => { if (!aboard[w]) { up(dt); return; } h.carried = true; up(dt); h.carried = false; h.pusher.ghost = true; h.surface = 'wood'; h.depth = 0; h.air = false; };
   }
   const saved = is.save.get<unknown>('boats', null), boats = is.scenery.boats.map((b, i) => {
@@ -30,7 +37,7 @@ export const installBoat: InstallToy = (is) => {
   });
   /** How much free water there is round a point; above 0 a boat may be there. */
   function room(x: number, z: number): number {
-    let r = Math.min(G.depth(x, z) - 0.42, 45.5 - Math.abs(x), 33.5 - Math.abs(z)); for (let i = 0; i < G.decks.length; i++) { const d = G.decks[i]!; if (d.id !== 'pier' && d.id !== 'bridge') continue; const bx = d.id === 'bridge' ? 28.2 : d.bx, dx = bx - d.ax, t = clamp((x - d.ax) / dx, 0, 1); r = Math.min(r, Math.hypot(x - d.ax - dx * t, z - d.az) - d.half - 1.25); }
+    let r = Math.min(G.depth(x, z) - 0.42, 45.5 - Math.abs(x), 33.5 - Math.abs(z)); for (let i = 0; i < G.decks.length; i++) { const d = G.decks[i]!; if (!d.on || !BARS.has(d.id)) continue; const bx = d.id === 'bridge' ? 28.2 : d.bx, dx = bx - d.ax, dz = d.bz - d.az, t = clamp(((x - d.ax) * dx + (z - d.az) * dz) / (dx * dx + dz * dz || 1), 0, 1); r = Math.min(r, Math.hypot(x - d.ax - dx * t, z - d.az - dz * t) - d.half - 1.25); }
     for (let i = 0; i < G.colliders.length; i++) { const c = G.colliders[i]!; if (c.on) r = Math.min(r, Math.hypot(x - c.x, z - c.z) - c.r - 1.2); } return r;
   }
   function home(b: Body): void { const m = b as { hx: number; hz: number }; m.hx = b.x; m.hz = b.z; }
@@ -46,7 +53,8 @@ export const installBoat: InstallToy = (is) => {
     is.tasks.tween(0.75, (k) => { h.pos.set(x0 + (x - x0) * k, y0 + (y1 - y0) * k + Math.sin(k * Math.PI) * 1.9, z0 + (z - z0) * k); h.heading += turn(h.heading, to) * 0.2; h.rig.root.scale.setScalar(q0 + (1 - q0) * k); }, () => { h.rig.root.scale.setScalar(1); h.carried = false; h.pusher.ghost = false; h.put(x, z); h.jolt(0, 0, 2.4); is.sound.play('boop', { x, z, pitch: 0.8 }); is.fx.burst('dot', x, y1 + 0.15, z, { n: 8, color: 0xf8e4bb, size: 0.26, out: 2.2, up: 0.8, life: 0.5 }); if (then) then(); });
   };
   /** The nearest place to step out, dry or nearly; with a direction, only on that side. The place is in `spot`. */
-  const beach = (b: Body, r: number, dx = 0, dz = 0): boolean => {
+  const beachAt = (x: number, z: number, r: number): boolean => { at0.x = x; at0.z = z; return beach(at0, r); };
+  const beach = (b: { x: number; z: number }, r: number, dx = 0, dz = 0): boolean => {
     const way = dx || dz ? Math.atan2(dx, dz) : 0, wide = dx || dz ? 7 : 16;
     for (let d = 2; d < r; d += 0.5) for (let i = 0; i < wide; i++) {
       const a = way + ((i + 1) >> 1) * (wide === 7 ? 0.35 : 0.4) * (i % 2 ? 1 : -1), x = b.x + Math.sin(a) * d, z = b.z + Math.cos(a) * d; if (G.depth(x, z) > 0.3) continue;
@@ -54,8 +62,24 @@ export const installBoat: InstallToy = (is) => {
     }
     return false;
   };
-  /** Who gets out together: a lone child takes the friend along. */
-  const ashore = (w: Who, dx = 0, dz = 0): void => { const b = boats[seat[w]]; if (!b || !beach(b, 6.5, dx, dz)) return; const x = spot.x, z = spot.z, o = other(w); land(w, x, z); if (is.party.count === 1 && aboard[o]) { const l = Math.hypot(x - b.x, z - b.z) || 1; G.nearestOpen(x + ((x - b.x) / l) * 1.6 - ((z - b.z) / l) * 1.7, z + ((z - b.z) / l) * 1.6 + ((x - b.x) / l) * 1.7, 0.95, spot); is.tasks.after(0.2, ((sx, sz) => () => land(o, sx, sz))(spot.x, spot.z)); } };
+  /** They get out together, always: whoever stayed behind alone would have to find out how. */
+  const ashore = (w: Who, dx = 0, dz = 0): void => { const b = boats[seat[w]]; if (!b || !beach(b, 6.5, dx, dz)) return; const x = spot.x, z = spot.z, o = other(w); const both = seat[o] === seat[w]; land(w, x, z); if (both) { const l = Math.hypot(x - b.x, z - b.z) || 1; G.nearestOpen(x + ((x - b.x) / l) * 1.6 - ((z - b.z) / l) * 1.7, z + ((z - b.z) / l) * 1.6 + ((x - b.x) / l) * 1.7, 0.95, spot); is.tasks.after(0.2, ((sx, sz) => () => land(o, sx, sz))(spot.x, spot.z)); } };
+  /** They want to go to something on land: one press by either child, and the boat sails to the shore nearest to it and lets both out. */
+  const homeward = (w: Who, x: number, z: number): void => {
+    const b = boats[seat[w]]; if (!b) return;
+    // Seen at once, every time: a hop on the water and a splash at the bow.
+    b.vy += 1.5; is.ripples.poke(b.x, b.z, -0.08, 1.6); is.fx.burst('drop', b.x + Math.sin(b.yaw) * 1.8, 0.4, b.z + Math.cos(b.yaw) * 1.8, { n: 10, color: 0xffffff, size: 0.16, out: 2, up: 2.6, fall: 0.8, life: 0.7 }); is.sound.play('horn', { x: b.x, z: b.z, gain: 0.35, pitch: 1.3 });
+    if (pilot.on) return;
+    for (const v of WHO) Object.assign(wish[v], blank());
+    if (!pilot.lay(b.x, b.z, x, z)) allOut(w, x, z);
+  };
+  /** Everybody in this boat hops ashore, side by side, on the side where they want to go. */
+  const allOut = (w: Who, x: number, z: number): void => {
+    const b = boats[seat[w]], o = other(w); pilot.drop(); if (!b) return;
+    if (!beach(b, 6.5, x - b.x, z - b.z) && !beach(b, 9)) { G.nearestOpen(x, z, 0.95, spot); }
+    const sx = spot.x, sz = spot.z, l = Math.hypot(sx - b.x, sz - b.z) || 1, both = seat[o] === seat[w]; land(w, sx, sz, () => is.folk.drop(w));
+    if (both) { G.nearestOpen(sx - ((sz - b.z) / l) * 2.2, sz + ((sx - b.x) / l) * 2.2, 0.95, spot); is.tasks.after(0.15, ((ax, az) => () => land(o, ax, az))(spot.x, spot.z)); }
+  };
   boats.forEach((b, n) => {
     const t = is.interact.add({ id: 'ride' + n, x: b.x, y: 0.8, z: b.z, size: 2.2, reach: 5.2, rank: 1.3, acts: {} }), act = { icon: 'boat', can: (w: Who): boolean => !aboard[w] && Math.abs(b.y) < 2, run: (w: Who): void => { board(w, n); if (is.party.count === 1) is.tasks.after(0.35, () => join(other(w), n)); } }; t.acts.truck = act; t.acts.unicorn = act; things.push(t);
   });
@@ -78,12 +102,18 @@ export const installBoat: InstallToy = (is) => {
     const b = boats[n]!; let x = 0, z = 0, m = 0, c = 0, goal: Who | null = null;
     for (let i = 0; i < 2; i++) { const w = WHO[i]!, q = wish[w]; if (seat[w] !== n || fly[w] < 1) continue; if (q.fresh) { q.fresh = false; const l = Math.hypot(q.x, q.z) || 1; x += (q.x / l) * q.mag; z += (q.z / l) * q.mag; c++; } else if (q.goal) { const dx = q.gx - b.x, dz = q.gz - b.z, d = Math.hypot(dx, dz) || 1; goal = w; if (d < Math.max(1.2, q.stop)) { q.goal = false; const f = q.then; q.then = null; if (f) f(); continue; } x += dx / d; z += dz / d; c++; } }
     if (c) { m = Math.min(1, Math.hypot(x, z) / c); }
+    if (pilot.on) {
+      // Home by itself: from corner to corner, and out.
+      const p = pilot.next(b.x, b.z), w: Who = seat.truck === n ? 'truck' : 'unicorn'; pilot.t += dt; blocked = 0;
+      if (!p || pilot.t > 16) { allOut(w, pilot.to.x, pilot.to.z); return; }
+      const d = Math.hypot(p.x - b.x, p.z - b.z) || 1; x = (p.x - b.x) / d; z = (p.z - b.z) / d; c = 1; m = pilot.way.length > 1 || d > 2.5 ? 1 : 0.55;
+    }
     let dir = Math.atan2(x, z), free = 0; const here = room(b.x, b.z);
     if (m > 0.05) { // Bend round land, piers and rocks.
       for (let i = 0; i < 9; i++) { const o = ((i + 1) >> 1) * 0.3 * (i % 2 ? 1 : -1), a = dir + o, r = Math.min(room(b.x + Math.sin(a) * 1.4, b.z + Math.cos(a) * 1.4), room(b.x + Math.sin(a) * 2.6, b.z + Math.cos(a) * 2.6)); if (r > 0 || (here < 0.05 && r > here + 0.05)) { dir = a; free = Math.max(0.3, 1 - Math.abs(o) * 0.5); break; } }
       b.vyaw = 0; b.yaw += clamp(turn(b.yaw, dir), -2.1 * dt, 2.1 * dt);
     }
-    const want = m * free * 6.4 * clamp(Math.cos(turn(b.yaw, dir)) * 0.9 + 0.3, 0.1, 1); speed = damp(speed, m > 0.05 ? want : 0, m > 0.05 ? 1.6 : 1.1, dt);
+    const want = m * free * (pilot.on ? 8.6 : 6.4) * clamp(Math.cos(turn(b.yaw, dir)) * 0.9 + 0.3, 0.1, 1); speed = damp(speed, m > 0.05 ? want : 0, m > 0.05 ? 1.6 : 1.1, dt);
     const nx = b.x + Math.sin(b.yaw) * 1.1, nz = b.z + Math.cos(b.yaw) * 1.1; if (speed > 0.2 && room(nx, nz) < 0 && room(nx, nz) <= here) speed = damp(speed, 0, 9, dt);
     b.vx = damp(b.vx, Math.sin(b.yaw) * speed, 5, dt); b.vz = damp(b.vz, Math.cos(b.yaw) * speed, 5, dt); sailed += speed * dt;
     // Held against the land for a moment: that means "out here, please".
@@ -103,7 +133,7 @@ export const installBoat: InstallToy = (is) => {
       for (let i = 0; i < 2; i++) {
         const w = WHO[i]!, o = other(w); if (!aboard[w]) { near[w] = false; continue; } const b = boats[seat[w]]!; sit(w, b, dt); if (see) near[w] = fly[w] >= 1 && beach(b, 5.6);
         // The friend never stays behind: too far away, and it comes flying to the free seat.
-        if (!aboard[o] && !H[o].busy && (is.party.count === 1 ? see && fly[w] >= 1 : Math.hypot(H[o].pos.x - b.x, H[o].pos.z - b.z) > 15)) join(o, seat[w]);
+        if (!aboard[o] && !H[o].busy && (is.party.count === 1 ? see && fly[w] >= 1  : /* when they sail away: soon from a child that does nothing else, later from any, or the two would lose each other */ speed > 1.5 && !pilot.on && Math.hypot(H[o].pos.x - b.x, H[o].pos.z - b.z) > (H[o].idle > 1.5 && !is.folk.onErrand(o) ? 15 : 22))) join(o, seat[w]);
       }
     },
     state: () => ({ aboard: { ...aboard }, speed: +speed.toFixed(2), rides, rang, sailed: +sailed.toFixed(1), boats: boats.map((b) => ({ x: +b.x.toFixed(1), y: +b.y.toFixed(2), z: +b.z.toFixed(1) })) }),
@@ -111,4 +141,4 @@ export const installBoat: InstallToy = (is) => {
 };
 const q = { x: 0, y: 0, z: 0, w: 1 };
 function q4(b: Body): import('three').Quaternion { q.x = b.qx; q.y = b.qy; q.z = b.qz; q.w = b.qw; return q as unknown as import('three').Quaternion; }
-function blank(): Wish { return { x: 0, z: 0, mag: 0, fresh: false, goal: false, gx: 0, gz: 0, then: null, stop: 0.4 }; }
+function blank(): Wish { return { x: 0, z: 0, mag: 0, fresh: false, goal: false, gx: 0, gz: 0, then: null, stop: 0.4, led: 0 }; }

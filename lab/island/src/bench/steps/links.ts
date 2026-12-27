@@ -10,6 +10,7 @@ import { Builder, toyMat } from '../../render/toy.ts';
 import type { Bench } from '../bench.ts';
 import { tubeThrough, type P4 } from '../shapes.ts';
 import type { Finger, Half, Hint, Holdable, Shot, Step, StepDef, V3 } from '../types.ts';
+import { mostWork } from './effort.ts';
 
 const v = new Vector3(), w = new Vector3(), scr = { x: 0, y: 0 };
 /** Directions on the board: right, up, left, down. */
@@ -88,6 +89,9 @@ class PipeStep implements Step {
     const bent = pipe(o.color, [[-s, 0, 0, s * 0.42], [-s * 0.32, -s * 0.05, 0, s * 0.42], [-s * 0.05, -s * 0.32, 0, s * 0.42], [0, -s, 0, s * 0.42]], [[-1, 0], [0, -1]], s);
     // Little drops of glass in the pipes would cost too much: the water is one ribbon on top of all of them.
     const line: P4[] = [[px(way[0]![0]!) - size * 0.9, py(way[0]![1]!), s * 0.27, s * 0.27]];
+    // Not more quarter turns in all than small hands like to make.
+    const quota = mostWork(b) * b.halves - 1;
+    let extra = quota - way.length;
     way.forEach(([x, y], i) => {
       const from = i ? way[i - 1]! : [x! - 1, y!], to = i < way.length - 1 ? way[i + 1]! : [x! + 1, y!];
       const a = side(from[0]! - x!, from[1]! - y!), c = side(to[0]! - x!, to[1]! - y!), bend = (a + 2) % 4 !== c;
@@ -99,7 +103,8 @@ class PipeStep implements Step {
       mesh.castShadow = false;
       this.board.add(mesh);
       const saved = Number((b.store[o.id + ':t'] as number[] | undefined)?.[i]);
-      const wrong = bend ? 1 + b.rng.int(0, b.level > 2 ? 2 : 1) : 1;
+      let wrong = i < quota ? 1 : 0;
+      if (bend && extra > 0 && b.rng.next() < 0.5) { wrong++; extra--; }
       const turns = Number.isFinite(saved) ? saved : right - wrong;
       this.pieces.push({ mesh, at: mesh.position, bend, turns, right, angle: (turns * Math.PI) / 2, kick: new Spring(0, 180, 11), ok: false, half: 0 });
       line.push([px(x!), py(y!), s * 0.27, s * 0.27]);
@@ -195,7 +200,7 @@ class PipeStep implements Step {
       p.mesh.scale.setScalar(1 + k * 0.1);
     }
     const open = this.open(), all = open === this.pieces.length, to = all ? this.total : open + 0.45;
-    if (this.level < to) this.level = Math.min(to, this.level + dt * (all ? 5 : 3));
+    if (this.level < to) this.level = Math.min(to, this.level + dt * (all ? 8 : 4));
     this.wet();
     if (this.level >= this.total && !this.over) {
       this.over = true;

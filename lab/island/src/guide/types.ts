@@ -10,6 +10,11 @@ import type { Goal, Wish } from '../life/wishes.ts';
 /** A `done` for two children that also knows who has done its part already (steps.ts, each). */
 export type Each = (() => boolean) & { has: (who: Who) => boolean };
 
+/** Where a child has touched: `on` asks whether a ball in the world lies under the finger, (x, z) is the ground there. */
+export interface Touch { on(x: number, y: number, z: number, r: number): boolean; readonly x: number; readonly z: number }
+/** Another thing that serves as well as the one under the arrow: how it is done there. False: no longer, back to the arrow's own. */
+export type Choice = (out: Goal) => boolean;
+
 export interface StepSpec {
   /** Big picture: the thing it is about (a name from ui/icons.ts). */
   picture: string;
@@ -22,12 +27,25 @@ export interface StepSpec {
    * face, digAt, paintAt). Without a `then` it is enough to be there, and the button says hello. Asked for several times a second, so it may lead from one place to the next.
    */
   target: (who: Who, out: Goal) => void;
+  /**
+   * What else looks like the picture on the card: the crane itself and not only the pad before it, any drum, any part
+   * of the river. Asked when something is touched that is not under the arrow. True: it means this step. A Choice: this
+   * one then, and the arrow goes there too. Children press what the picture shows, not what we have chosen for them.
+   */
+  also?: (who: Who, at: Touch) => boolean | Choice;
   /** Id of a Thing or a Verb whose own act the button does instead of `out.then` (it can be held then). */
   button?: string;
   /** The way itself is what is done, in a machine: no button on the way, and a touch on the card drives on without hopping off. */
   drive?: boolean;
-  /** How near the button appears. 4 units when left out; less where the way itself is what is learnt. */
-  near?: number;
+  /** How near the button appears. 4 units when left out; less where the way itself is what is learnt; a function when it is not the same for both (whoever sits at the controls is there already: 99). */
+  near?: number | ((who: Who) => number | undefined);
+  /**
+   * The first place is only a means (fetch the cloud, fill the tank): once it is done, and `action` says another
+   * picture, the hero goes on to the second one without another touch. One touch on the thing is enough.
+   */
+  onward?: boolean;
+  /** It goes on by itself just now (the sled flies, the wheel turns): nothing points and nothing asks to be pressed, though a press still does something. */
+  rides?: () => boolean;
   /** Looked at five times a second. True already when the step begins: it is ticked and skipped. */
   done: () => boolean;
   /** Do it for them, in plain sight. Called when nothing has helped. */

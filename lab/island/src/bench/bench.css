@@ -9,25 +9,37 @@
 .bn-tick.said{background:#ffe6a0!important}
 .bn-tick.call{animation:bn-breathe 1.5s ease-in-out infinite}
 @keyframes bn-breathe{0%,100%{transform:none}50%{transform:scale(1.1)}}
-.bn-hand{position:absolute;left:0;top:0;width:66px;height:66px;margin:-8px 0 0 -26px;pointer-events:none;opacity:0;transition:opacity .3s;will-change:transform}
+.bn-hand{position:absolute;left:0;top:0;width:66px;height:66px;margin:-8px 0 0 -26px;pointer-events:none;opacity:0;transition:opacity .3s;will-change:transform;z-index:3}
 .bn-hand svg{width:100%;height:100%;filter:none}
 .bn-hand.on{opacity:1}
-.bn-sheet{position:absolute;inset:0;background:#fff3df;pointer-events:none;opacity:0}
+.bn-hand.truck path{stroke:#ffb020}
+.bn-hand.unicorn path{stroke:#ff6fb0}
+.bn-hand path{stroke-width:3.5}
+.bn-wait{position:absolute;width:64px;height:64px;padding:8px;border-radius:50%;background:#fffaf0;border:4px solid #ffb020;pointer-events:none;visibility:hidden;opacity:0;transform:scale(.6);transition:transform .35s ease-in-out,opacity .3s ease-in-out}
+.bn-wait.unicorn{border-color:#ff6fb0}
+.bn-wait.on{visibility:visible;opacity:1;transform:none}
+.bn-wait svg{width:100%;height:100%;display:block}
+.bn-wait i{position:absolute;bottom:-20px;left:12px;width:9px;height:9px;border-radius:50%;background:#fffaf0;box-shadow:0 0 0 2px rgba(74,64,96,.3);animation:bn-breathe 1.8s ease-in-out infinite}
+.bn-wait i+i{left:24px;animation-delay:.3s}
+.bn-wait i+i+i{left:36px;animation-delay:.6s}
+.bn-sheet{position:absolute;inset:0;z-index:4;background:#fff3df;pointer-events:none;opacity:0}
 .bn-also{visibility:hidden;opacity:0;top:calc(max(10px,env(safe-area-inset-top,0px)) + 92px)}
 .bn-also.right{left:auto;right:calc(max(12px,env(safe-area-inset-right,0px)));top:calc(max(10px,env(safe-area-inset-top,0px)))}
 .bn-also.on{visibility:visible;opacity:1;animation:bn-breathe 1.5s ease-in-out infinite}
 .bn-also.right svg{transform:scaleX(-1)}
 .bn button.bn-choice{background:none;box-shadow:none;border-radius:32px;transition:none}
 .bn button.bn-choice svg{width:min(70%,120px);height:auto}
-.bn-card{position:absolute;left:50%;top:calc(max(6px,env(safe-area-inset-top,0px)));height:58px;display:flex;align-items:center;gap:8px;padding:4px 20px 4px 5px;border-radius:29px;background:#fffaf0;box-shadow:0 5px 0 rgba(74,64,96,.12),0 10px 24px rgba(74,64,96,.22);white-space:nowrap;pointer-events:none;opacity:0;transform:translateX(-50%);transition:opacity .3s ease-in-out}
+.bn-bar{position:absolute;left:calc(max(12px,env(safe-area-inset-left,0px)) + 88px);right:max(12px,env(safe-area-inset-right,0px));top:max(6px,env(safe-area-inset-top,0px));height:58px;display:flex;justify-content:center;align-items:center;gap:14px;pointer-events:none}
+.bn-card{height:58px;flex:none;display:flex;align-items:center;gap:8px;padding:4px 20px 4px 5px;border-radius:29px;background:#fffaf0;box-shadow:0 5px 0 rgba(74,64,96,.12),0 10px 24px rgba(74,64,96,.22);white-space:nowrap;opacity:0;transition:opacity .3s ease-in-out}
 .bn-card.on{opacity:1}
 .bn-card.new{animation:bn-new .5s ease-in-out}
 .bn-card span{display:block;width:50px;height:50px;padding:5px;border-radius:50%;background:#d9eefa;box-shadow:0 0 0 3px #ffc94d}
 .bn-card svg{width:100%;height:100%;display:block}
 .bn-card em{font-style:normal;font-size:21px;line-height:1;padding-left:4px}
-@keyframes bn-new{0%{transform:translateX(-50%) scale(.86)}55%{transform:translateX(-50%) scale(1.06)}100%{transform:translateX(-50%)}}
-.bn-plan{position:absolute;left:50%;top:calc(max(6px,env(safe-area-inset-top,0px)) + 65px);transform:translateX(-50%);display:flex;gap:7px;pointer-events:none}
-.bn-plan i{display:block;width:24px;height:24px;padding:3px;border-radius:50%;background:rgba(255,250,240,.86);position:relative}
+@keyframes bn-new{0%{transform:scale(.86)}55%{transform:scale(1.06)}100%{transform:none}}
+/* On a paper strip of their own: straight on shelves and bunting nobody could tell them apart from the toys there. */
+.bn-plan{display:flex;gap:7px;flex:none;padding:6px 9px 6px 7px;border-radius:20px;background:rgba(255,250,240,.9);box-shadow:0 3px 8px rgba(74,64,96,.14)}
+.bn-plan i{display:block;width:24px;height:24px;padding:3px;border-radius:50%;position:relative}
 .bn-plan i svg{width:100%;height:100%;display:block}
 .bn-plan i.now{background:#fffaf0;box-shadow:0 0 0 3px #ffc94d}
 .bn-plan i.done>svg{opacity:.45}

@@ -42,6 +42,8 @@ export abstract class FreeStep implements Step {
   readonly end = 'tick' as const;
   readonly b: Bench;
   made = 0;
+  /** Which child has already left something of its own. */
+  protected readonly did = [false, false];
   protected readonly items: () => TraySpec[];
   protected readonly mine: (TrayItem | null)[] = [null, null];
   private wait = [0, 0];
@@ -62,12 +64,18 @@ export abstract class FreeStep implements Step {
   ready(): boolean {
     return this.made >= this.enough;
   }
+  idle(half: Half): boolean {
+    return !this.did[half];
+  }
+  touched(half: Half): void {
+    this.did[half] = true;
+  }
   abstract readonly enough: number;
-  abstract surface(f: { x: number; y: number }, out: Hit): boolean;
+  abstract surface(f: { x: number; y: number }, out: Hit, half: Half): boolean;
   abstract use(h: Hit, half: Half, strength: number, f: Finger | null): void;
   abstract middle(out: Vector3): Vector3;
   /** Where the hand shows and the friend works: another place each time. */
-  next(out: Vector3): Vector3 {
+  next(out: Vector3, _half: Half = 0): Vector3 {
     return this.middle(out);
   }
   protected choose(h: Half, it: TrayItem | null): void {
@@ -100,7 +108,7 @@ export abstract class FreeStep implements Step {
   }
   update(_dt: number): void {}
   hint(half: Half, out: Hint): boolean {
-    this.next(c);
+    this.next(c, half);
     this.b.toScreen(c, scr);
     out.motion = 'rub';
     out.x =
@@ -119,9 +127,9 @@ export abstract class FreeStep implements Step {
     this.wait[half]! += dt;
     if (this.wait[half]! < 0.35) return;
     this.wait[half] = 0;
-    this.next(c);
+    this.next(c, half);
     this.b.toScreen(c, scr);
-    if (this.surface(scr, hit)) this.use(hit, half, 1, null);
+    if (this.surface(scr, hit, half)) this.use(hit, half, 1, null);
   }
   abstract settle(): void;
 }
@@ -137,7 +145,9 @@ class Hold implements Holdable {
   down(f: Finger): void {
     this.lx = f.x;
     this.ly = f.y;
-    if (!this.item && this.s.surface(f, hit)) this.s.use(hit, f.half, 1.6, f);
+    if (this.item || !this.s.surface(f, hit, f.half)) return;
+    this.s.touched(f.half);
+    this.s.use(hit, f.half, 1.6, f);
   }
   move(f: Finger): void {
     if (this.item) {
@@ -155,13 +165,13 @@ class Hold implements Holdable {
     for (let i = 1; i <= n; i++) {
       pt.x = x0 + ((f.x - x0) * i) / n;
       pt.y = y0 + ((f.y - y0) * i) / n;
-      if (this.s.surface(pt, hit)) this.s.use(hit, f.half, 0.75, f);
+      if (this.s.surface(pt, hit, f.half)) this.s.use(hit, f.half, 0.75, f);
     }
     this.lx = f.x;
     this.ly = f.y;
   }
   stay(f: Finger, dt: number): void {
-    if (!this.item && f.still > 0.08 && this.s.surface(f, hit)) this.s.use(hit, f.half, dt * 5, f);
+    if (!this.item && f.still > 0.08 && this.s.surface(f, hit, f.half)) this.s.use(hit, f.half, dt * 5, f);
   }
 }
 const pt = { x: 0, y: 0 };
@@ -195,6 +205,8 @@ class PaintStep extends FreeStep {
   private color = [0xffffff, 0xffffff];
   private pat = ['', ''];
   private readonly rolled = new Map<string, string>();
+  /** Whose pattern is on a part: the other child's roller leaves it alone. */
+  private readonly whose = new Map<string, Half>();
   constructor(b: Bench, o: PaintOpts) {
     super(b, o.items);
     this.o = o;
@@ -236,8 +248,10 @@ class PaintStep extends FreeStep {
     const pat = this.pat[half]!;
     if (pat) {
       const key = h.part;
-      if (this.o.target.pattern && this.rolled.get(key) !== pat) {
+      const other = b.players === 2 && (this.whose.get(key) ?? half) !== half;
+      if (this.o.target.pattern && !other && this.rolled.get(key) !== pat) {
         this.rolled.set(key, pat);
+        this.whose.set(key, half);
         this.o.target.pattern(key, pat);
         b.sfx('squish', 1, 1.1);
         b.fx.star(h.pos, { n: 6, size: 0.05, out: 0.9, up: 0.6 });
@@ -304,6 +318,7 @@ export interface Print {
   u: number;
   v: number;
   part: string;
+  /** Which child pressed it, when there are two. */ by?: Half;
 }
 export interface StampOpts {
   id: string;
@@ -382,13 +397,16 @@ class StampStep extends FreeStep {
       return;
     this.since[half] = 0;
     this.far[half]!.copy(h.pos);
-    if (this.prints.length >= (this.o.max ?? 28)) this.prints.shift();
+    const max = this.o.max ?? 28;
+    if (b.players === 1) { if (this.prints.length >= max) this.prints.shift(); }
+    else if (this.prints.filter((p) => p.by === half).length >= max / 2) this.prints.splice(this.prints.findIndex((p) => p.by === half), 1); // only one's own oldest print makes room
     this.prints.push({
       shape: this.shape[half]!,
       hue: this.hue[half]!,
       u: Math.round(h.u * 1000) / 1000,
       v: Math.round(h.v * 1000) / 1000,
       part: h.part,
+      ...(b.players === 2 ? { by: half } : {}),
     });
     b.store[this.o.id] = this.prints;
     this.made++;

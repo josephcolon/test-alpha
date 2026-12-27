@@ -60,6 +60,8 @@ export class FitStep implements Step, Holdable {
   private readonly held = new Map<Finger, TrayItem>();
   private wait = [0, 0];
   private count = 0;
+  /** Where both children may put the same kind of thing: whose is there now. */
+  private readonly whose = new Map<string, Half>();
   constructor(b: Bench, o: FitOpts) {
     this.b = b;
     this.o = o;
@@ -84,12 +86,18 @@ export class FitStep implements Step, Holdable {
     const c = Math.cos(this.o.shot.yaw),
       d = -Math.sin(this.o.shot.yaw),
       at = this.o.shot.at;
-    if (this.b.players === 2 && this.places.length > 1)
-      for (const p of this.places)
-        if (p.half === undefined) {
+    if (this.b.players === 2 && this.places.length > 1) {
+      // As many for the one as for the other, from the left and from the right; an odd one lies with whoever is nearer.
+      const row = this.places
+        .filter((p) => p.half === undefined)
+        .map((p) => {
           this.where(p, p0);
-          p.half = (p0.x - at[0]) * c + (p0.z - at[2]) * d > 0 ? 1 : 0;
-        }
+          return { p, x: (p0.x - at[0]) * c + (p0.z - at[2]) * d };
+        })
+        .sort((q, r) => q.x - r.x);
+      const n = Math.floor(row.length / 2);
+      row.forEach(({ p, x }, i) => (p.half = i < n ? 0 : i >= row.length - n ? 1 : x > 0 ? 1 : 0));
+    }
     this.b.tray.show(this.o.items(), !this.o.once);
     this.o.enter?.(false);
     for (const [pl, h] of Object.entries(this.chosen)) {
@@ -149,10 +157,10 @@ export class FitStep implements Step, Holdable {
       this.b.sfx('pick');
       return this;
     }
-    const p = this.near(f.x, f.y, null, 130);
+    const p = this.near(f.x, f.y, null, 130, f.half);
     if (!p) return null;
     const next = this.nextItem(f.half, p);
-    if (!next) return null;
+    if (!next || this.theirs(p, next.id, f.half)) return null;
     this.b.sfx('pick');
     this.send(next, p);
     return tapOnly;
@@ -169,12 +177,18 @@ export class FitStep implements Step, Holdable {
     if (p) this.send(it, p);
     else it.wobble = 1;
   }
+  /** What the other child put there stays there, whatever this one touches. */
+  private theirs(p: PlaceSpec, item: string | null, half: Half): boolean {
+    if (this.b.players === 1 || this.o.once) return false;
+    if (p.half !== undefined) return p.half !== half && this.filled(p);
+    return item !== null && (this.whose.get(p.id + ' ' + groupOf(item)) ?? half) !== half;
+  }
   private near(x: number, y: number, item: string | null, reach: number, half?: Half): PlaceSpec | null {
     let best: PlaceSpec | null = null,
       d = reach;
     for (const p of this.places) {
       if (item && p.takes && !p.takes(item)) continue;
-      if (this.o.once && this.filled(p)) continue;
+      if ((this.o.once && this.filled(p)) || (half !== undefined && this.theirs(p, item, half))) continue;
       if (
         half !== undefined &&
         this.b.players === 2 &&
@@ -199,17 +213,17 @@ export class FitStep implements Step, Holdable {
         return true;
     return false;
   }
-  /** Where a tapped thing goes: an empty place on this side, then any empty place, then the places in turn. */
+  /** Where a tapped thing goes: an empty place on this side, then one's own places in turn: what lies on the friend's side is the friend's. */
   private target(it: TrayItem, half: Half): PlaceSpec | null {
     const fits = (p: PlaceSpec): boolean => !p.takes || p.takes(it.id);
     let any: PlaceSpec | null = null;
     for (const p of this.places)
       if (fits(p) && !this.filled(p)) {
         if ((p.half ?? half) === half || this.b.players === 1) return p;
-        any ??= p;
+        any ??= p; // only where each thing exists once
       }
     if (this.o.once) return any;
-    const mine = this.places.filter((p) => fits(p) && (this.b.players === 1 || (p.half ?? half) === half));
+    const mine = this.places.filter((p) => fits(p) && (this.b.players === 1 || (p.half ?? half) === half) && !this.theirs(p, it.id, half));
     if (!mine.length) return any;
     const last = this.lastPlace[half];
     const same =
@@ -228,6 +242,23 @@ export class FitStep implements Step, Holdable {
       if (now?.[groupOf(it.id)] === it.id) after = true;
     }
     return first;
+  }
+  /** Two children, one thing in the middle: the other one's cloth is on it, but this one's colour is not. */
+  private missing(half: Half, p: PlaceSpec): TrayItem | null {
+    if (this.b.players === 1 || this.o.once || p.half !== undefined) return null;
+    const now = this.chosen[p.id];
+    for (const it of this.b.tray.items) if (it.half === half && !now?.[groupOf(it.id)] && (!p.takes || p.takes(it.id))) return it;
+    return null;
+  }
+  idle(half: Half): boolean {
+    let open = false;
+    for (const p of this.places) {
+      if ((p.half ?? half) !== half) continue;
+      if (!this.filled(p)) open ||= !!this.nextItem(half, p);
+      else if (p.half !== undefined) return false; // something of its own is there
+      else open ||= !!this.missing(half, p);
+    }
+    return open;
   }
   /** The thing flies to its place in a soft arc, lands with weight, and is there. */
   send(it: TrayItem, p: PlaceSpec): void {
@@ -254,6 +285,7 @@ export class FitStep implements Step, Holdable {
       s1 = Math.max(0.001, this.o.arrive ?? 1);
     b.scene.add(fly);
     this.flying++;
+    if (b.players === 2 && p.half === undefined) this.whose.set(p.id + ' ' + groupOf(it.id), it.half);
     this.coming.set(p.id, (this.coming.get(p.id) ?? 0) + 1);
     it.pop = this.o.once ? it.pop : -0.15;
     const st = this.o.stand ?? [0, 0, 0],
@@ -309,8 +341,8 @@ export class FitStep implements Step, Holdable {
     if (this.flying) return false;
     const strict = this.b.players === 2 && this.openOn(half, null); // own places first; when they are full, lend a hand on the other side
     for (const p of this.places) {
-      if (this.filled(p) || (strict && (p.half ?? half) !== half)) continue;
-      const it = this.nextItem(half, p);
+      if (strict && (p.half ?? half) !== half) continue;
+      const it = this.filled(p) ? this.missing(half, p) : this.nextItem(half, p);
       if (!it) continue;
       this.where(p, p0);
       this.b.toScreen(p0, scr);

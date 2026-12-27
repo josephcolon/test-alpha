@@ -68,6 +68,11 @@ export const installAdventures: InstallToy = (is) => {
       o.then = (v) => { t?.acts[v]?.run(v); };
     },
     help: (w) => { is.interact.things.find((k) => k.id === 'ride' + mine)?.acts[w]?.run(w); },
+    // One sits in it: the other one comes along, and nobody swims after the boat.
+    end: () => {
+      if (!aboard.truck && !aboard.unicorn) return;
+      for (const w of WHO) { const act = is.interact.things.find((k) => k.id === 'ride' + mine)?.acts[w]; if (!aboard[w] && !is.heroes[w].busy && act && (!act.can || act.can(w))) act.run(w); }
+    },
   });
   const buoy = (i: number): ReturnType<typeof is.physics.find> => is.physics.find('buoy' + i);
   /** The bell that is nearest to the boat, and never the same twice while there is another one. */
@@ -84,6 +89,8 @@ export const installAdventures: InstallToy = (is) => {
     picture: 'bell', action: 'bell', caption: 'ring the bell', near: 4.6, aboard: true,
     begin: nextBell,
     can: () => aboard.truck || aboard.unicorn,
+    // They all have a bell: whichever one the child sees.
+    also: (_w, at) => { for (let i = 0; i < 7; i++) { const b = buoy(i); if (b && at.on(b.x, b.y + 0.6, b.z, 1.3)) { bell = i; return true; } } return false; },
     done: () => rung,
     target: (_w, o) => {
       const b = buoy(bell);
@@ -99,20 +106,47 @@ export const installAdventures: InstallToy = (is) => {
     begin: () => { sang = false; },
     done: () => sang,
     target: (_w, o) => {
-      folk.to(o, WX, WZ, 5, 2.4);
-      folk.face(o, WX, WZ);
+      // Where it is just now: it swims a slow round.
+      const at = is.interact.things.find((k) => k.id === 'whale'), x = at?.x ?? WX, z = at?.z ?? WZ;
+      folk.to(o, x, z, 5, 2.4);
+      folk.face(o, x, z);
       o.then = (v) => is.interact.onHello(v);
     },
     help: (w) => is.interact.onHello(w),
   });
+  /** Back to the land, both with one press by either: nobody has to find out how a boat is left. */
+  const back = (): StepSpec => {
+    const bring = (): void => { for (const v of WHO) if (aboard[v]) { is.heroes[v].idle = 0; is.heroes[v].goTo(p.x, p.z, { then: () => {} }); return; } };
+    const p: { x: number; z: number } = { x: PLACES.pierLand.x, z: PLACES.pierLand.z };
+    return {
+      picture: 'shore', action: 'shore', caption: 'back to shore', aboard: true, /* From the land one press calls the boat, wherever one stands. */ near: (w) => (aboard[w] ? 0.1 : 99),
+      can: () => aboard.truck || aboard.unicorn,
+      begin: () => {
+        // The pier, or the jetty of the ferry: whichever is nearer.
+        const b = boats[mine]!.body, d = is.def.dock, near = Math.hypot(b.x - d.x, b.z - d.z) < Math.hypot(b.x - PLACES.pierLand.x, b.z - PLACES.pierLand.z);
+        p.x = near ? d.x : PLACES.pierLand.x;
+        p.z = near ? d.z : PLACES.pierLand.z;
+      },
+      done: () => !WHO.some((w) => aboard[w] || is.heroes[w].carried),
+      target: (w, o) => { folk.to(o, p.x, p.z, 2, 1.6); /* Aboard the boat itself hears it; from the land one calls it. */ o.then = folk.sign('shore', bring); },
+      help: bring,
+    };
+  };
   /** The whale's thanks: a rainbow of drops, seen from the boat and from the shore. */
   const fountain = (): void => { for (let i = 0; i < 6; i++) is.tasks.after(0.6 + i * 0.35, () => is.fx.burst('drop', WX, 2.2, WZ, { n: 14, color: [0xffffff, 0xcdf3fa, 0xffc3da, 0xffe59a, 0xc9f0c0], size: 0.2, out: 2.4, up: 6, fall: 0.8, life: 1.5 })); };
-  A.add({ id: 'boat', order: 1, suits: 'truck', steps: [step.workshop(BOAT.door, BOAT.project, BOAT), getIn(() => 0), ringBell(), callWhale()], payoff: fountain });
+  const thanked = (): StepSpec => { const s = callWhale(); return { ...s, end: () => { if (sang) fountain(); } }; };
+  A.add({ id: 'boat', order: 1, suits: 'truck', steps: [step.workshop(BOAT.door, BOAT.project, BOAT), getIn(() => 0), ringBell(), thanked(), back()] });
 
   // ---- Shells that sing, and a jewel to show ----
   const heard = [false, false, false, false, false];
   let from = 0, turn = 1;
   is.events.on('shell', (e) => { heard[e.i] = true; });
+  const toShell = (o: Goal, i: number): void => {
+    const [x, z] = SHELLS[i]!;
+    folk.to(o, x, z, 1.4, 1.2);
+    folk.face(o, x, z);
+    o.then = (v) => { is.interact.things.find((t) => Math.hypot(t.x - x, t.z - z) < 0.5)?.acts[v]?.run(v); };
+  };
   const shells = (): StepSpec => ({
     picture: 'song', action: 'song', caption: 'ring the shells', near: 2.2,
     begin: () => {
@@ -127,10 +161,10 @@ export const installAdventures: InstallToy = (is) => {
     target: (_w, o) => {
       let i = from;
       for (let k = 0; k < 4 && heard[i]; k++) i += turn;
-      const [x, z] = SHELLS[i]!;
-      folk.to(o, x, z, 1.4, 1.2);
-      o.then = (v) => { is.interact.things.find((t) => Math.hypot(t.x - x, t.z - z) < 0.5)?.acts[v]?.run(v); };
+      toShell(o, i);
     },
+    // In any order: the one that was touched, as long as it has not sung yet.
+    also: (_w, at) => { for (let i = 0; i < 5; i++) { const [x, z] = SHELLS[i]!; if (!heard[i] && at.on(x, is.ground.height(x, z) + 0.6, z, 1)) return (o) => { toShell(o, i); return !heard[i]; }; } return false; },
     help: (w) => { for (let i = 0; i < 5; i++) if (!heard[i]) { const [x, z] = SHELLS[i]!; is.interact.things.find((t) => Math.hypot(t.x - x, t.z - z) < 0.5)?.acts[w]?.run(w); return; } },
   });
   A.add({
@@ -171,14 +205,16 @@ export const installAdventures: InstallToy = (is) => {
   });
 
   // ---- The ducklings: find them, dig, call ----
-  const wish = step.wish('ducks'), near = (w: Who): boolean => Math.hypot(is.heroes[w].pos.x - ducks.x, is.heroes[w].pos.z - ducks.z) < 6.5;
+  const wish = step.wish('ducks');
+  let found = false;
+  const hello = (w: Who): void => { is.interact.onHello(w); is.heroes[w].jolt(0.6); ducks.call(); found = true; };
   const channel = (w: Who, o: Goal): void => wish.target(w, o);
   A.add({
     id: 'ducks', order: 3,
     steps: [
-      { picture: 'ducklings', action: 'hello', caption: 'find the ducklings', /* In a later round they have long gone to sea. */ can: wish.can!, wish: wish.wish!, done: () => near('truck') || near('unicorn') || ducks.open || !wish.wish!(), target: (_w, o) => { folk.to(o, POND.x + 2, POND.z - 3.6, 1.4, 1); folk.face(o, POND.x, POND.z); } },
+      { picture: 'ducklings', action: 'hello', caption: 'find the ducklings', /* In a later round they have long gone to sea. */ can: wish.can!, wish: wish.wish!, begin: () => { found = false; }, done: () => found || ducks.open || !wish.wish!(), help: hello, target: (_w, o) => { folk.to(o, POND.x + 2, POND.z - 3.6, 1.4, 1); folk.face(o, POND.x, POND.z); o.then = folk.sign('hello', hello); } },
       { picture: 'water', action: '', caption: 'make a river', can: wish.can!, wish: wish.wish!, done: () => ducks.open || !wish.wish!(), target: channel, help: wish.help! },
-      { picture: 'ducklings', action: 'hello', caption: 'call the ducklings', can: wish.can!, wish: wish.wish!, done: wish.done, target: channel, help: (w) => { is.interact.onHello(w); ducks.called = 6; } },
+      { picture: 'ducklings', action: 'hello', caption: 'call the ducklings', can: wish.can!, wish: wish.wish!, done: wish.done, target: (w, o) => { channel(w, o); o.then = folk.sign('hello', hello); }, help: hello },
     ],
   });
 
@@ -218,9 +254,9 @@ export const installAdventures: InstallToy = (is) => {
   A.add({ id: 'dance', order: 8, friend: () => folk.by('cat'), when: grown('dance'), steps: [step.wish('dance', { picture: 'face:cat' }), step.wish('nosegay', { picture: 'face:hedgehog' }), step.wish('song', { picture: 'face:mouse' })] });
 
   // ---- For ever ----
-  A.endless('voyage', () => (is.day.night > 0.6 ? null : { id: 'voyage', steps: [getIn(boat), ringBell(), ringBell()] }));
+  A.endless('voyage', () => (is.day.night > 0.6 ? null : { id: 'voyage', steps: [getIn(boat), ringBell(), ringBell(), back()] }));
   A.endless('shells', () => { const f = idleFriend(is) ?? hog(); return { id: 'shells', friend: () => f, steps: [shells(), hopWith(is, f)] }; });
-  A.endless('whale', () => ({ id: 'whale', steps: [getIn(() => 0), callWhale()], payoff: fountain }));
+  A.endless('whale', () => ({ id: 'whale', steps: [getIn(() => 0), thanked(), back()] }));
   // A ride across the isle: to the stage once it stands, else to the beach or up the hill.
   let rides = 0;
   A.endless('ride', () => {

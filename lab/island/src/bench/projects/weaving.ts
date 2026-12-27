@@ -89,6 +89,7 @@ function build(b: Bench): Project {
   b.table.add(stage);
   const wide: Shot = { at: [0, TOP + 0.75, 0], yaw: 0, pitch: 0.16, w: 3.1, h: 1.75 };
   let thing: Thing = 'cape', base: Own = sampleOwn('felt'), own = base, yarn = 0xfff3d8;
+  let first: number | null = null;
   const id = 'w' + b.seed, warpHue = b.varyHues('warp', HUES, 1)[0]!;
 
   // ---- What shall it be? ----
@@ -97,12 +98,18 @@ function build(b: Bench): Project {
   const plain = sampleOwn('felt', 0xfff8ea, 0xf6e6cc, 0xefd9b8);
   steps.push(pick(b, {
     id: 'thing', icon: 'bn:woven', shot: wide, on: stage, at: [0, 0.7, 0], r: 0.6, arrive: 0.6, sound: 'cloth',
-    items: () => b.vary('thing', THINGS, 3).map((t) => model(t, 0.85, [0, t === 'rug' ? 0.1 : 0.75, 0], (k) => thingModel(k, t, sampleOwn('felt', t === 'cape' ? PAL.pink : t === 'flag' ? PAL.sky : PAL.mint)), t === 'rug' ? { turn: [0.9, -0.3, 0] } : {})),
+    // Two children: one says what it will be, the other brings the first colour.
+    items: () => [...b.vary('thing', THINGS, 3).map((t) => model(t, 0.85, [0, t === 'rug' ? 0.1 : 0.75, 0], (k) => thingModel(k, t, sampleOwn('felt', t === 'cape' ? PAL.pink : t === 'flag' ? PAL.sky : PAL.mint)), { ...(t === 'rug' ? { turn: [0.9, -0.3, 0] as const } : {}), ...(two ? { half: 0 as const } : {}) })), ...(two ? b.varyHues('firsthue', HUES, 3).map((h) => ballItem(h, 1)) : [])],
     enter: () => { stage.add(form); },
     show: (i, now) => {
-      thing = i as Thing;
+      if (i.startsWith('hue:')) {
+        const h = i.slice(4), to = has('dye') ? 1 : 2, was = weaveHues.indexOf(h);
+        if (was >= 0) weaveHues[was] = weaveHues[to]!;
+        weaveHues[to] = h;
+        first = hexOf(h);
+      } else thing = i as Thing;
       const k = new Builder();
-      thingModel(k, thing, plain);
+      thingModel(k, thing, first === null ? plain : sampleOwn('felt', first, 0xf6e6cc, 0xefd9b8));
       swap(form, k.build().geometry);
       if (!now) b.tween(0.4, (q) => form.scale.setScalar(0.7 + 0.3 * easeInOut(q) + Math.sin(q * Math.PI) * 0.12));
     },

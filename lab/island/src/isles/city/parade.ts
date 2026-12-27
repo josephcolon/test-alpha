@@ -6,7 +6,7 @@
  */
 import { Mesh, PlaneGeometry } from 'three';
 import { damp, turn } from '../../core/math.ts';
-import { WHO, type Who } from '../../core/types.ts';
+import { WHO, other, type Who } from '../../core/types.ts';
 import type { Friend } from '../../life/friends.ts';
 import { PAL } from '../../render/palette.ts';
 import { Builder, toyMat, type V3 } from '../../render/toy.ts';
@@ -40,6 +40,8 @@ export class Parade implements Part {
   private fh = 0;
   private plot = 0;
   private readonly y: number;
+  /** A story is about it: then it does not end by itself (ways.ts, lead). */
+  led = false;
 
   constructor(city: City) {
     this.city = city;
@@ -107,6 +109,14 @@ export class Parade implements Part {
     is.events.emit('city:parade', { on: false, walked: this.walked });
   }
 
+  /** The other hero goes first now, and the line turns after it. */
+  private pass(to: Who): void {
+    const h = this.city.is.heroes[to];
+    this.who = to;
+    this.head = 0;
+    for (let i = 0; i < TRAIL; i++) { this.px[i] = h.pos.x - h.fx * i * STEP; this.pz[i] = h.pos.z - h.fz * i * STEP; }
+  }
+
   private confetti(n: number): void {
     const { is } = this.city, h = is.heroes[this.who ?? is.party.lead].pos;
     for (let i = 0; i < n; i++) is.tasks.after(i * 0.22, () => is.fx.burst('petal', h.x + is.rng.range(-2.5, 2.5), h.y + 3.4, h.z + is.rng.range(-2, 2), { n: 10, color: [PAL.pink, PAL.sun, PAL.sky, PAL.mint, PAL.coral], size: 0.2, out: 2.4, up: 2.2, fall: 0.2, life: 2 }));
@@ -121,9 +131,12 @@ export class Parade implements Part {
   private readonly spot = { x: 0, z: 0, h: 0 };
 
   update(dt: number): void {
-    const { is, band } = this.city, w = this.who;
-    if (!w) return;
-    const h = is.heroes[w], d = Math.hypot(h.pos.x - this.px[this.head]!, h.pos.z - this.pz[this.head]!);
+    const { is, band } = this.city;
+    if (!this.who) return;
+    // Two children: it follows the one who walks.
+    const mate = other(this.who);
+    if (is.party.count === 2 && is.heroes[this.who].idle > 1.5 && is.heroes[this.who].speed < 0.5 && is.heroes[mate].speed > 1.5 && !this.city.posts.at[mate]) this.pass(mate);
+    const w = this.who, h = is.heroes[w], d = Math.hypot(h.pos.x - this.px[this.head]!, h.pos.z - this.pz[this.head]!);
     this.t += dt;
     if (d > STEP) {
       // A jump (off the tram, out of the bubble) begins the line anew.
@@ -150,7 +163,7 @@ export class Parade implements Part {
       if (moving) f.hop(1);
     }
     // Long enough, or the leader does something else: it ends by itself, merrily.
-    if (this.t > 110 || (this.t > 12 && h.idle > 9) || this.city.posts.at[w]) this.stop();
+    if (!this.led && (this.t > 110 || (this.t > 12 && h.idle > 9) || this.city.posts.at[w])) this.stop();
   }
 
   draw(): void {

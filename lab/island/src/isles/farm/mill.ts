@@ -63,6 +63,7 @@ export class Mills {
     is.scene.add(this.sails);
     this.water = this.hopper('watermill', W.x + 4.6, W.z + 0.2, { x: W.x + 3.4, z: W.z + 3.4 });
     this.wind = this.hopper('windmill', M.x - 3.4, M.z + 2.4, { x: M.x - 1.6, z: M.z + 4.6 });
+    this.hoppers.count = 2;
     is.scene.add(this.hoppers);
     this.blowing();
     this.cooking();
