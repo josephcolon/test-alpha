@@ -18,7 +18,7 @@ export const MIX: Record<number, number> = { 1: 0xff6b6b, 2: 0xffd23a, 4: 0x4fb4
 /** Red, yellow and blue lie in a triangle round one point. */
 const PUDDLES = [{ bit: 1, x: -1.2, z: 0.65 }, { bit: 2, x: 1.25, z: 0.7 }, { bit: 4, x: 0, z: -0.85 }] as const;
 const tint = new Color();
-const R = 1.05, FAR = 85, LOOKS: readonly PatternId[] = ['plain', 'dots', 'stripes', 'stars', 'checks', 'waves'], WASH = 40;
+const R = 1.05, FAR = 60, LOOKS: readonly PatternId[] = ['plain', 'dots', 'stripes', 'stars', 'checks', 'waves'], WASH = 40;
 /** Three puddles round `at`, and the brush, the magic and the wheel tracks that carry their colour. */
 export const installBrush = (at: Spot): InstallToy => (is) => {
   const puddles = PUDDLES.map((p) => ({ bit: p.bit, x: at.x + p.x, z: at.z + p.z }));
@@ -71,27 +71,33 @@ export const installBrush = (at: Spot): InstallToy => (is) => {
   };
   // Colour that fell on the sea bed goes away again after a while.
   const wx = new Float32Array(WASH), wz = new Float32Array(WASH), wt = new Float32Array(WASH); let wi = 0;
-  // The unicorn's own rainbow behind her: a queue of light dabs, each washed away in four goes.
+  // What tyres and hooves leave behind, her own rainbow and paint alike: a queue of dabs, each washed away in
+  // four goes. Paint stays longer, but not for ever: broad smears over every path would hide the arrows that lie there.
   const QUEUE = 420, STAY = 22, GOES = 4;
   const rx = new Float32Array(QUEUE), rz = new Float32Array(QUEUE), born = new Float32Array(QUEUE), goes = new Uint8Array(QUEUE);
   let head = 0, tail = 0, far = 0;
+  const steps = { truck: 0, unicorn: 0 };
+  const remember = (x: number, z: number, longer = 0): void => {
+    if (head - tail >= QUEUE) return;
+    const n = head++ % QUEUE;
+    rx[n] = x;
+    rz[n] = z;
+    born[n] = is.time + longer;
+    goes[n] = 0;
+  };
   const rainbow = (x: number, z: number): void => {
     far += 0.3;
     // Colour that somebody put there on purpose stays as it is.
     if (far < 0.55 || is.dye.amount(x + H.unicorn.fx * 1.7, z + H.unicorn.fz * 1.7) > 0.3 || head - tail >= QUEUE) return;
     far = 0;
-    const n = head++ % QUEUE;
-    rx[n] = x;
-    rz[n] = z;
-    born[n] = is.time;
-    goes[n] = 0;
+    remember(x, z);
     is.dye.dab(x, z, 0.8, DYES[((is.time * 0.7) | 0) % 6]!.hex, 0.3);
   };
   const fade = (): void => {
     for (let k = tail; k < head; k++) {
       const n = k % QUEUE, age = is.time - born[n]! - STAY;
       if (age < 0) break;
-      if (goes[n]! < GOES && age > goes[n]! * 0.8) { goes[n] = goes[n]! + 1; is.dye.wash(rx[n]!, rz[n]!, 1.25, 0.6); }
+      if (goes[n]! < GOES && age > goes[n]! * 0.8) { goes[n] = goes[n]! + 1; is.dye.wash(rx[n]!, rz[n]!, 1.35, 0.6); }
       if (goes[n] === GOES && k === tail) tail++;
     }
   };
@@ -103,19 +109,22 @@ export const installBrush = (at: Spot): InstallToy => (is) => {
         d.visible = i.left > 0; if (d.visible) { const s = (0.75 + 0.35 * Math.min(1, i.left / 25)) * (1 + Math.sin(pulse[w] * 14) * pulse[w] * 0.35), top = w === 'truck' ? 3.15 : 3.75; d.position.set(h.pos.x - h.fx * 0.2, h.pos.y + (aboard[w] ? top * 0.76 : top) + Math.sin(is.time * 2.6 + k) * 0.09, h.pos.z - h.fz * 0.2); d.scale.setScalar(s); d.rotation.y = is.time * 1.2; }
         if (aboard[w]) { if (i.left > 0) i.left = Math.max(0, i.left - dt * 0.8); continue; }
         if (h.carried) continue;
-        let at = -1; for (let n = 0; n < 3; n++) if (!h.air && Math.hypot(h.pos.x - puddles[n]!.x, h.pos.z - puddles[n]!.z) < R + 0.35) at = n; if (at >= 0 && at !== inside[w]) step(w, at); inside[w] = at;
+        // The friend who only comes along walks through it without dipping in: nobody meant to paint, and its tracks would cover every path.
+        const dips = !(is.party.count === 1 && is.adventures.guiding && !is.party.steered(w));
+        let at = -1; for (let n = 0; n < 3; n++) if (!h.air && Math.hypot(h.pos.x - puddles[n]!.x, h.pos.z - puddles[n]!.z) < R + 0.35) at = n; if (at >= 0 && at !== inside[w] && dips) step(w, at); inside[w] = at;
         const v = Math.abs(h.speed) * dt; if (i.left > 0) { i.left -= v; if (i.left <= 0) is.events.emit('ink', { who: w, hex: 0, mixed: false }); }
         // In water the colour comes off in rings.
         if (h.wading && i.left > 0) { wet[w] += dt; if (wet[w] > 0.17) { wet[w] = 0; const s = is.physics.water(h.pos.x, h.pos.z) + 0.07, ox = is.rng.range(-0.9, 0.9), oz = is.rng.range(-0.9, 0.9); i.left -= 4; is.fx.burst('ring', h.pos.x + ox, s, h.pos.z + oz, { n: 1, size: is.rng.range(1, 1.9), life: 2.6, color: i.hex }); is.fx.burst('drop', h.pos.x, s, h.pos.z, { n: 2, color: i.hex, size: 0.13, out: 1.4, up: 2.2, fall: 0.8, life: 0.6 }); is.ripples.poke(h.pos.x + ox, h.pos.z + oz, 0.05, 1); if (wt[wi] === 0) { is.dye.dab(h.pos.x + ox, h.pos.z + oz, 1.3, i.hex, 0.4); wx[wi] = h.pos.x + ox; wz[wi] = h.pos.z + oz; wt[wi] = 7; } wi = (wi + 1) % WASH; } }
         if (h.air || Math.abs(h.speed) < 0.5) continue; gone[w] += v; if (gone[w] < 0.3) continue; gone[w] = 0;
         if (h.surface !== 'wood' && h.depth < 0.05 && at < 0) {
           if (w === 'unicorn') {
-            // Her own rainbow is a light one, only where a child leads her, and it is gone after a while. Paint from a puddle stays.
+            // Her own rainbow is a light one, only where a child leads her, and it is gone after a while. Paint from a puddle stays longer.
             if (i.left > 0) is.dye.dab(h.pos.x - h.fx * 0.7, h.pos.z - h.fz * 0.7, 0.85, i.hex, 0.62);
             else if (h.idle < 1.5) rainbow(h.pos.x - h.fx * 0.7, h.pos.z - h.fz * 0.7);
           }
-          else if (i.left > 0) for (let e = -1; e <= 1; e += 2) is.dye.dab(h.pos.x - h.fx * 0.9 + h.fz * e * 0.72, h.pos.z - h.fz * 0.9 - h.fx * e * 0.72, 0.42, i.hex, 0.85);
+          else if (i.left > 0) for (let e = -1; e <= 1; e += 2) is.dye.dab(h.pos.x - h.fx * 0.9 + h.fz * e * 0.72, h.pos.z - h.fz * 0.9 - h.fx * e * 0.72, 0.42, i.hex, 0.65);
         }
+        if (i.left > 0 && (steps[w] = (steps[w] + 1) % 2) === 0) remember(h.pos.x - h.fx * 0.8, h.pos.z - h.fz * 0.8, 14);
         who = w; if (w === 'unicorn' || i.left > 0) F.each(h.pos.x, h.pos.z, 1.5, flower);
       }
       fade();

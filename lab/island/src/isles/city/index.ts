@@ -9,7 +9,7 @@ import { installBedtime } from '../../life/bedtime.ts';
 import { installEvening } from '../../life/evening.ts';
 import { installPulls } from '../../life/pulls.ts';
 import { PAL } from '../../render/palette.ts';
-import { Builder, toyMat, type V3 } from '../../render/toy.ts';
+import { Builder, bigMat, type V3 } from '../../render/toy.ts';
 import { installCastles } from '../../toys/build/castle.ts';
 import { installKick } from '../../toys/build/kick.ts';
 import { together } from '../../toys/build/shared.ts';
@@ -22,6 +22,7 @@ import { Kit } from '../../world/kit.ts';
 import { SUMMER } from '../looks.ts';
 import { miniHouse } from '../mini.ts';
 import type { BuildSite, IsleDef } from '../types.ts';
+import { installAdventures } from './adventures.ts';
 import './animals.ts';
 import './icons.ts';
 import { MAST, PAD, PALLET_SPOTS } from './crane.ts';
@@ -81,27 +82,24 @@ function build(is: BuildSite): ReturnType<Kit['finish']> {
   for (const o of BINS) bin(still, on(o));
   for (const o of HYDRANTS) hydrant(still, on(o));
   fountainBowl(still, on(FOUNTAIN));
-  for (const [x, z, yaw] of [[-16.8, 7.8, 0.3], [1.2, 5.6, -0.1], [-1.4, 16.4, 0.2]] as const) {
+  for (const [x, z, yaw] of [[1.2, 5.6, -0.1], [-1.4, 16.4, 0.2]] as const) {
     bench(still, x, is.ground.height(x, z), z, yaw);
     is.ground.addCollider({ id: 'bench', x, z, r: 0.75, top: 0.9 });
   }
   // All of the street is one mesh: it is in the picture nearly always, and then costs one call.
-  is.scene.add(still.mesh(toyMat, false));
+  is.scene.add(still.mesh(bigMat, false));
 
   for (const [x, z, s] of [[-28.4, 9.4, 1.15], [-26.6, 13.6, 1.1], [-20.6, 16.4, 1.1], [-17.6, -14.4, 0.95], [31.8, -7, 1], [7.6, 17, 1.05], [28.4, 14, 0.95]] as const) kit.tree(0, x, z, s);
   for (const [x, z, s] of [[-20, -15.4, 1.1], [-12, -16, 1], [-2, -16.6, 1.1], [6, -16.4, 1.05], [14, -15.8, 1.1], [22, -14.8, 1]] as const) kit.tree(0, x, z, s);
-  for (const [x, z] of [[-25, -1.2], [-15.8, -1.6], [-9.4, 4.4], [1.4, 4.6], [6.2, -0.8], [15.8, -6.6], [22.2, -1], [26.2, 4.6], [-20.2, 4], [-6, 12.6], [-12.2, -6.4]] as const) kit.lamp(x, z);
+  for (const [x, z] of [[-23.6, -1.2], [-7.6, -7], [6.2, -0.8], [22.2, -1], [-6.4, 12.6]] as const) kit.lamp(x, z);
   kit.meadow(-22, -1.2, 1.7, 12, true, [0xff9fc4, 0xffffff]);
   kit.meadow(-25.8, 7.6, 2.2, 14, false, [0xffe066, 0xc9a8ff]);
   kit.meadow(-10.6, 7.8, 2.2, 16, false, [0xffb35e, 0xffe066]);
   kit.meadow(6.6, 14.4, 2.2, 14, true, [0x9fd6ff, 0xffffff]);
-  kit.meadow(-7.4, -7.4, 1.3, 9, false, [0xffb35e, 0xff9fc4]);
-  kit.meadow(-3, -7.5, 1.2, 8, false, [0xffe066, 0xffffff]);
-  kit.scatterBushes(14, -34, -19, 34, 18);
   kit.scatterTufts(-35, -21, 35, 20);
 
   is.props.define('cone', cone(), { r: 0.46, shape: 'wobble', mass: 1.1, bounce: 0.2, sink: 0.4 }, 8);
-  kit.loose('cone', [[13, 12.2], [16.4, 12.6], [22.6, 12.4], [25, 5]]);
+  kit.loose('cone', [[13, 12.6], [22.6, 12.6]]);
   kit.loose('beachball', [[-6.6, 8.6], [3.2, 9.8]], { name: 'ball' });
   kit.boat('sail', 12.4, 22, 1.1, 0xffffff, 0x7cc8ee);
   return kit.finish();
@@ -150,11 +148,14 @@ export const city: IsleDef = {
     ['dress', installDress({ hats: { x: 5, z: -7.2 }, capes: { x: -20.2, z: -7 } })],
     ['tallcrane', installCrane],
     ['stages', installStages],
+    ['adventures', installAdventures],
     ['pulls', installPulls],
     ['ending', installEvening],
     ['bedtime', installBedtime],
   ],
-  wishes: [['firsthome', 'tramride', 'elebath', 'mudhouse'], ['bigpicture', 'bandplays', 'skybridge'], ['mudbath', 'shortcut', 'treasure', 'fishjet']],
+  wishes: [['firsthome', 'tramride', 'elebath', 'mudhouse'], ['bigpicture', 'bandplays', 'skybridge'], ['mudbath', 'treasure', 'shortcut']],
+  // The adventures lead through two of them at a time.
+  enough: [3, 2, 2],
   dock: { x: 32.5, z: 4.6, yaw: 0.9, length: 5.5 },
   title: { x: 3, y: 3, z: -2, dist: 25, pitch: 0.3, yaw: 0.04 },
   lantern: PLACES.lantern,

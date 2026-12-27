@@ -7,9 +7,13 @@ import type { Ground } from '../world/ground.ts';
 import type { Character } from './character.ts';
 /** Beyond FAR two pulling children feel a soft band; beyond LOST the bubble comes. */
 export const FAR = 19, LOST = 25;
+/** While one of two children works at a machine (a crane, a train, a boat) the other may go this much further: nobody is called away from its work. */
+const ROAM = 13;
 const spot = { x: 0, z: 0 };
 export class Party {
   count: 1 | 2 = 1; lead: Who = 'truck';
+  /** Who sits in or stands at something that takes its finger. The isle's own record, read only here. */
+  atWork: Readonly<Record<Who, boolean>> = { truck: false, unicorn: false };
   /** Off during title and staged moments. */
   on = false;
   readonly bubble: Mesh; private ride: { h: Character; t: number; x: number; y: number; z: number } | null = null; private think = 0; private cut = 0;
@@ -49,23 +53,25 @@ const skin = new MeshStandardMaterial({ color: 0xe4f7ff, transparent: true, roug
     if (this.ride) { this.taut = 0; this.carry(dt); return; }
     if (!this.on) return;
     const T = this.heroes.truck, U = this.heroes.unicorn, d = Math.hypot(T.pos.x - U.pos.x, T.pos.z - U.pos.z);
-    this.taut = this.count === 2 && !T.carried && !U.carried && !U.mount ? Math.max(0, Math.min(1.2, (d - FAR + 2) / 5)) : 0; this.think -= dt; this.errand -= dt; if (this.errand <= 0 || U.mount) this.together(dt); if (U.mount || this.boarding.on) { T.limit = U.limit = 1; return; }
+    this.taut = this.count === 2 && !T.carried && !U.carried && !U.mount ? Math.max(0, Math.min(1.2, (d - FAR - this.more + 2) / 5)) : 0; this.think -= dt; this.errand -= dt; if (this.errand <= 0 || U.mount) this.together(dt); if (U.mount || this.boarding.on) { T.limit = U.limit = 1; return; }
     if (this.count === 2) {
-      const w = d > FAR - 3 ? 3 : 7; if (T.idle > w && U.idle < w && !this.sent(T)) this.tag(T, U, d, 9, dt); else if (U.idle > w && T.idle < w && !this.sent(U)) this.tag(U, T, d, 9, dt);
+      const w = d > FAR - 3 ? 3 : 7, at = this.atWork; if (T.idle > w && U.idle < w && !at.truck && !this.sent(T)) this.tag(T, U, d, 9, dt); else if (U.idle > w && T.idle < w && !at.unicorn && !this.sent(U)) this.tag(U, T, d, 9, dt);
       // Both steer and pull apart: the ribbon between them stretches, and when it is tight it springs them back together.
       this.stretch(T, U, d, dt);
-      if (d > LOST) this.fetch(T.idle > U.idle ? T : U);
+      // Fetched is whoever has nothing to do; two at work stay where they are, however far apart.
+      if (d > LOST + this.more && !(at.truck && at.unicorn)) this.fetch(at.truck ? U : at.unicorn ? T : T.idle > U.idle ? T : U);
     } else { T.limit = U.limit = 1; const f = this.heroes[other(this.lead)], l = this.heroes[this.lead]; this.tag(f, l, d, 4.6, dt); if (d > LOST && this.errand <= 0) this.fetch(f); }
   }
   /** How tight the ribbon is, 0..1.2, for the picture; and seconds left of springing back. */
   taut = 0; private spring = 0; private hum = 0;
   onStretch: (taut: number) => void = () => {}; onSpring: (x: number, y: number, z: number) => void = () => {};
+  private get more(): number { return this.atWork.truck || this.atWork.unicorn ? ROAM : 0; }
   private stretch(T: Character, U: Character, d: number, dt: number): void {
-    this.spring -= dt; this.hum -= dt; const ux = (U.pos.x - T.pos.x) / (d || 1), uz = (U.pos.z - T.pos.z) / (d || 1), k = Math.max(0, d - FAR);
-    T.limit = d > FAR && T.fx * ux + T.fz * uz < -0.1 ? Math.max(0.35, 1 - k * 0.13) : 1; U.limit = d > FAR && U.fx * ux + U.fz * uz > 0.1 ? Math.max(0.35, 1 - k * 0.13) : 1;
+    this.spring -= dt; this.hum -= dt; const ux = (U.pos.x - T.pos.x) / (d || 1), uz = (U.pos.z - T.pos.z) / (d || 1), at = this.atWork, far = FAR + this.more, k = at.truck && at.unicorn ? 0 : Math.max(0, d - far);
+    T.limit = k > 0 && T.fx * ux + T.fz * uz < -0.1 ? Math.max(0.35, 1 - k * 0.13) : 1; U.limit = k > 0 && U.fx * ux + U.fz * uz > 0.1 ? Math.max(0.35, 1 - k * 0.13) : 1;
     if (this.spring > 0) { T.limit = U.limit = 0.1; return; } if (k <= 0) return;
-    const f = k * 0.55; T.pull(ux * f, uz * f); U.pull(-ux * f, -uz * f); if (this.hum <= 0) { this.hum = 0.5; this.onStretch(k / 3); T.gaze(U.pos.x, U.pos.z, 0.8); U.gaze(T.pos.x, T.pos.z, 0.8); }
-    if (k > 3) { this.spring = 0.75; T.shove(ux * 8.5, uz * 8.5); U.shove(-ux * 8.5, -uz * 8.5); T.hop(3); U.hop(3.6); T.gaze(U.pos.x, U.pos.z, 2); U.gaze(T.pos.x, T.pos.z, 2); this.onSpring((T.pos.x + U.pos.x) / 2, Math.max(T.pos.y, U.pos.y) + 1.6, (T.pos.z + U.pos.z) / 2); }
+    const f = k * 0.55; if (!at.truck) T.pull(ux * f, uz * f); if (!at.unicorn) U.pull(-ux * f, -uz * f); if (this.hum <= 0) { this.hum = 0.5; this.onStretch(k / 3); T.gaze(U.pos.x, U.pos.z, 0.8); U.gaze(T.pos.x, T.pos.z, 0.8); }
+    if (k > 3) { this.spring = 0.75; if (!at.truck) { T.shove(ux * 8.5, uz * 8.5); T.hop(3); } if (!at.unicorn) { U.shove(-ux * 8.5, -uz * 8.5); U.hop(3.6); } T.gaze(U.pos.x, U.pos.z, 2); U.gaze(T.pos.x, T.pos.z, 2); this.onSpring((T.pos.x + U.pos.x) / 2, Math.max(T.pos.y, U.pos.y) + 1.6, (T.pos.z + U.pos.z) / 2); }
   }
   /** Stands at a door or on the ferry until the other child has answered (play/together.ts): does not follow meanwhile. */
   waits: Who | null = null;

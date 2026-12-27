@@ -144,6 +144,7 @@ export class Panel {
     return [
       name('unicorn', 'Rides the unicorn'), name('truck', 'Drives the truck'),
       this.choose<Who>('On the left', [{ v: 'unicorn', name: 'Unicorn' }, { v: 'truck', name: 'Truck' }], () => settings.left, (v) => settings.set({ left: v })),
+      this.choose('Show the way', [{ v: 'always' as const, name: 'Always' }, { v: 'softly' as const, name: 'Softly' }, { v: 'never' as const, name: 'Never' }], () => settings.all.way, (v) => settings.set({ way: v })),
       make('p', '', 'The names stay on this phone. The truck can earn a plate with its driver’s name.'),
     ];
   }

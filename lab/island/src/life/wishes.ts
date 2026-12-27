@@ -116,6 +116,15 @@ export class Wishes {
     w.bubble.call = w.call ?? false;
   }
 
+  /** Its turn now: whatever else this friend was thinking of waits and comes back afterwards. */
+  first(w: Wish): void {
+    if (w.by && !w.bubble && !w.granted) for (const o of this.list) if (o.by === w.by && o.bubble) { this.ui.removeBubble(o.bubble); o.bubble = null; }
+    this.show(w);
+  }
+
+  /** Is the isle ready for it? */
+  ready(w: Wish): boolean { return w.granted || (w.stage ?? 0) <= this.stage(); }
+
   get granted(): number {
     let n = 0;
     for (const w of this.list) if (w.granted) n++;

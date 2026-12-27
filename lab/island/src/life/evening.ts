@@ -12,6 +12,7 @@ import { Builder, instances, toyMat } from '../render/toy.ts';
 import { aboard, ink, inView } from '../toys/build/shared.ts';
 import { addIcon } from '../ui/icons.ts';
 const MAX = 26, GLOWS = 14, o = new Object3D(), c = new Color(), WARM = [0xffb866, 0xff9fb4, 0xffd86e, 0xb9a2ff, 0x8fd8ff] as const;
+declare module '../core/events.ts' { interface IslandEvents { /** A hero lets a paper lantern go. */ lantern: { who: Who } } }
 addIcon('lantern', '<circle cx="32" cy="31" r="27" fill="#fff0b8"/><path d="M18 25c0-20 28-20 28 0 0 10-4 15-7 20H25c-3-5-7-10-7-20z" fill="#ff9f5a"/><path d="M26 45c-3-9-4-15-3-23 1-6 4-10 9-10s8 4 9 10c1 8 0 14-3 23z" fill="#ffd267"/><path d="M32 48c4 3 5 5 3 8-1 2-5 2-6 0-2-3-1-5 3-8z" fill="#ff7d6b"/><rect x="24" y="43" width="16" height="5" rx="2.5" fill="#a76b4f"/><path d="m9 14 2 4 4 2-4 2-2 4-2-4-4-2 4-2zM55 33l1.500 3 3 1.500-3 1.500-1.500 3-1.500-3-3-1.500 3-1.500z" fill="#ffc94d"/>');
 export const installEvening: InstallToy = (is) => {
   const X = is.def.lantern.x, Z = is.def.lantern.z, friends = is.folk.friends, clock = is.session;
@@ -25,7 +26,7 @@ export const installEvening: InstallToy = (is) => {
   is.sound.define('lantern', (k, t, g) => { k.bell(t, 523.25 * g.pitch, 0.09 * g.gain, 1.6); k.bell(t + 0.12, 783.99 * g.pitch, 0.05 * g.gain, 1.4); });
   /** Seconds of the evening so far. For the first minute lanterns are what everybody does; the day never comes back by a stray press. */
   let eve = 0; const YOUNG = 60, lets: Verb[] = [];
-  const letGo = (w: Who): void => { const h = is.heroes[w]; h.jolt(-1.5); if (!aboard[w]) h.hop(2.6); release(h.pos.x + h.fx * 0.4, h.pos.y + 2.9, h.pos.z + h.fz * 0.4, ink[w].left > 0 ? ink[w].hex : WARM[let0 % 5]!); };
+  const letGo = (w: Who): void => { is.events.emit('lantern', { who: w }); const h = is.heroes[w]; h.jolt(-1.5); if (!aboard[w]) h.hop(2.6); release(h.pos.x + h.fx * 0.4, h.pos.y + 2.9, h.pos.z + h.fz * 0.4, ink[w].left > 0 ? ink[w].hex : WARM[let0 % 5]!); };
   for (const w of WHO) lets.push(is.interact.addVerb({ id: 'lantern', who: w, rank: 0.7, icon: 'lantern', can: () => is.day.night > 0.35 && !is.heroes[w].air, run: () => letGo(w) }));
   // Riding in the truck she can let them go too (and hop off again when the first rush is over).
   is.interact.addVerb({ id: 'lanternUp', who: 'unicorn', aboard: true, icon: 'lantern', can: () => is.day.night > 0.35 && eve < YOUNG, run: () => letGo('unicorn') });

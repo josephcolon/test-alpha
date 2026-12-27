@@ -1,5 +1,5 @@
 /**
- * What drives on the rails: the tram with two open wagons, and two small round cars. All of them are
+ * What drives on the rails: the tram with two open wagons, and a small round car. All of them are
  * polite. They wait for whoever stands in the way, ring, and only then go on; a ball in the way is
  * nudged aside. Without a rider the tram makes its round by itself. A hero on a wagon makes it go: the
  * finger in front of it means faster, behind it means stop, and near a switch it chooses the way.
@@ -41,7 +41,10 @@ class Mover {
 }
 
 const LONG = [0, 4.75, 9.2] as const;
-const CARS = 2;
+/** One is enough to be met now and then; two of them stood before a door too often. */
+const CARS = 1;
+/** Seconds a hero pushes against something on wheels until it moves on. */
+const PUSHED = 0.45;
 const m = new Matrix4(), q = new Quaternion(), p = new Vector3(), one = new Vector3(1, 1, 1), up = new Vector3(0, 1, 0), c = new Color();
 const at: Pose = { x: 0, z: 0, h: 0 }, to: Pose = { x: 0, z: 0, h: 0 };
 
@@ -61,6 +64,10 @@ export class Traffic implements Part, Post {
   private readonly things: Thing[] = [];
   /** What the riders want: faster 1, let it roll 0, stop -1. */
   private will = 0;
+  /** Seconds it still hurries because somebody aboard has rung. */
+  private eager = 0;
+  /** Called to this place: it comes quickly, and stands there. */
+  private called: { x: number; z: number; sec: number } | null = null;
   private stay = 0;
   private rang = 0;
   private rings = 0;
@@ -68,6 +75,9 @@ export class Traffic implements Part, Post {
   private waits = 0;
   /** Seconds it has lately stood still for heroes on their way across. */
   private gave = 0;
+  /** How long somebody has pushed against the side of each wagon and car, and how long it still hurries out of the way. */
+  private readonly pushed = new Float32Array(3 + CARS);
+  private readonly hurry = new Float32Array(2);
   private readonly riding: Record<Who, number> = { truck: -1, unicorn: -1 };
 
   constructor(city: City) {
@@ -156,8 +166,21 @@ export class Traffic implements Part, Post {
     return 'bell';
   }
 
+  /** Ring, and off it goes: quick enough to feel it, and on to the next stop. */
   press(): void {
     this.bell();
+    this.eager = 2.6;
+    this.stay = 0;
+  }
+
+  /** Passengers who want to go to the next stop. */
+  crowd(): void {
+    this.pegs.hurry(this.train);
+  }
+
+  /** Come to this place and wait there. Said again and again while somebody is on the way to it. */
+  come(x: number, z: number): void {
+    if (this.called) { this.called.x = x; this.called.z = z; this.called.sec = 1; } else this.called = { x, z, sec: 1 };
   }
 
   hold(w: Who, dt: number): void {
@@ -252,11 +275,11 @@ export class Traffic implements Part, Post {
     return false;
   }
 
-  private inWay(o: Mover, nose: number, far: number, cut: boolean, self: number): number {
+  private inWay(o: Mover, nose: number, far: number, cut: boolean, self: number, wide = 2): number {
     const { is } = this.city;
     for (let d = nose; d < nose + far; d += 1.1) {
       o.pose(-d, cut, at);
-      for (let i = 0; i < 2; i++) { const h = is.heroes[WHO[i]!]; if (!h.carried && this.riding[WHO[i]!] < 0 && !this.city.posts.at[WHO[i]!] && Math.hypot(h.pos.x - at.x, h.pos.z - at.z) < 2) return 2; }
+      for (let i = 0; i < 2; i++) { const h = is.heroes[WHO[i]!]; if (!h.carried && this.riding[WHO[i]!] < 0 && !this.city.posts.at[WHO[i]!] && Math.hypot(h.pos.x - at.x, h.pos.z - at.z) < wide) return 2; }
       for (let i = 0; i < is.folk.friends.length; i++) { const f = is.folk.friends[i]!; if (!f.on && Math.hypot(f.x - at.x, f.z - at.z) < 1.4) return 3; }
       // The tram goes first at a junction; cars wait for it and for the car with the lower number.
       if (self >= 0) for (let i = 0; i < 3; i++) if (Math.hypot(this.poses[i]!.x - at.x, this.poses[i]!.z - at.z) < 2.6) return 1;
@@ -302,15 +325,21 @@ export class Traffic implements Part, Post {
     const { is } = this.city, t = this.train, led = this.ridden;
     const near = Math.min(this.city.posts.still.truck + (this.riding.truck > 0 ? 0 : 99), this.city.posts.still.unicorn + (this.riding.unicorn > 0 ? 0 : 99));
     if (near > 0.25) this.will = 0;
-    let want = led ? (this.will > 0 ? 7.6 : this.will < 0 ? 0 : 3.2) : 3;
+    let want = led ? (this.will > 0 || this.eager > 0 ? 7.6 : this.will < 0 ? 0 : 4.6) : 3;
+    this.eager -= dt;
     this.stay -= dt;
     const cut = this.goes(t), halt = this.pegs.halt(t, dt);
-    if (halt < 99) want = Math.min(want, Math.max(0, halt * 1.9));
-    if (this.stay > 0) want = 0;
+    const flees = !led && this.hurry[0]! > 0;
+    if (flees) { this.hurry[0]! -= dt; want = 5; }
+    else if (halt < 99) want = Math.min(want, Math.max(0, halt * 1.9));
+    if (this.stay > 0 && !flees) want = 0;
+    want = this.answer(want, dt);
     // Neighbours are asked to step aside, and after that the tram rolls on slowly and shoos them along:
     // somebody whose favourite place is on the rails must never stop it for good.
     let way = this.inWay(t, 2.7, 2.6 + t.v * 0.5, cut, -1);
     this.shoo -= dt;
+    // Its own way is free as long as nobody stands right before its nose.
+    if (flees && way > 1 && this.inWay(t, 2.7, 0.9, cut, -1, 1.2) < 2) way = 0;
     if (way === 3 && this.shoo > 0) { way = 0; want = Math.min(want, 2.4); this.askAside(dt); }
     if (way) {
       want = 0;
@@ -321,7 +350,7 @@ export class Traffic implements Part, Post {
       if (way === 3 && this.waits > 1.8) this.shoo = 5;
     } else this.waits = 0;
     // Not for ever: somebody who rides along beside the rails must not hold it up all afternoon.
-    if (!way && !led && this.crossing(t, cut) && this.gave < 4) { this.gave += dt; want = 0; } else if (this.gave > 0) this.gave -= dt * 0.5;
+    if (!way && !led && !flees && this.crossing(t, cut) && this.gave < 4) { this.gave += dt; want = 0; } else if (this.gave > 0) this.gave -= dt * 0.5;
     t.v = damp(t.v, want, want < t.v ? 4.5 : 1.6, dt);
     if (want === 0 && t.v < 0.08) t.v = 0;
     const id = t.id;
@@ -333,10 +362,11 @@ export class Traffic implements Part, Post {
     if (t.v > 1 && (this.hum -= dt * t.v) < 0) { this.hum = 2.4; is.sound.play('roll', { x: this.poses[0]!.x, z: this.poses[0]!.z }); }
 
     for (let i = 0; i < CARS; i++) {
-      const o = this.cars[i]!, found = this.inWay(o.go, 1.5, 2 + o.go.v * 0.5, false, i), blocked = found === 3 && o.go.held < 0 ? 0 : found;
+      const o = this.cars[i]!, found = this.inWay(o.go, 1.5, 2 + o.go.v * 0.5, false, i), flees = this.hurry[1]! > 0 && found > 1, blocked = flees || (found === 3 && o.go.held < 0) ? 0 : found;
+      if (this.hurry[1]! > 0) this.hurry[1]! -= dt;
       o.go.held = found > 1 || o.go.held < 0 ? o.go.held + dt : 0;
       if (o.go.held > 2.4) { o.go.held = -3; this.hoot(i); }
-      o.go.v = damp(o.go.v, blocked ? 0 : 2.5 + i * 0.3, blocked ? 6 : 1.4, dt);
+      o.go.v = damp(o.go.v, blocked ? 0 : flees ? 4.5 : 2.5 + i * 0.3, blocked ? 6 : 1.4, dt);
       this.step(o.go, false, dt);
       o.go.pose(0, false, o.at);
       o.hop = Math.max(0, o.hop - dt * 1.8);
@@ -353,6 +383,7 @@ export class Traffic implements Part, Post {
   /** Nobody drives into the side of a wagon or a car: they are soft, and push back. */
   private fend(dt: number): void {
     const { is } = this.city;
+    for (let k = 0; k < this.pushed.length; k++) this.pushed[k] = Math.max(0, this.pushed[k]! - dt * 0.5);
     for (let i = 0; i < 2; i++) {
       const w = WHO[i]!, h = is.heroes[w];
       if (h.carried || this.city.posts.at[w] || h.mount) continue;
@@ -360,12 +391,22 @@ export class Traffic implements Part, Post {
         const o = k < 3 ? this.poses[k]! : this.cars[k - 3]!.at, long = k < 3 ? 2.3 : 1.2, wide = (k < 3 ? 1.1 : 0.8) + h.feel.r * 0.9;
         const dx = h.pos.x - o.x, dz = h.pos.z - o.z, a = dx * Math.sin(o.h) + dz * Math.cos(o.h), b = dx * Math.cos(o.h) - dz * Math.sin(o.h);
         if (Math.abs(a) > long + 0.3 || Math.abs(b) >= wide) continue;
+        // A child who wants to go through here is worth more than the timetable.
+        if (h.wish.age < 0.1 && (this.pushed[k]! += dt * 1.5) > PUSHED) { this.pushed[k] = 0; this.hurry[k < 3 ? 0 : 1] = k < 3 ? 3 : 1.8; if (k < 3) this.bell(); else this.hoot(k - 3); }
         const side = b >= 0 ? 1 : -1, push = Math.min(wide - Math.abs(b), 9 * dt), x = h.pos.x + Math.cos(o.h) * side * push, z = h.pos.z - Math.sin(o.h) * side * push;
         if (!is.ground.open(x, z, h.pos.y, h.feel.r * 0.8)) continue;
         h.pos.x = x;
         h.pos.z = z;
       }
     }
+  }
+
+  /** Somebody has called: past every stop as quickly as it can, and then it stands. */
+  private answer(want: number, dt: number): number {
+    const k = this.called;
+    if (!k || this.ridden || (k.sec -= dt) < 0) { this.called = null; return want; }
+    const o = this.poses[1]!, d = Math.hypot(o.x - k.x, o.z - k.z);
+    return d < 3.4 ? 0 : Math.max(3, Math.min(11, d * 1.4));
   }
 
   private askAside(dt: number): void {

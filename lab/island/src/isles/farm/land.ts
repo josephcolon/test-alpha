@@ -14,14 +14,16 @@ export const PLACES = {
   windmill: { x: 25, z: -10.4 },
   meadow: { x: 24.4, z: 1.6 },
   kitchen: { x: 0.6, z: -11.6 },
-  lantern: { x: 3.4, z: 8 },
+  /** By the beach at the jetty, with the sea behind it. */
+  lantern: { x: 24, z: 12 },
   hay: { x: -25.4, z: -7.2 },
   gate: { x: -13, z: 1.6 },
   mud: { x: -10.8, z: 6.6 },
   paint: { x: 15, z: -3.2 },
   wool: { x: 28.8, z: -3 },
   orchard: { x: 15.8, z: 7.4 },
-  feast: { x: 1.2, z: -4.8 },
+  /** At the end of its own little road, not on the way to a door. */
+  feast: { x: 3.5, z: 5.1 },
 } as const;
 
 export const ROADS: readonly Road[] = [
@@ -30,7 +32,7 @@ export const ROADS: readonly Road[] = [
   [[-20, -6.6], [-20, -3.6]],
   [[0.6, -8], [0, -1.8]],
   [[16, 2.4], [20.6, -3], [25, -7]],
-  [[3, -1.4], [3.2, 5]],
+  [[3, -1.4], [3.2, 2.4]],
 ];
 
 const COAST: Coast = { x: 0, z: -1, rx: 36, rz: 21.5, wobble: 0.5, seed: 4.1 };

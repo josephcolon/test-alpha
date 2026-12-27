@@ -51,7 +51,7 @@ export class App {
   /** The live cards of the title. */
   readonly cards: Stage;
   readonly noise: IUniform = { value: noiseTexture() };
-  readonly session: Session = { play: 0, trips: 0 };
+  readonly session: Session = { play: 0, trips: 0, later: null };
   readonly seed: number;
   /** The menu or the title is open. */
   paused = true;
@@ -158,8 +158,8 @@ export class App {
         if (count === 2) for (const w of WHO) heroes[w].cheer();
         else heroes[lead].cheer();
         sound.play('chime');
-        // The very first time there is something nearer to look at (isles/home/welcome.ts).
-        if (this.book.global.get('begun', false)) this.lookRound();
+        // The bird shows where to go, and a picture that wanders off would hide its trail.
+        if (this.settings.all.way === 'never') this.lookRound();
       },
       menu: (open) => {
         this.paused = open;

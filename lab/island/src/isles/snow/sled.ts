@@ -21,7 +21,7 @@ import { BELLS, COUNT, JUMPS, LENGTH, RX, RZ, along, headingAt } from './track.t
 
 addIcon('sled', '<path d="M6 46h44c8 0 9-8 5-12" stroke="#ffc94d" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M8 24h40a6 6 0 0 1 0 12H8z" fill="#ff8a7a"/><path d="M16 36v9M40 36v9" stroke="#c4925f" stroke-width="5"/><path d="M6 58c14-6 38-6 52 0" stroke="#cfe2f8" stroke-width="6" fill="none" stroke-linecap="round"/><circle cx="20" cy="16" r="8" fill="#ff9fc4"/><path d="M30 10h14l4 14H30z" fill="#7cc8ee"/>');
 addIcon('balloon', '<path d="M32 4c16 0 21 12 18 22-3 9-11 14-18 18-7-4-15-9-18-18C11 16 16 4 32 4z" fill="#ff8a7a"/><path d="M22 14c2-4 5-5 9-5" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" opacity=".7"/><path d="m25 44 3 8M39 44l-3 8" stroke="#c4925f" stroke-width="3"/><path d="M20 51h24l-3 9H23z" fill="#ffc94d"/>');
-addIcon('jumpheap', '<path d="M4 52C16 50 26 30 38 28v24z" fill="#e6f0ff"/><path d="M38 28v24h22c-2-8-12-20-22-24z" fill="#bcd6f6"/><path d="M12 22C24 6 40 6 52 16" stroke="#ffc94d" stroke-width="6" fill="none" stroke-linecap="round" stroke-dasharray="2 11"/><path d="m52 6 5 14-14-1z" fill="#ffc94d"/>');
+addIcon('jumpheap', '<path d="M3 57C17 55 27 32 40 29v28z" fill="#a9c9f3"/><path d="M40 29v28h22c-2-9-12-23-22-28z" fill="#7fb0ea"/><path d="M12 48C22 42 28 34 38 31" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M10 24C22 6 38 5 48 14" stroke="#ffb52e" stroke-width="6" fill="none" stroke-linecap="round"/><path d="m44 20 14 3-3-14z" fill="#ffb52e"/>');
 
 export interface Sled {
   /** Whole rides down to the lake, and jumps flown over a heap of at least two shovels. */
@@ -33,6 +33,8 @@ export interface Sled {
   z: number;
   /** Down at the shore or up on the hill, waiting. */
   readonly waiting: boolean;
+  /** On its way down the hill, or in the air. */
+  readonly mode: 'wait' | 'ride' | 'fly';
   board(w: Who): void;
   /** One more shovel of snow on this jump. False when it is as high as it gets. */
   heapUp(i: number, w: Who): boolean;
@@ -126,6 +128,7 @@ export const installSled: InstallToy = (is) => {
   const api: Sled = {
     rides: 0, flown: 0, levels, x: 0, z: 0,
     get waiting() { return mode === 'wait'; },
+    get mode() { return mode; },
     board,
     heapUp(i, w) {
       if (levels[i]! >= MOST) return false;

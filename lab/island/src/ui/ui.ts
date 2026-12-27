@@ -13,6 +13,7 @@ export interface Bubble {
   /** World point it floats over. Change the numbers whenever you like. */
   x: number; y: number; z: number; on: boolean;
   /** @internal */ el: HTMLElement; shown: string; px: number; py: number; vis: boolean; tail: number; dim: boolean; frames: string[]; hey: number; away: boolean; aim: number;
+  /** Not the next step: small, and only for somebody who stands beside it (guide/guide.ts). */ mini: boolean; quiet: boolean; tiny: boolean;
 }
 /** Bubbles: how wide, and how far their middle floats above the point (px). */
 const BUB = 74, LIFT = 50;
@@ -27,6 +28,7 @@ export interface UiHooks { /** The picture map, from the menu. */ map(): void; a
   stick(id: number, who: Who, x0: number, y0: number, x: number, y: number): void }
 /** A phone that turns, over everything while it is held upright. */
 const TURN = '<svg viewBox="0 0 64 64"><rect x="19" y="6" width="26" height="52" rx="7" fill="#fffaf0"/><rect x="23" y="12" width="18" height="38" rx="3" fill="#8fd2f5"/><circle cx="32" cy="54" r="2" fill="#b99aee"/></svg>';
+export const HAND_UP = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M24 34V12a6 6 0 0 1 12 0v16l12 3c5 1 7 4 6 9l-2 12c-1 5-4 8-9 8H32c-4 0-7-2-9-5l-9-14c-3-5 3-10 7-6z" fill="#fffaf0" stroke="#e0cdb8" stroke-width="3" stroke-linejoin="round"/></svg>', TAP = `<i class="tapper">${HAND_UP}</i>`;
 const HAND = '<span><i></i><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M24 34V12a6 6 0 0 1 12 0v16l12 3c5 1 7 4 6 9l-2 12c-1 5-4 8-9 8H32c-4 0-7-2-9-5l-9-14c-3-5 3-10 7-6z" fill="#fffaf0" stroke="#e9d9c8" stroke-width="2" stroke-linejoin="round"/></svg></span>';
 export class Ui {
   private readonly button = (cls: string, html: string, label: string, down: () => void, up: (() => void) | null = null): HTMLElement => {
@@ -49,6 +51,7 @@ export class Ui {
     let still = false, came = 0;
     this.swapB = button('swap', '', 'be the friend', () => { still = true; came = performance.now(); }, () => { if (still && performance.now() - came < 700) hooks.swap(); });
     this.slides(this.swapB, () => this.lead, () => { still = false; }); for (const w of WHO) this.slides(this.acts[w], () => w, () => {});
+    for (const w of WHO) this.acts[w].innerHTML = `<span class="ic"></span><i class="nose"></i>${TAP}`;
     let since = 0; // The menu opens on letting go of a short press, so a hand that rests or steers into the corner never stops the game.
     this.menuB = button('menu', icon('menu'), 'menu', () => { since = performance.now(); }, () => { if (performance.now() - since < 600) this.openMenu(true); }); root.append(this.acts.truck, this.acts.unicorn, this.swapB, this.menuB);
     for (const [ev, kind] of [['pointerdown', 'down'], ['pointermove', 'move'], ['pointerup', 'up'], ['pointercancel', 'up']] as const) this.menuB.addEventListener(ev, (e) => hooks.finger(kind, e.pointerId, e.clientX, e.clientY));
@@ -65,9 +68,9 @@ export class Ui {
     box.append(button('pick go', icon('play'), 'play on', () => this.openMenu(false)), who, map, this.duskB, this.muteB, fresh); this.panel.append(box, sure); this.panel.addEventListener('pointerdown', (e) => { if (e.target === this.panel) this.openMenu(false); }); root.append(this.panel);
   }
   /** Thumbs live in the corners. One that slides off a button leads the hero, while the button stays pressed. */
-  private slides(b: HTMLElement, who: () => Who, begun: () => void): void {
+  private slides(b: HTMLElement, who: () => Who, begun: () => void, when: () => boolean = () => true): void {
     let id = -1, x0 = 0, y0 = 0, on = false;
-    b.addEventListener('pointerdown', (e) => { id = e.pointerId; x0 = e.clientX; y0 = e.clientY; on = false; });
+    b.addEventListener('pointerdown', (e) => { if (!when()) return; id = e.pointerId; x0 = e.clientX; y0 = e.clientY; on = false; });
     b.addEventListener('pointermove', (e) => {
       if (e.pointerId !== id) return;
       if (on) { this.hooks.finger('move', id, e.clientX, e.clientY); return; }
@@ -82,6 +85,31 @@ export class Ui {
       id = -1;
     };
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) b.addEventListener(t, end);
+  }
+  get leader(): Who { return this.lead; }
+  /**
+   * A picture that says "this way": a tap sends the hero (`run`), and a finger that stays down on it leads
+   * like any other finger. Small children press and hold what glows; it must never feel dead under them.
+   */
+  leads(b: HTMLElement, who: () => Who, run: () => void): void {
+    let id = -1, since = 0;
+    // Two players: whose half it lies in says nothing about whose picture it is. They slide, and it is their stick.
+    this.slides(b, who, () => {}, () => this.count === 2);
+    b.addEventListener('pointerdown', (e) => {
+      try { b.setPointerCapture(e.pointerId); } catch { /* gone already */ }
+      run();
+      if (this.count === 2) return;
+      id = e.pointerId; since = performance.now();
+      this.hooks.finger('down', id, e.clientX, e.clientY);
+    });
+    b.addEventListener('pointermove', (e) => { if (e.pointerId === id) this.hooks.finger('move', id, e.clientX, e.clientY); });
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) b.addEventListener(t, (e) => {
+      if (e.pointerId !== id) return;
+      this.hooks.finger('up', id, e.clientX, e.clientY);
+      id = -1;
+      // It was a tap after all: all the way there.
+      if (t === 'pointerup' && performance.now() - since < 500) run();
+    });
   }
   private holding = -1;
   private yesB!: HTMLElement;
@@ -115,7 +143,7 @@ export class Ui {
   setDusk(on: boolean): void { this.duskB.innerHTML = icon(on ? 'sun' : 'moon'); }
   players(count: 1 | 2, lead: Who): void { this.w = 0; this.count = count; this.lead = lead; this.root.classList.toggle('two', count === 2); this.swapB.replaceChildren(this.face(other(lead))); this.shown.truck = this.shown.unicorn = ''; this.acts.truck.classList.remove('on'); this.acts.unicorn.classList.remove('on'); }
   /** Pictures over things: a wish, a hint. Returns a handle; set on = false to hide it. */
-  addBubble(name: string, x: number, y: number, z: number): Bubble { const e = el('bubble', `<b>${icon(name.split('|')[0]!)}</b><i></i>`); this.layer.append(e); const frames = name.split('|'), b: Bubble = { icon: name, x, y, z, on: true, el: e, shown: frames[0]!, px: -999, py: -999, vis: false, tail: 0, dim: false, frames, hey: 0, away: false, aim: 999 }; this.bubbles.push(b); return b; }
+  addBubble(name: string, x: number, y: number, z: number): Bubble { const e = el('bubble', `<b>${icon(name.split('|')[0]!)}</b><i></i>`); this.layer.append(e); const frames = name.split('|'), b: Bubble = { icon: name, x, y, z, on: true, el: e, shown: frames[0]!, px: -999, py: -999, vis: false, tail: 0, dim: false, frames, hey: 0, away: false, aim: 999, mini: false, quiet: false, tiny: false }; this.bubbles.push(b); return b; }
   removeBubble(b: Bubble): void { const i = this.bubbles.indexOf(b); if (i >= 0) { this.bubbles.splice(i, 1); b.el.remove(); } }
   /** The picture under a point of the screen, if any. The whole circle counts, and a little more. */
   bubbleAt(x: number, y: number): Bubble | null { let best: Bubble | null = null, d = BUB / 2 + 6; for (const b of this.bubbles) { if (!b.vis) continue; const q = Math.hypot(b.px - x, b.py - LIFT - y); if (q < d) { d = q; best = b; } } return best; }
@@ -140,14 +168,47 @@ export class Ui {
   bounce(b: Bubble): void { b.hey = 0.9; b.el.classList.remove('hey'); void b.el.offsetWidth; b.el.classList.add('hey'); }
   /** The big button asks to be pressed, for a moment. */
   nudge(who: Who): void { const b = this.acts[who]; b.classList.remove('hey'); void b.offsetWidth; b.classList.add('hey'); }
+  /** The button of the next step: bigger, breathing, with a hand on it. */
+  step(who: Who, on: boolean): void { const l = this.acts[who].classList; if (on !== l.contains('step')) l.toggle('step', on); }
+  /** The button that goes there: the picture of the place with a nose that points to it. Calm, without a hand. */
+  goes(who: Who, on: boolean, aim: number): void {
+    const b = this.acts[who], l = b.classList;
+    if (on !== l.contains('goes')) l.toggle('goes', on);
+    if (on && Math.abs(aim - this.aims[who]) > 5) { this.aims[who] = aim; b.style.setProperty('--aim', aim + 'deg'); }
+  }
+  /** How far a step with several presses is: a ring round its button fills. */
+  gauge(who: Who, k: number): void {
+    const pc = Math.round(k * 100);
+    if (pc === this.gauges[who]) return;
+    this.gauges[who] = pc;
+    this.acts[who].style.setProperty('--full', pc + '%');
+    this.acts[who].classList.toggle('fills', pc > 0);
+  }
+  private readonly aims: Record<Who, number> = { truck: 999, unicorn: 999 }; private readonly gauges: Record<Who, number> = { truck: 0, unicorn: 0 };
+  /** While the way is shown, whatever else the button can do is there, but small. */
+  aside(on: boolean): void { if (on !== this.root.classList.contains('aside')) this.root.classList.toggle('aside', on); }
+  get width(): number { return this.w; }
+  get height(): number { return this.h; }
+  /** A round thing of radius R at (x, y), pushed out of the corners with buttons and of the rim. */
+  clear(x: number, y: number, R: number): { x: number; y: number } {
+    s.x = Math.max(R, Math.min(this.w - R, x)); s.y = Math.max(R, Math.min(this.h - R, y));
+    if (s.x > this.menuX - R && s.y < this.top + R) s.y = this.top + R;
+    const over = this.low - R - 14; if (s.y > over && (s.x > this.right - R - 14 || s.x < this.left + R + 14)) { if (x < 0 || x > this.w || Math.abs(x - this.w / 2) > this.w / 2 - R - 8) s.y = over; else s.x = s.x < this.w / 2 ? this.left + R + 14 : this.right - R - 14; }
+    return s;
+  }
   /** What the bubbles must not cover: the corners with buttons. Measured again when the screen or the players change. */
   private w = 0; private h = 0; private low = 0; private left = 0; private right = 0; private top = 0; private menuX = 0;
+  /** Is this point next to the big button of this hero, while that button goes there? */
+  beside(who: Who, x: number, y: number): boolean { const l = this.acts[who].classList, p = this.actAt[who]; return l.contains('on') && l.contains('goes') && Math.hypot(p.x - x, p.y - y) < 175; }
+  private readonly actAt: Record<Who, { x: number; y: number }> = { truck: { x: 0, y: 0 }, unicorn: { x: 0, y: 0 } };
   private measure(): void {
+    for (const w of WHO) { const b = this.acts[w].getBoundingClientRect(), r = this.root.getBoundingClientRect(); this.actAt[w].x = b.left + b.width / 2 - r.left; this.actAt[w].y = b.top + b.height / 2 - r.top; }
     this.w = this.cam.width; this.h = this.cam.height; const o = this.root.getBoundingClientRect(), swapped = this.root.classList.contains('swapped'), a = this.acts[this.count === 2 && swapped ? 'unicorn' : 'truck'].getBoundingClientRect(), m = this.menuB.getBoundingClientRect(), c = (this.count === 2 ? this.acts[swapped ? 'truck' : 'unicorn'] : this.swapB).getBoundingClientRect();
     this.low = Math.min(a.top + a.height / 2 - 50, c.top + c.height / 2 - 50) - o.top; this.right = a.left + a.width / 2 - 50 - o.left; this.left = c.left + c.width / 2 + 50 - o.left; this.menuX = m.left - o.left; this.top = m.bottom - o.top;
   }
   private time = 0;
   /** A little hand shows how a finger leads: once, beside each hero that has not moved yet. Set by the game. */
+  /** The hand shows it again: this hero stands still and does not know where to go. Set by the guide. */ readonly showing: Record<Who, boolean> = { truck: false, unicorn: false };
   learnt: Record<Who, boolean> = { truck: false, unicorn: false }; private readonly hands: Record<Who, HTMLElement> = { truck: el('hand truck', HAND), unicorn: el('hand unicorn', HAND) }; private waited = 0;
   /** Where the hand leads each hero, in pixels from its head: the first game points it at something lovely. Set by the game. */
   readonly guideTo: Record<Who, { x: number; y: number }> = { truck: { x: 84, y: 16 }, unicorn: { x: 84, y: 16 } };
@@ -155,7 +216,7 @@ export class Ui {
     this.waited = this.playing ? this.waited + dt : 0;
     for (let i = 0; i < 2; i++) {
       const w = WHO[i]!, e = this.hands[w], f = this.faceAt[i]!, go = this.guideTo[w], half = this.count === 2, right = half && this.root.classList.contains('swapped') !== (w === 'truck');
-      const on = this.waited > 1.2 && !this.learnt[w] && (half || w === this.lead) && f.z > 0;
+      const on = this.waited > 1.2 && (this.showing[w] || !this.learnt[w]) && !this.acts[w].classList.contains('step') && (half || w === this.lead) && f.z > 0;
       if (!e.parentNode) this.layer.append(e);
       if (on !== e.classList.contains('on')) e.classList.toggle('on', on);
       if (!on) continue;
@@ -175,7 +236,7 @@ export class Ui {
     let best: Bubble | null = null, bd = 1e9, seen = false, call: Bubble | null = null;
     for (let i = 0; i < this.bubbles.length; i++) {
       const b = this.bubbles[i]!;
-      if (!b.on) continue;
+      if (!b.on || b.quiet || b.mini) continue;
       if (this.inSight(b)) { seen = true; continue; }
       if (b.call) call = b;
       const d = Math.hypot(b.x - f.x, b.z - f.z) - (b === this.far ? 4 : 0);
@@ -193,10 +254,10 @@ export class Ui {
   /** Icon to show on each hero's button, or empty for none. */
   update(offer: Record<Who, { icon: string } | null>, dt: number): void {
     this.time += dt; this.guide(dt); if (this.w !== this.cam.width || this.h !== this.cam.height) this.measure();
-    for (const w of WHO) { const want = this.playing && (this.count === 2 || w === this.lead) ? offer[w]?.icon ?? '' : ''; if (want !== this.shown[w]) { const b = this.acts[w]; if (want) { b.innerHTML = icon(want); if (!this.shown[w]) b.classList.add('on'); } else b.classList.remove('on'); this.shown[w] = want; } }
+    for (const w of WHO) { const want = this.playing && (this.count === 2 || w === this.lead) ? offer[w]?.icon ?? '' : ''; if (want !== this.shown[w]) { const b = this.acts[w]; if (want) { b.firstElementChild!.innerHTML = icon(want); if (!this.shown[w]) b.classList.add('on'); } else b.classList.remove('on'); this.shown[w] = want; } }
     this.pickFar(dt);
     for (let i = 0; i < this.bubbles.length; i++) {
-      const b = this.bubbles[i]!; let v = b.on && this.playing, real = 0; if (v) { this.cam.toScreen(b.x, b.y + 0.45, b.z, s); v = s.z > 0 && s.x > -26 && s.x < this.w + 26 && s.y > -40 && s.y < this.h + 60; }
+      const b = this.bubbles[i]!; let v = b.on && !b.quiet && this.playing, real = 0; if (b.mini !== b.tiny) { b.tiny = b.mini; b.el.classList.toggle('mini', b.mini); } if (v) { this.cam.toScreen(b.x, b.y + 0.45, b.z, s); v = s.z > 0 && s.x > -26 && s.x < this.w + 26 && s.y > -40 && s.y < this.h + 60; }
       const far = !v && b === this.far; if (far) { this.edge(b); v = true; } if (far !== b.away) { b.away = far; b.el.classList.toggle('far', far); }
       if (v) {
         real = s.x; const R = BUB / 2 + 6; s.x = Math.max(R, Math.min(this.w - R, s.x)); s.y = Math.max(LIFT + R + 6, Math.min(this.h - 22, s.y));

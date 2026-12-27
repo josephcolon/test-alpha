@@ -40,6 +40,8 @@ export interface IceWorks {
   readonly allDone: boolean;
   /** Where the next block belongs. */
   site(): { x: number; z: number };
+  /** The bear brings whatever is missing of the house: it closes before everybody's eyes. */
+  finish(): void;
   /** Knocks at the finished house. */
   knocks: number;
 }
@@ -144,6 +146,16 @@ export const installIceWorks: InstallToy = (is) => {
       h.jolt(-1.6);
       is.folk.stay(w, 2);
       is.sound.play('whoosh', { x: h.pos.x, z: h.pos.z });
+    },
+    finish() {
+      for (let i = 0, n = ALL_HOUSE - sent; i < n; i++) is.tasks.after(0.9 + i * 0.2, () => {
+        const f = air.find((g) => g.t >= 1);
+        if (!f || sent >= ALL_HOUSE) return;
+        f.t = f.wait = 0;
+        f.to = sent++;
+        f.hue = ICE[f.to % 3]!;
+        f.from.set(HOUSE.x + 3.4, hy + 1, HOUSE.z + 1.6);
+      });
     },
   };
   hub.works = api;

@@ -29,6 +29,8 @@ const open = async (query, save = {}) => {
   await page.goto(`${url}?manual&seed=5&q=0.5&${query}`);
   await page.waitForFunction(() => window.__island);
   await page.evaluate(hands);
+  // The guide would send a waiting friend off to its own step; tests/way.mjs plays with it.
+  await page.evaluate(() => __island.app.settings.set({ way: 'never' }));
 };
 
 const DOORS = { home: ['garage', 'tower'], seaside: ['garage'], farm: ['barn', 'kitchen'], snow: ['shop', 'cabin'], city: ['garage', 'bakery', 'station'] };
@@ -72,6 +74,27 @@ for (const [isle, doors] of Object.entries(DOORS)) {
       ok(`${name}: the draft waits; taps alone finish it; it is kept and worn`, r.back > 0 && r.kept && r.fineDone && r.made === 1 && (!WEARS[r.project] || r.looks[WEARS[r.project]]), `work ${r.work} s ${r.fineDone ? '' : JSON.stringify(r.done)}`);
     }
   }
+}
+
+// ---- One goes in while the other works a machine: afterwards both have their buttons again ----
+await open('isle=city');
+{
+  const r = await page.evaluate(() => {
+    const I = __island, is = I.island;
+    I.start(2, 'truck');
+    is.heroes.unicorn.put(11, 14.6);
+    I.step(1);
+    is.interact.press('unicorn');
+    I.step(2);
+    const at = I.toys.machines.at.unicorn;
+    W.stand('bakery', 'truck');
+    const sec = W.drive('bakery', 'truck'), alone = !is.heroes.unicorn.carried;
+    I.step(3);
+    W.exit();
+    I.step(6);
+    return { at, sec, alone, phase: I.shop.phase, hidden: document.getElementById('ui').classList.contains('sailing'), input: I.app.input.on };
+  });
+  ok('one alone in the workshop, the other in the crane: the buttons come back', r.at === 'crane' && r.sec > 0 && r.alone && r.phase === 'out' && !r.hidden && r.input, r);
 }
 
 // ---- What was made travels along ----

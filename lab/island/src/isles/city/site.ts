@@ -8,7 +8,7 @@ import { clamp, easeOutBack } from '../../core/math.ts';
 import { WHO, type Who } from '../../core/types.ts';
 import { stayPut } from '../../render/bake.ts';
 import { DYES } from '../../render/palette.ts';
-import { instances, toyMat } from '../../render/toy.ts';
+import { bigMat, instances, toyMat } from '../../render/toy.ts';
 import { note } from '../../sound/sound.ts';
 import { ink } from '../../toys/build/shared.ts';
 import type { Island } from '../../island.ts';
@@ -61,7 +61,7 @@ export class Site implements Part {
     const { is } = city;
     this.y = is.ground.height(LOT.x, LOT.z);
     this.meshes = KINDS.map((_, k) => {
-      const o = instances(piece(k as Kind), MOST + 10, toyMat, false);
+      const o = instances(piece(k as Kind), MOST + 10, bigMat, false);
       stayPut(o, LOT.x, 5, LOT.z, 13);
       o.name = 'piece' + k;
       is.scene.add(o);
@@ -210,6 +210,11 @@ export class Site implements Part {
     if (col && (inked || w === 'unicorn')) return 'colour';
     if (win) return 'window';
     return col || ((inked || w === 'unicorn') && this.top(plot) > 0) ? 'colour' : null;
+  }
+
+  /** Is there a window still to be put in? */
+  bare(plot: number): boolean {
+    return this.next(plot, 'window') !== null;
   }
 
   private round = 0;

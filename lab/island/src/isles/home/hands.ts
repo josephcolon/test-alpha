@@ -5,8 +5,7 @@
  * can go to everything that likes it.
  */
 import { Vector3 } from 'three';
-import type { Who } from '../../core/types.ts';
-import { WHO } from '../../core/types.ts';
+import { WHO, other, type Who } from '../../core/types.ts';
 import type { Island, Toy } from '../../island.ts';
 import { aboard } from '../../toys/build/shared.ts';
 import { addIcon } from '../../ui/icons.ts';
@@ -88,6 +87,17 @@ export class Hands {
   /** A big thing with a slot of its own. */
   hug(w: Who, kind: string, tag: unknown, slot: Slot, low = 0.1, size = slot.size): Held | null {
     return this.free(w, true) ? this.up(w, { kind, tag, slot, big: true, low, size, t: 0, x0: slot.x, y0: slot.y, z0: slot.z }) : null;
+  }
+
+  /** Both arms free for something big: small things hop over to the friend, a big one is put down. */
+  clear(w: Who): void {
+    const mine = this.held[w], o = other(w);
+    if (mine[0]?.big) { this.drop(w); return; }
+    for (const h of mine.splice(0)) {
+      if (!this.free(o)) { this.release(h); continue; }
+      Object.assign(h, { t: 0, x0: h.slot.x, y0: h.slot.y, z0: h.slot.z });
+      this.held[o].push(h);
+    }
   }
 
   private up(w: Who, h: Held): Held {

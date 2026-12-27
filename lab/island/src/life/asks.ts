@@ -118,7 +118,7 @@ export function bring(is: Island, f: Friend, ids: readonly string[], icon: strin
       if (balls) {
         is.folk.to(o, b.x, b.z, 2.3, b.y);
         is.folk.face(o, b.x, b.z);
-        o.then = chase(3);
+        o.then = Object.assign(chase(3), { verb: 'kick' });
         return;
       }
       // Anything else is pushed: go behind it, seen from the friend, then straight on.
@@ -231,7 +231,7 @@ export function dig(is: Island, f: Friend, at: Spot, icon: string, deep = 0.7): 
             work(left - 1)(v);
           });
         };
-        o.then = work(3);
+        o.then = Object.assign(work(3), { verb: (bite as { verb?: string }).verb });
         return;
       }
       // A heap: fetch some from beside it and put it here. Her hooves throw the sand a little further on.

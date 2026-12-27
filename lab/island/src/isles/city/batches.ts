@@ -54,6 +54,6 @@ export interface Batches {
 const BOXES = 150, BALLS = 330;
 
 export function batches(scene: Scene): Batches {
-  const box = instances(slab(new Builder(), 1, 1, 1, 0xffffff).build(), BOXES, toyMat, false), ball = instances(new Builder().ball(1, 0xffffff, { seg: 8, rings: 5 }).build(), BALLS, toyMat, false);
+  const box = instances(slab(new Builder(), 1, 1, 1, 0xffffff).build(), BOXES, toyMat, false), ball = instances(new Builder().ball(1, 0xffffff, { seg: 7, rings: 4 }).build(), BALLS, toyMat, false);
   return { boxes: new Batch(scene, box, BOXES), balls: new Batch(scene, ball, BALLS), casters: new Batch(scene, shadeBoxes(72), 72) };
 }

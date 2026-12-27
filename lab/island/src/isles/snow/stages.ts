@@ -54,7 +54,7 @@ export const installNeighbours: InstallToy = (is) => {
     return rises;
   } });
 
-  // ---- And then for ever ----
+  // ---- And then for ever ----  Never something that has not come to the isle yet.
   const somebody = (make: (f: Friend) => Ask | null) => (): Ask | null => { const f = idleFriend(is); return f && make(f); }, { rng } = is;
   grow.endless({ id: 'pal', make: somebody((f) => ask.pal(is, f, rng.int(1, 3))) });
   grow.endless({ id: 'dressup', make: somebody((f) => ask.dressUp(is, f, rng.int(2, 4))) });
@@ -65,10 +65,10 @@ export const installNeighbours: InstallToy = (is) => {
   grow.endless({ id: 'fishagain', make: somebody((f) => ask.fishFor(is, f, rng.int(1, 2))) });
   grow.endless({ id: 'poolmix', make: somebody((f) => ask.mixPool(is, f)) });
   grow.endless({ id: 'bathagain', make: somebody((f) => ask.bathe(is, f, 4)) });
-  grow.endless({ id: 'lampagain', make: somebody((f) => ask.light(is, f, rng.int(1, 3))) });
+  grow.endless({ id: 'lampagain', make: somebody((f) => (hub.lanterns!.open ? ask.light(is, f, rng.int(1, 3)) : null)) });
   // Only when it is evening anyway: nobody turns the day round for this one.
   grow.endless({ id: 'ribbon', make: somebody((f) => (is.day.night > 0.6 ? ask.lights(is, f) : null)) });
-  grow.endless({ id: 'whirl', make: somebody((f) => ask.ride(is, f)) });
+  grow.endless({ id: 'whirl', make: somebody((f) => (hub.carousel!.open ? ask.ride(is, f) : null)) });
   grow.endless({ id: 'sealball', make: () => { const s = hub.hole!.seal; return folk.openWish(s) || s.on ? null : ask.juggle(is); } });
   commonEndless(is);
   return { id: 'neighbours', state: () => grow.state() };

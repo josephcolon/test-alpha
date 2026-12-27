@@ -101,7 +101,7 @@ const gems = (b: Builder): void => {
 };
 
 export const CRAFT_ROOMS: Record<'wool' | 'salon' | 'gems', RoomSpec> = {
-  wool: { back: 0xffead2, friend: { x: -2.15, z: -0.95, yaw: 0.65, scale: 0.6 }, aside: [0, 0], build: wool },
-  salon: { back: 0xfff3e2, friend: { x: -2.5, z: -1.25, yaw: 0.6, scale: 0.55 }, aside: [0, 0], build: salon },
-  gems: { back: 0xffeef4, friend: { x: -2.15, z: -0.95, yaw: 0.65, scale: 0.6 }, aside: [0, 0], build: gems },
+  wool: { top: TOP, back: 0xffead2, friend: { x: -2.15, z: -0.95, yaw: 0.65, scale: 0.6 }, aside: [0, 0], build: wool },
+  salon: { top: STAGE, back: 0xfff3e2, friend: { x: -2.5, z: -1.25, yaw: 0.6, scale: 0.55 }, aside: [0, 0], build: salon },
+  gems: { top: TOP, back: 0xffeef4, friend: { x: -2.15, z: -0.95, yaw: 0.65, scale: 0.6 }, aside: [0, 0], build: gems },
 };

@@ -9,6 +9,9 @@ import type { Who } from '../core/types.ts';
 /** How much learning there is: now and then, about half, or in most of the endless wishes. */
 export type Style = 'cozy' | 'mixed' | 'school';
 export const STYLES: readonly Style[] = ['cozy', 'mixed', 'school'];
+/** Whether the bird and its trail show the next step: always, faintly, or not at all. */
+export type Show = 'always' | 'softly' | 'never';
+export const SHOWS: readonly Show[] = ['always', 'softly', 'never'];
 /** Minutes until the evening rest; 0 is no limit. */
 export const LIMITS = [0, 10, 15, 20, 30] as const;
 export const ALPHABET = 'abcdefghijklmnopqrstuvwxyz';
@@ -31,12 +34,13 @@ export interface Choices {
   /** Less motion, whatever the phone says. */
   calm: boolean;
   limit: number;
+  way: Show;
 }
 
 const DEFAULTS: Choices = {
   names: { truck: 'Jojo', unicorn: 'Lina' },
   left: 'unicorn', style: 'mixed', letters: 'maspticdnobfu', words: [], sums: 5, count: 5,
-  sound: true, music: false, calm: false, limit: 0,
+  sound: true, music: false, calm: false, limit: 0, way: 'always',
 };
 const SLOT = 'settings';
 
@@ -71,6 +75,7 @@ export function cleanChoices(raw: Record<string, unknown>): Choices {
     count: whole(raw.count, 2, 5, DEFAULTS.count),
     sound: flag('sound'), music: flag('music'), calm: flag('calm'),
     limit: LIMITS.find((m) => m === raw.limit) ?? 0,
+    way: SHOWS.find((w) => w === raw.way) ?? DEFAULTS.way,
   };
 }
 

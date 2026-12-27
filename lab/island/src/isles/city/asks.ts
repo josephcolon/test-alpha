@@ -18,7 +18,9 @@ import type { Wheel } from './wheel.ts';
 import { DRUM, type Parade } from './parade.ts';
 import { WALL } from './mural.ts';
 
-const FRONT_Z = LOT.z + 3;
+/** Before the fronts, near enough to paint them. */
+export const FRONT_Z = LOT.z + 3;
+export interface Job { kind: Kind; plot: number }
 
 export class Asks {
   private readonly city: City;
@@ -59,7 +61,7 @@ export class Asks {
   }
 
   /** The best plot to go on with: one that is begun, else an empty one near the middle. */
-  private lot(): number {
+  lot(): number {
     const { site } = this.city;
     let best = -1, bs = -1e9;
     for (let i = 0; i < LOT.plots; i++) {
@@ -75,15 +77,17 @@ export class Asks {
     this.city.is.folk.to(o, PAD.x, PAD.z, 1.6, 1);
   }
 
+  /** What a plot lacks before somebody can live there: a room with a door, then a roof. */
+  needs(p: number): Job[] {
+    const { site } = this.city, t = site.loose(p), all: Job[] = [];
+    if (!site.pieces.some((o) => o.plot <= p && o.plot + KINDS[o.kind]!.wide > p && KINDS[o.kind]!.panes.length)) all.push({ kind: 1, plot: p });
+    if (!t || !KINDS[t.kind]!.cap || all.length) all.push({ kind: 4, plot: p });
+    return all;
+  }
+
   /** One more house somebody can live in. */
   home(f: Friend, icon = 'crane|house'): Ask {
-    const { site, is } = this.city, from = site.homes, done = (): boolean => site.homes > from;
-    const needs = (p: number): { kind: Kind; plot: number }[] => {
-      const t = site.loose(p), all: { kind: Kind; plot: number }[] = [];
-      if (!site.pieces.some((o) => o.plot <= p && o.plot + KINDS[o.kind]!.wide > p && KINDS[o.kind]!.panes.length)) all.push({ kind: 1, plot: p });
-      if (!t || !KINDS[t.kind]!.cap || all.length) all.push({ kind: 4, plot: p });
-      return all;
-    };
+    const { site, is } = this.city, from = site.homes, done = (): boolean => site.homes > from, needs = (p: number) => this.needs(p);
     return {
       ...this.base(f, icon), done,
       goal: (w, o) => {
@@ -96,20 +100,24 @@ export class Asks {
     };
   }
 
+  /** What is still missing for a beam from one house to the next but one. */
+  span(): Job[] {
+    const { site } = this.city;
+    // Where two plots with one between them need the least.
+    let p = 2, best = 1e9;
+    for (let i = 0; i + 2 < LOT.plots; i++) { const a = site.top(i), b = site.top(i + 2), c = site.top(i + 1), cost = Math.abs(a - b) * 2 + (a ? 0 : 1.5) + (b ? 0 : 1.5) + Math.max(0, c - Math.max(a, b)) * 3 + (Math.max(a, b, c) > 6 ? 30 : 0); if (cost < best) { best = cost; p = i; } }
+    const jobs: { kind: Kind; plot: number }[] = [];
+    if (site.top(p) < 1) jobs.push({ kind: 0, plot: p });
+    if (site.top(p + 2) < 1) jobs.push({ kind: 0, plot: p + 2 });
+    jobs.push({ kind: 3, plot: p });
+    return jobs;
+  }
+
   /** A beam that lies over an open gap between two houses. */
   bridge(f: Friend): Ask {
     const { site } = this.city;
     const good = (): boolean => site.pieces.some((o) => o.kind === 3 && o.y > 1);
-    const plan = (): { kind: Kind; plot: number }[] => {
-      // Where two plots with one between them need the least.
-      let p = 2, best = 1e9;
-      for (let i = 0; i + 2 < LOT.plots; i++) { const a = site.top(i), b = site.top(i + 2), c = site.top(i + 1), cost = Math.abs(a - b) * 2 + (a ? 0 : 1.5) + (b ? 0 : 1.5) + Math.max(0, c - Math.max(a, b)) * 3 + (Math.max(a, b, c) > 6 ? 30 : 0); if (cost < best) { best = cost; p = i; } }
-      const jobs: { kind: Kind; plot: number }[] = [];
-      if (site.top(p) < 1) jobs.push({ kind: 0, plot: p });
-      if (site.top(p + 2) < 1) jobs.push({ kind: 0, plot: p + 2 });
-      jobs.push({ kind: 3, plot: p });
-      return jobs;
-    };
+    const plan = (): Job[] => this.span();
     return {
       ...this.base(f, 'crane|highbridge'), done: good,
       goal: (w, o) => { this.toPad(w, o); o.then = (v) => this.stack(v, plan()); },

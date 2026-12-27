@@ -209,7 +209,8 @@ export function installFerry(is: Island): Ferry {
         any = true;
         // Led there just now with a finger: not put down there by the crossing, and not a hero whose way to
         // something else (a ball in the sea, a friend) leads over the deck. A tap on the ferry has its own way.
-        if (h.idle < 0.6 && !h.going && !is.folk.onErrand(h.who) && (h.pos.x - x) * dx + (h.pos.z - z) * dz > length + 1.1) on = h.who;
+        // A finger that points back at the land only leads round this way: that is no wish to sail.
+        if (h.idle < 0.6 && h.wish.x * dx + h.wish.z * dz > -2 && !h.going && !is.folk.onErrand(h.who) && (h.pos.x - x) * dx + (h.pos.z - z) * dz > length + 1.1) on = h.who;
       }
       if (!any) armed = true;
       stood = on && armed && is.party.on && !is.ui.choosing ? stood + dt : 0;

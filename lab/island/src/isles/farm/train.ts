@@ -154,6 +154,10 @@ export class Train {
   /** The first wagon of the train with nothing in it, or 0. */
   emptyWagon(): number { return this.tail.find((n) => n > 0 && this.cars[n]!.sheep < 0 && !this.cars[n]!.load.length) ?? 0; }
 
+  /** Somebody has just got on. A quick second press toots, it does not put them out again before it has come to a stop (or stands about for long, because something is in the way). */
+  get leaves(): boolean { return this.is.time - this.begins < 14; }
+  private begins = -9;
+
   // ---- Riding ----
 
   board(w: Who): void {
@@ -165,6 +169,7 @@ export class Train {
     this.seats[w].on();
     this.rides++;
     this.pause = 1.2;
+    this.begins = is.time;
     is.sound.play('ding', { x: this.nose.x, z: this.nose.z });
     this.invite();
     if (is.party.count === 1 && !aboard[other(w)]) is.tasks.after(0.35, () => { if (aboard[w]) this.seats[other(w)].on(); });
@@ -179,6 +184,8 @@ export class Train {
     flock.all.forEach((s, i) => { if (Math.hypot(s.x - this.nose.x, s.z - this.nose.z) < 14) is.tasks.after(0.4 + i * 0.16, () => { s.hop = 1; flock.say(s, 0.9 + (s.wagon >= 0 ? s.wagon * 0.15 : 0)); }); });
     for (const f of is.folk.friends) if (Math.hypot(f.x - this.nose.x, f.z - this.nose.z) < 14) is.tasks.after(0.5, () => { f.hop(2); f.say(); });
     if (this.speed < 1) this.invite();
+    // Whoever sits on it says go.
+    if (this.ridden && !this.here) this.pause = 0;
   }
 
   private invite(): void {
@@ -365,6 +372,7 @@ export class Train {
     const { is } = this;
     this.here = id;
     this.goal = null;
+    this.begins = -99;
     this.pause = PAUSE;
     this.unload = 0.5;
     this.ring[STOPS.findIndex((s) => s.id === id)] = 1;
@@ -464,34 +472,43 @@ export class Train {
     this.place(true);
     return true;
   }
-  /** The first time: it comes puffing in just as the ferry lands, a sheep in its wagon. */
+  /** The first time it stands beside the children, a sheep in its wagon: here is a train, and it waits for you. */
   welcome(): void {
     this.cars[1]!.on = true;
     this.tail.push(1);
-    this.seg = this.rails.east;
-    this.last = this.rails.west;
-    this.d = this.seg.near(STOPS[0].x, STOPS[0].z) - 12;
-    this.here = 'jetty';
+    this.seg = this.rails.west;
+    this.last = this.rails.east;
+    this.d = 8;
     this.place(true);
     this.seatSheep(1, 0);
-    // It waits round the corner until somebody plays.
     this.pause = 1e9;
-    let begun = false;
-    this.roll = () => {
-      if (begun || !this.is.party.on || this.is.ui.choosing) return;
-      begun = true;
-      this.roll = null;
-      const h = this.is.heroes[this.is.party.lead], close = Math.hypot(h.pos.x - POINTS.x, h.pos.z - POINTS.z) < 12;
-      this.is.tasks.after(close ? 0.6 : 1.2, () => { this.pause = 0; this.here = null; if (close) this.drawUp(); else this.goal = 'jetty'; this.toot(); });
-    };
+    this.roll = () => { if (this.is.party.on && !this.is.ui.choosing) { this.roll = null; this.pause = 90; this.toot(); } };
   }
-  /** The children begin by the points, far from every stop: it comes up from the creek and stands right beside them. */
+  /** The children begin by the points, far from every stop: called there, it comes up from the creek and stands right beside them. */
   private drawUp(): void {
     this.seg = this.rails.east;
     this.last = this.rails[this.way];
     this.d = this.seg.long - 3.6;
     this.holdAt = 8;
     this.place(true);
+  }
+  /** Come to the place beside the points and wait there: the ride that an adventure begins with. The next stop from there is the hay yard. */
+  fetch(): void {
+    this.way = 'west';
+    if (this.ridden || this.holdAt >= 0 || this.roll || this.waits) return;
+    this.goal = this.here = null;
+    this.pause = 0;
+    // Wherever it is just now: nobody sees it leave, and it comes puffing up from the creek.
+    if (inView(this.is, this.nose.x, this.nose.z, 4)) this.call('field'); else this.drawUp();
+  }
+  /** Standing ready beside the points; asked again and again, it stays there. */
+  private get waits(): boolean { return this.seg === this.rails.west && Math.abs(this.d - 8) < 0.5 && this.speed === 0; }
+  /** Where one gets on: at the engine when it stands, else where it is going to stand. */
+  platform(out: { x: number; z: number }): void {
+    if (this.waits && this.pause > 0) this.pause = Math.max(this.pause, 20);
+    const at = this.ready ? this.nose : this.goal === 'field' ? this.stopAt('field') : this.rails.west.at(8, q);
+    out.x = at.x;
+    out.z = at.z;
   }
   /** Where on the west or short line it draws up once, outside the stops; below 0: nowhere. */
   private holdAt = -1;

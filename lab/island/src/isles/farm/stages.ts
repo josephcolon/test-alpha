@@ -2,6 +2,7 @@
  * How the farm grows. The hand-made wishes use the big toys, each in another way; the wool house,
  * the orchard and the harvest table are new toys themselves and stay to be played with.
  */
+import { inView } from '../../toys/build/shared.ts';
 import type { InstallToy, Island } from '../../island.ts';
 import { commonEndless, thanks, type Ask } from '../../life/asks.ts';
 import type { Friend } from '../../life/friends.ts';
@@ -84,7 +85,13 @@ export const installStages: InstallToy = (is) => {
     const most = counter(is, 'stacked');
     folk.wish(cow, {
       id: 'haystack', icon: 'hay|haystack', done: () => most() > 0 && farm.hay.pile.length >= 4,
-      goal: (w, o) => S.give(w, o, ['hay'], 'haystack'), help: S.gift('hay', 'haystack'), grant: thanks(is, cow),
+      // A stack that is full already (the train's story piles it up) takes no more: first somebody jumps into it.
+      goal: (w, o) => {
+        if (farm.hay.pile.length < 6) { S.give(w, o, ['hay'], 'haystack'); return; }
+        is.folk.to(o, farm.hay.x, farm.hay.z, 2.4, 3.6);
+        o.then = (v) => { is.heroes[v].jolt(2); farm.hay.tumble(); };
+      },
+      help: (w) => { if (farm.hay.pile.length < 6) S.gift('hay', 'haystack')(w); else farm.hay.tumble(); }, grant: thanks(is, cow),
     });
     return [house.mesh, rope];
   } });
@@ -101,7 +108,7 @@ export const installStages: InstallToy = (is) => {
 
   // ---- 3: the harvest table under garlands ----
   grow.at(3, { ...PLACES.feast, dist: 26, build: (again) => {
-    const P = PLACES.feast, hall = raisePavilion(is, 'feast', garlands(), P.x, P.z), desk = folk.rise(tableModel(), P.x, P.z, again), table = (farm.table = new Table(is));
+    const P = PLACES.feast, hall = raisePavilion(is, 'feast', garlands(), P.x, P.z, 0), desk = folk.rise(tableModel(), P.x, P.z, again), table = (farm.table = new Table(is));
     is.ground.addCollider({ id: 'table', x: P.x - 0.9, z: P.z, r: 0.75, top: 1.1 });
     is.ground.addCollider({ id: 'table', x: P.x + 0.9, z: P.z, r: 0.75, top: 1.1 });
     is.ground.collidersChanged();
@@ -133,8 +140,19 @@ export function sheepRide(is: Island, S: Steps, f: Friend): Ask {
   const T = S.farm.train;
   let done = false;
   const off = is.events.on('farm', (e) => { if (e.what === 'arrived' && e.hex && T.cars.some((c) => c.sheep >= 0)) done = true; });
+  // They sit in the train already, and no sheep does: at the next stop one is waiting. Otherwise they could ride round for ever.
+  const hopOn = (): void => {
+    if (!T.ridden || !T.here || T.cars.some((c) => c.sheep >= 0)) return;
+    const n = T.emptyWagon(), car = T.cars[n];
+    if (n < 1 || !car) return;
+    const all = S.farm.flock.all, i = all.findIndex((q) => q.wagon < 0 && (Math.hypot(q.x - car.x, q.z - car.z) < 14 || !inView(is, q.x, q.z, 2)));
+    const s = all[i];
+    if (!s) return;
+    if (Math.hypot(s.x - car.x, s.z - car.z) > 14) is.ground.nearestOpen(car.x + 3, car.z + 3, 0.6, s);
+    T.seatSheep(n, i);
+  };
   return {
-    icon: 'sheep|train', by: f, at: is.folk.over(f), done: () => done,
+    icon: 'sheep|train', by: f, at: is.folk.over(f), done: () => { hopOn(); return done; },
     goal: (w, o) => {
       // No sheep near the train: she comes along when it is called to the meadow.
       if (!T.ridden && !T.cars.some((c) => c.sheep >= 0) && T.here !== 'jetty' && T.goal !== 'jetty') { const b = T.bellAt('jetty'); is.folk.to(o, b.x, b.z, 3, 1.6); o.then = () => T.call('jetty'); return; }

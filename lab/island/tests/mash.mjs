@@ -19,9 +19,13 @@ for (const [count, seed] of [[2, 3], [1, 4], [2, 5]]) {
     // They may have mashed their way onto the ferry: then the trip ends first, back where it began.
     let away = 0; for (; away < 400 && I.trip.phase !== 'home'; away++) { if (I.trip.phase === 'map') I.pick(null); I.step(0.1); } if (away) I.step(4);
     // Or into a workshop: the arrow leads out again.
-    if (I.app.shop.busy) { I.step(4); if (I.app.shop.bench) I.app.shop.bench.leave(); else for (const t of ['pointerdown', 'pointerup']) document.querySelector('.bn-exit')?.dispatchEvent(new PointerEvent(t, { pointerId: 5, bubbles: true })); for (let k = 0; k < 100 && I.app.shop.busy; k++) I.step(0.1); I.step(4); }
+    const leave = () => { if (I.app.shop.busy) { I.step(4); if (I.app.shop.bench) I.app.shop.bench.leave(); else for (const t of ['pointerdown', 'pointerup']) document.querySelector('.bn-exit')?.dispatchEvent(new PointerEvent(t, { pointerId: 5, bubbles: true })); for (let k = 0; k < 100 && I.app.shop.busy; k++) I.step(0.1); I.step(4); } };
+    leave();
     // Afterwards each hero still goes where it is told.
-    const free = {}; for (const w of ['truck', 'unicorn']) { const h = is.heroes[w], x = h.pos.x, z = h.pos.z, busy = h.busy; let far = 0; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { for (let k = 0; k < 90; k++) { h.idle = 0; h.steer(dx, dz, 1); I.step(1 / 60); far = Math.max(far, Math.hypot(h.pos.x - x, h.pos.z - z)); } } free[w] = [busy, +far.toFixed(1), +is.heroes[w].rig.root.scale.x.toFixed(2)]; }
+    const free = {}; for (const w of ['truck', 'unicorn']) { const h = is.heroes[w], x = h.pos.x, z = h.pos.z, busy = h.busy; let far = 0; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { for (let k = 0; k < 90; k++) { h.idle = 0; h.steer(dx, dz, 1); I.step(1 / 60); far = Math.max(far, Math.hypot(h.pos.x - x, h.pos.z - z)); } } free[w] = [busy, +far.toFixed(1), +is.heroes[w].rig.root.scale.x.toFixed(2)];
+      // Led straight up in front of a door it goes in, and takes the other along: that is an answer too.
+      if (h.busy) I.step(2);
+      leave(); }
     return { odd: odd.slice(0, 3), free, worst: +worst.toFixed(1), seen: Object.keys(seen), broken: I.broken, toys: JSON.stringify(I.toys).slice(0, 900) };
   }, { count, seed });
   ok(`${count} player(s), four minutes of mashing: heroes stay on the map`, r.odd.length === 0, JSON.stringify(r.odd)); ok('they are free and answer afterwards', Object.values(r.free).every((f) => !f[0] && f[1] > 2), JSON.stringify(r.free)); ok('many different things were offered', r.seen.length > 7, r.seen.join(' ')); ok('never far apart', r.worst < 32, r.worst); console.log('     ', r.toys); await p.close();

@@ -1,9 +1,10 @@
 // Trips from isle to isle: PORT=6101 node tests/travel.mjs. The real way with fingers, what travels along,
 // odd saves, and that nothing is left behind in memory after many trips.
-import { chromium } from 'playwright';
+import { chromium, webkit } from 'playwright';
 
 const url = `http://127.0.0.1:${process.env.PORT ?? 6011}/`;
-const browser = await chromium.launch({
+const safari = process.argv.includes('webkit');
+const browser = await (safari ? webkit : chromium).launch(safari ? {} : {
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--js-flags=--expose-gc', '--enable-precise-memory-info'],
 });
 const errors = [];
@@ -147,9 +148,11 @@ ok('made things are known on every isle', made[0] > 0 && made[1] === made[0], ma
 
 // ---- Nothing is left behind ----
 await open('?isle=home&manual&nosave&seed=2&q=0.4');
-const devtools = await context.newCDPSession(page);
+// Only Chromium can be told to collect its garbage and to weigh the heap; in Safari the counts below still hold.
+const devtools = safari ? null : await context.newCDPSession(page);
 /** Everything collected that can be, twice, because finalizers free the rest. */
 const settle = async () => {
+  if (!devtools) return { ...(await page.evaluate(() => __island.memory)), heap: 0 };
   await devtools.send('HeapProfiler.collectGarbage');
   await devtools.send('HeapProfiler.collectGarbage');
   const { usedSize, backingStorageSize = 0 } = await devtools.send('Runtime.getHeapUsage');
@@ -168,7 +171,7 @@ for (let k = 0; k < 20; k++) {
 for (const [id, list] of Object.entries(memory)) {
   const first = list[1], last = list.at(-1);
   ok(`${id}: five visits leave no geometry, texture, program or element`, ['geometries', 'textures', 'programs', 'elements'].every((k) => last[k] <= first[k]), `${first.geometries}/${last.geometries} ${first.textures}/${last.textures} ${first.programs}/${last.programs} ${first.elements}/${last.elements}`);
-  ok(`${id}: the heap stays flat`, last.heap < first.heap + 3e6, list.map((m) => (m.heap / 1e6).toFixed(1)).join(' ') + ' MB');
+  if (devtools) ok(`${id}: the heap stays flat`, last.heap < first.heap + 3e6, list.map((m) => (m.heap / 1e6).toFixed(1)).join(' ') + ' MB');
 }
 
 // ---- Odd saves ----

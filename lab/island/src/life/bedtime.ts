@@ -93,10 +93,10 @@ export const installBedtime: InstallToy = (is) => {
       done: () => asleep,
       goal: (_w, o) => {
         is.folk.to(o, x, z + (home ? 1.8 : 0), 2, y - 2);
-        o.then = (v) => {
+        o.then = is.folk.sign(home ? 'bed' : 'ferry', (v) => {
           if (home) is.together.ask({ who: v, icon: 'bed', x, z, go: goToBed });
           else is.interact.things.find((t) => t.id === 'ferry')?.acts[v]?.run(v);
-        };
+        });
       },
       grant: () => {},
     });
@@ -104,7 +104,7 @@ export const installBedtime: InstallToy = (is) => {
 
   is.events.on('dusk', (e) => {
     // It was evening already where they came from: then the lanterns have been.
-    evening = e.on && is.time < 3 ? LATER - 12 : 0;
+    evening = e.on && is.time < 3 ? LATER + 1 : 0;
     if (!e.on && offered && !asleep) is.wishes.drop('bed');
     offered = false;
   });
@@ -114,7 +114,7 @@ export const installBedtime: InstallToy = (is) => {
     id: 'bedtime',
     update(dt) {
       if (is.day.night > 0.6 && !asleep) evening += dt;
-      if (!offered && evening > LATER && !is.camera.staged && (!home || (garage && tower))) offer();
+      if (!offered && evening > LATER && (!is.camera.staged || is.time < 6) && (!home || (garage && tower))) offer();
       if (!asleep) return;
       song?.update(dt);
       // Somebody dreams: now and then a little star over a roof.

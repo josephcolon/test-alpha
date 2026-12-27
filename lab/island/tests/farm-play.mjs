@@ -10,6 +10,8 @@ const ok = (n, v, note = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL'
 p.on('pageerror', (e) => ok('no errors', false, e.message));
 await p.goto(`http://127.0.0.1:${process.env.PORT ?? 6121}/?isle=farm&nosave&q=0.5&seed=3`);
 await p.waitForFunction(() => window.__island);
+// Free play, with the guide set to never: with it the big button belongs to the next step (tests/way.mjs).
+await p.evaluate(() => __island.app.settings.set({ way: 'never' }));
 await p.waitForTimeout(1200);
 
 const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
@@ -58,7 +60,8 @@ ok('the train has come in by itself', s.train.near && s.train.speed === 0, JSON.
 
 // ---- Tap whatever anyone wishes for, as a child does ----
 const wished = [];
-for (let k = 0; k < 16 && (await look()).stage < 1; k++) {
+// Three wishes with walks between them: two minutes at the speed of a drawing without a graphics card.
+for (let k = 0; k < 26 && (await look()).stage < 1; k++) {
   const at = await p.evaluate(() => {
     const is = __island.island;
     const v = is.wishes.list.find((q) => !q.granted && q.bubble);

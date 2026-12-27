@@ -43,6 +43,8 @@ export class Folk {
   brush: ((who: Who, thing: Paintable) => void) | null = null;
   /** Clothes the children made for the friends: is.folk.dress(kind, outfit). */
   readonly wardrobe: Wardrobe;
+  /** Somebody is sent to a wish: it is the next step from now on (guide/guide.ts). */
+  onAsked: (who: Who, w: Wish) => void = () => {};
   private readonly errands: Record<Who, Errand | null> = { truck: null, unicorn: null };
   private readonly is: Island;
   private readonly eyes: Eyes;
@@ -141,12 +143,17 @@ export class Folk {
   }
 
   /** For `then`: a verb of the shovel, the hooves or the brush, done for them on arrival. False when it is not possible. */
-  doing(id: string, sec: number): (w: Who) => boolean {
-    return (w) => {
+  doing(id: string, sec: number): ((w: Who) => boolean) & { verb?: string } {
+    const run = (w: Who): boolean => {
       const v = this.is.interact.verbs.find((k) => k.id === id && k.who === w);
       return v ? this.is.interact.auto(w, v, sec) : false;
     };
+    // Which verb it is, so that its picture can be on the big button (guide/side.ts).
+    return Object.assign(run, { verb: id });
   }
+
+  /** For `then`: the picture that belongs on the big button while this is what it does. */
+  sign(icon: string, fn: (w: Who) => void): (w: Who) => void { return Object.assign((w: Who): void => fn(w), { icon }); }
 
   /** Dig at a spot, looking to (lx, lz). A full truck first tips its load out behind itself. */
   digAt(w: Who, o: Goal, x: number, z: number, lx: number, lz: number, sec: number): void {
@@ -154,20 +161,20 @@ export class Folk {
     this.face(o, lx, lz);
     if (w === 'unicorn') { o.then = this.doing('paw', 0.1); return; }
     const scoop = this.doing('scoop', sec);
-    o.then = (v) => {
+    o.then = Object.assign((v: Who): void => {
       if (this.doing('tip', 0.1)(v) || this.doing('tipAway', 0.1)(v)) this.whenFree(v, () => { scoop(v); });
       else scoop(v);
-    };
+    }, { verb: 'scoop' });
   }
 
   /** Paint or wake something from (x, z). A truck without colour drives through the puddle first. */
   paintAt(w: Who, o: Goal, x: number, z: number, y: number, thing: Paintable | null = null): void {
     this.to(o, x, z, thing ? 0.4 : 0.8, y);
     if (w === 'truck' && ink.truck.left <= 0 && this.puddle) { o.via = true; o.vx = this.puddle.x; o.vz = this.puddle.z; }
-    o.then = (v) => {
+    o.then = Object.assign((v: Who): void => {
       if (thing && this.brush) this.brush(v, thing);
       else if (!this.doing('brush', 0.1)(v)) this.doing('magic', 0.1)(v);
-    };
+    }, { verb: w === 'truck' ? 'brush' : 'magic' });
   }
 
   /** As soon as this hero has finished what it does now. Not when a child leads it elsewhere meanwhile. */
@@ -221,9 +228,18 @@ export class Folk {
     is.sound.play('sparkle', { x, z });
   }
 
+  /** What they were sent for is done: nobody goes on with it (guide/guide.ts). */
+  drop(who: Who): void {
+    const h = this.is.heroes[who];
+    if (!this.errands[who]) return;
+    this.errands[who] = null;
+    if (h.going) h.halt();
+  }
+
   /** Somebody touched this wish: show the way, go there and begin. */
   ask(who: Who, w: Wish): void {
     const { is } = this;
+    this.onAsked(who, w);
     if (w.bubble) is.ui.bounce(w.bubble);
     w.by?.hop(2);
     w.by?.say(1.2);

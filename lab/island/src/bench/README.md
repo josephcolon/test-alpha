@@ -124,12 +124,15 @@ What every kind gives you without asking:
 - **Work steps**: a tap is one notch (three by default). Any movement counts, in any direction. Holding works by itself.
 - **Choosing steps**: a tap sends the thing to its place, and so does letting go anywhere. Let go right at a place and it goes there.
   Nobody ever chooses for the child: the hand shows how, and the step waits. Only `once` parts that each have exactly one place left are put in by the friend.
-- **A pause**: the next thing glows, then a small hand shows the motion, then the friend helps until it is done (work only, never a choice).
+- **What now?** A card at the top holds the picture of the step and what to do in three words at most (`words.ts`, by the step's icon: a new
+  icon needs its words there). From the first moment exactly one thing glows for each child, in that child's colour, and after 0.8 s a hand shows
+  the motion on it. Both wait while the child works (`PATIENCE` in bench.ts), and come at once when a finger hits nothing. After free making it is the tick that calls.
+- **A long pause**: the friend helps until it is done (work only, never a choice).
 - **Two children**: each finger belongs to the half it came down on. A child who is finished may help on the other side.
   Choices are dealt out evenly: with an odd number one thing is left out, so both trays hold the same count. `once` parts are all dealt.
 - **Leaving with two**: the arrow leaves at once when the other child has not touched anything for 5 s. Otherwise that child gets a second
   arrow (`data-tap="bench-exit-too"`) on its side; pressing it, or 5 s of rest, agrees; working on, by whoever asked, takes it back.
-- **Free steps** end with the green tick; with two, both say so, or one does and the other has stopped for a while.
+- **Free steps** end with the green tick; with two, both say so, or one does and the other has stopped for a while. Whoever has pressed gets no hand any more; the other one's tick gets it a second later.
 
 ### More kinds, for machines
 

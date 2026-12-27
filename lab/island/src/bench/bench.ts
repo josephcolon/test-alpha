@@ -48,6 +48,8 @@ interface Draft {
   store: Record<string, unknown>;
   half: unknown;
 }
+/** The ring that says "here" wears its child's colour, as the trail outside does. */
+const HUE: Readonly<Record<Who, number>> = { truck: 0xffb020, unicorn: 0xff6fb0 };
 const newHint = (): Hint => ({ motion: 'tap', x: 0, y: 0, tx: 0, ty: 0, gx: 0, gy: 0, gz: 0, size: 0.3, tray: false });
 const v = new Vector3(),
   v2 = new Vector3(),
@@ -55,10 +57,15 @@ const v = new Vector3(),
   plane = new Plane(),
   skyWas = new Color(),
   low = new Vector3();
-/** Seconds of quiet before the next thing glows, a hand shows how, and the friend lends a hand. */
 /** A child whose side has been still for so long does not mind leaving. */
 const STILL = 5;
-export const PATIENCE = { glow: 2.6, hand: 4.6, friend: 13, share: 27 } as const;
+/**
+ * Seconds of quiet before the next thing glows, a hand shows how, the green tick calls (after
+ * free making), and the friend lends a hand. A new step does not wait: its first thing glows
+ * with it, and the hand is there after START.
+ */
+export const PATIENCE = { glow: 0.7, hand: 2.2, tick: 3, pass: 6, friend: 11, share: 27 } as const;
+const START = 0.8;
 
 export class Bench {
   readonly scene = new Scene();
@@ -132,6 +139,8 @@ export class Bench {
     this.fx = new BenchFx(this.scene, new Rng(this.seed + 5));
     this.fx.reduced = this.reduced;
     this.room = buildRoom(def.room);
+    this.room.hue(0, HUE[this.sides[0]]);
+    this.room.hue(1, HUE[this.sides[1]]);
     this.scene.add(this.room.root);
     this.scene.background = new Color(this.room.back);
     this.tray = new Tray(this);
@@ -149,7 +158,7 @@ export class Bench {
         agree: () => this.leave(),
         tick: (h) => this.tick(h),
       },
-      this.project.steps.map((s) => s.icon),
+      this.project.steps,
       o.players === 2,
     );
     this.resize();
@@ -340,7 +349,7 @@ export class Bench {
     this.said[0] = this.said[1] = false;
     this.wait = 0;
     this.readyFor = 0;
-    this.quiet[0] = this.quiet[1] = 0.6;
+    this.quiet[0] = this.quiet[1] = PATIENCE.hand - START;
     this.ui.setPlan(i);
     // Made first: a step may choose its view by what was made before.
     this.step = def.make();
@@ -462,7 +471,7 @@ export class Bench {
       f.hold.down?.(f);
     } else {
       this.poke(f);
-      this.quiet[f.half] = Math.max(this.quiet[f.half]!, PATIENCE.glow);
+      this.quiet[f.half] = Math.max(this.quiet[f.half]!, PATIENCE.hand);
     }
   }
   /** Nothing to do here? It still answers: a soft puff, and the friend looks up. */
@@ -570,14 +579,14 @@ export class Bench {
       const h = i as Half,
         hint = this.hints[h]!,
         q = (this.quiet[h] = this.quiet[h]! + dt),
-        some = !(ready && q > 1) && s.hint(h, hint);
+        some = !ready && s.hint(h, hint);
       const ui = this.players === 1 ? 1 : h;
-      this.ui.tick(ui, ready, this.said[h]!, q > PATIENCE.glow);
+      this.ui.tick(ui, ready, this.said[h]!, q > PATIENCE.tick);
       if (some && q > PATIENCE.glow) {
         this.glow(hint, h);
       } else this.room.halo(h, null, 0, this.cam);
       if (some && q > PATIENCE.hand) this.ui.hand(h, hint, q - PATIENCE.hand);
-      else if (ready && q > PATIENCE.hand + 2) {
+      else if (ready && !this.said[h] && (q > PATIENCE.pass || (this.players === 2 && this.said[h ? 0 : 1] && q > 1))) {
         const p = this.ui.tickAt(ui);
         hint.motion = 'tap';
         hint.x = p.x;
@@ -604,15 +613,20 @@ export class Bench {
     }
   }
   private glow(h: Hint, half: Half): void {
-    low.set(h.gx, h.gy, h.gz);
-    this.room.halo(half, low, h.size, this.cam, h.tray ? 0.55 : 1, this.time);
+    let { size } = h;
+    if (h.tray) {
+      // What is to be touched glows, and that lies in the tray; the hand shows where it goes.
+      this.rayAt(h.x, h.y).ray.at(3, low);
+      size = TRAY_RING / this.pxAt(low);
+    } else low.set(h.gx, h.gy, h.gz);
+    this.room.halo(half, low, size, this.cam, 1, this.time);
   }
   private moveCam(dt: number): void {
     const L = this.look,
       G = this.goal,
       r = this.snapCam ? 1000 : this.reduced ? 12 : 3.6,
       tray = this.tray.px,
-      top = 40,
+      top = CARD,
       free = Math.max(0.4, (this.h - tray - top) / this.h),
       t = Math.tan((this.cam.fov * Math.PI) / 360);
     const dist = Math.max(G.h / (2 * t * free), G.w / (2 * t * this.cam.aspect));
@@ -721,4 +735,8 @@ export class Bench {
     };
   }
 }
+/** Px from the middle of a thing in the tray to the ring round it. */
+const TRAY_RING = 34;
+/** Px at the top of the picture that belong to the card. */
+const CARD = 62;
 const nothing = (): void => {};

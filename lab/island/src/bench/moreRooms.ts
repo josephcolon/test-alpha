@@ -12,6 +12,8 @@ import type { RoomId } from './types.ts';
 
 export interface RoomSpec {
   back: number;
+  /** Height of a table or stage in the middle, if there is one. */
+  top?: number;
   friend: { x: number; z: number; yaw: number; scale: number };
   aside: readonly [number, number];
   build(b: Builder): void;

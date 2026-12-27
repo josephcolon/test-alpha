@@ -135,13 +135,28 @@ export class Grow {
     return true;
   }
 
+  /** An adventure is over, and its place rises as the reward: the isle has grown to this stage at least. */
+  to(stage: Stage): void {
+    if (this.now >= stage) return;
+    // The bloom that the wishes had earned meanwhile is this one.
+    this.due = -1;
+    this.bloom();
+  }
+
+  /** A story is over: what the wishes have earned meanwhile rises now, never in the middle of one. */
+  rise(): void {
+    if (this.due < 0 || this.now >= 3) return;
+    this.due = -1;
+    this.bloom();
+  }
+
   private count(delay: number): void {
     const want = this.def.wishes[this.now];
     if (this.now >= 3 || !want?.length || this.due >= 0) return;
     const had = wishesIn(this.is.save), n = want.filter((id) => had.includes(id)).length;
     if (n < Math.ceil(want.length * MOST)) return;
     // At night no passing wishes come, and an isle without templates has none: then the hand-made ones are enough.
-    if (this.since >= ENOUGH[this.now as 0 | 1 | 2] || !this.templates.length || this.is.day.night > 0.5) this.due = delay;
+    if (this.since >= (this.def.enough ?? ENOUGH)[this.now as 0 | 1 | 2] || !this.templates.length || this.is.day.night > 0.5) this.due = delay;
   }
 
   private build(g: Growth, again: boolean): Object3D[] {
@@ -196,6 +211,7 @@ export class Grow {
     if (this.due >= 0) {
       // Not while somebody chooses, sails or watches something else.
       if (is.ui.choosing || is.camera.staged || is.camera.glancing || !is.party.on) return;
+      if (is.adventures.guiding && is.adventures.now && is.adventures.now.spec.id !== 'ferry') return;
       this.due -= dt;
       if (this.due < 0) this.bloom();
       return;

@@ -322,6 +322,8 @@ export function free(is: Island, x: number, z: number, r: number): boolean {
   if (ground.deckAt(x, z) || ground.depth(x, z) > 0 || y < 0.25 || is.sand.diggable(x, z) || !ground.open(x, z, y, r)) return false;
   const door = is.doors.nearest(x, z);
   if (door && Math.hypot(door.x - x, door.z - z) < 4.6) return false;
+  // Stones in front of the spring or the stack shut everybody out for as long as the letters stood there.
+  for (const k in is.def.places) { const p = is.def.places[k]!; if (Math.hypot(p.x - x, p.z - z) < 4.4) return false; }
   for (const o of is.physics.bodies) if (o.on && Math.hypot(o.x - x, o.z - z) < o.r + 0.9) return false;
   for (const t of is.interact.things) if (t.on && t.size > 0 && Math.hypot(t.x - x, t.z - z) < 1.9) return false;
   return Math.abs(ground.height(x + 0.8, z) - ground.height(x - 0.8, z)) < 0.5;

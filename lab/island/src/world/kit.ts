@@ -87,6 +87,7 @@ export class Kit {
   readonly houses: Paintable[] = [];
   readonly boats: Boat[] = [];
   private readonly limit: Required<Capacity>;
+  private readonly kept: (readonly [number, number, number])[] = [];
   private readonly squashed: { m: Mesh; t: number; f: number }[] = [];
   private readonly leafColours: Record<string, readonly number[]>;
 
@@ -139,8 +140,12 @@ export class Kit {
     return true;
   }
 
-  /** Nothing solid within r. */
+  /** Room for what comes later or is built elsewhere: x, z, radius. Nothing is scattered there. */
+  reserve(...spots: readonly (readonly [number, number, number])[]): void { this.kept.push(...spots); }
+
+  /** Nothing solid within r, and nobody has reserved the spot. */
   free(x: number, z: number, r: number): boolean {
+    for (const [kx, kz, kr] of this.kept) if (Math.hypot(kx - x, kz - z) < kr + r) return false;
     for (const c of this.is.ground.colliders) if (Math.hypot(c.x - x, c.z - z) < c.r + r) return false;
     return true;
   }
@@ -249,7 +254,8 @@ export class Kit {
     const { rng } = this;
     for (let tries = 0, k = 0; tries < 900 && k < n; tries++) {
       const x = rng.range(x0, x1), z = rng.range(z0, z1);
-      if (sampleBase(baseGrass, x, z) <= 0.75 || sampleBase(basePath, x, z) >= 0.05 || !this.free(x, z, 1) || !this.roomy(x, z, 5)) continue;
+      // Room to drive round it, as with the rocks: five bushes close together once made a pen.
+      if (sampleBase(baseGrass, x, z) <= 0.75 || sampleBase(basePath, x, z) >= 0.05 || !this.free(x, z, 2.2) || !this.roomy(x, z, 5)) continue;
       const yaw = rng.range(0, 6);
       this.bush(x, z, rng.range(0.75, 1.15), yaw);
       k++;

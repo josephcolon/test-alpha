@@ -166,6 +166,8 @@ export class Goods {
     return best;
   }
 
+  /** A story is on its way to somebody with what they carry: a quick second press does not drop it. */
+  holds = false;
   count(kind: Good): number {
     let n = 0;
     for (const c of this.all) if (c.kind === kind && c.where !== 'idle') n++;
@@ -266,7 +268,7 @@ export class Goods {
       can: () => !aboard[w] && this.rest[w] <= 0 && this.nearest(h.pos.x, h.pos.z, REACH, (c) => this.fits(w, c.kind)) !== null,
       run: () => this.gather(w),
     });
-    interact.addVerb({ id: 'putdown', who: w, rank: 0.75, icon: 'putdown', can: () => !aboard[w] && this.carried[w].length > 0, run: () => this.drop(w) });
+    interact.addVerb({ id: 'putdown', who: w, rank: 0.75, icon: 'putdown', can: () => !aboard[w] && !this.holds && this.carried[w].length > 0, run: () => this.drop(w) });
   }
 
   // ---- Every step ----
@@ -356,8 +358,8 @@ export const installGoods: InstallToy = (is) => {
   const farm = farmOf(is), g = (farm.goods = new Goods(is));
   if (!g.load(is.save.get<unknown>('goods', null))) {
     // The first visit: a few things to stumble over.
-    for (const [x, z] of [[-21.6, -5.8], [-24, -3.9], [16.6, 6], [21.8, 3.8]] as const) g.make('hay', x, z);
-    g.make('pumpkin', 1.8, 2.2);
+    for (const [x, z] of [[-21.6, -5.8], [-22.4, -7.6], [16.6, 6], [21.8, 3.8]] as const) g.make('hay', x, z);
+    g.make('pumpkin', 0.2, 2.6);
     g.make('apple', 0.2, 3.4);
   }
   is.save.onWrite(() => is.save.set('goods', g.save()));

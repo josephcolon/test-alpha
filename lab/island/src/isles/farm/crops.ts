@@ -154,6 +154,18 @@ export class Crops {
   ripe(i: number, kind: Crop | null = null): boolean { return this.kind[i]! >= 0 && this.size[i]! >= RIPE && this.giant[i]! < 0.8 && (!kind || CROPS[this.kind[i]!] === kind); }
   empty(i: number): boolean { return this.tilled[i] === 1 && this.kind[i]! < 0 && this.usable(i); }
   thirsty(i: number): boolean { return this.kind[i]! >= 0 && this.size[i]! < RIPE; }
+  /** So many of this one stand ripe: a story that needs a carrot does not wait for the rain. */
+  stand(kind: Crop, n: number): void {
+    const k = CROPS.indexOf(kind);
+    let have = this.count((i) => this.ripe(i, kind));
+    for (const fresh of [false, true]) for (let i = 0; i < N && have < n; i++) {
+      if (fresh ? !this.empty(i) : this.kind[i] !== k || this.size[i]! >= RIPE) continue;
+      if (fresh) { this.kind[i] = k; this.hex[i] = this.giant[i] = 0; }
+      this.size[i] = RIPE;
+      this.dirty = true;
+      have++;
+    }
+  }
   count(fits: (i: number) => boolean): number { let n = 0; for (let i = 0; i < N; i++) if (fits(i)) n++; return n; }
 
   /** It pops out of the ground: onto the hero who came through, or just beside. */

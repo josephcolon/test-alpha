@@ -25,6 +25,7 @@ import { installFlock } from './flock.ts';
 import { installGoods } from './goods.ts';
 import { installHay } from './hay.ts';
 import { HURDLE, PLACES, ROADS, land, riverX } from './land.ts';
+import { installAdventures } from './adventures.ts';
 import { installLate } from './line.ts';
 import { installMills } from './mill.ts';
 import { installPlough } from './plough.ts';
@@ -60,26 +61,23 @@ function build(is: BuildSite): ReturnType<Kit['finish']> {
   for (const r of [rails.east, rails.west, rails.short]) for (let d = 0; d < r.long; d += 1.4) { const p = r.at(d, { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }); keep.push(is.ground.addCollider({ id: 'keep', x: p.x, z: p.z, r: 1.25, top: 0.1 })); }
 
   kit.fence(28.6, 5.8, 31.4, 3.4);
-  kit.fence(G.x + 4.6, 1.4, G.x + 8.4, 1.4);
-  const trees = [[-32, -8.6, 1.1], [30.6, -7.4, 1.05], [31.6, 1.4, 0.95], [-32, -3.4, 1], [6.6, 3.4, 0.9], [-5.2, -13.8, 1], [11.6, -13.4, 0.95], [24.4, -15, 1], [6.8, 17.2, 0.95], [-14.6, -19, 1]] as const;
+  const trees = [[-32, -8.6, 1.1], [30.6, -7.4, 1.05], [31.6, 1.4, 0.95], [-32, -3.4, 1], [-5.2, -13.8, 1], [11.6, -13.4, 0.95], [24.4, -15, 1], [6.8, 17.2, 0.95], [-14.6, -19, 1]] as const;
   for (const [x, z, s] of trees) if (!onTrack(x, z, 2)) kit.tree(0, x, z, s);
   for (const [x, z, s] of [[-24.4, -18, 1.05], [4.8, -19.6, 1], [15.6, -18.4, 0.95], [29, -13.4, 0.95]] as const) if (!onTrack(x, z, 2)) kit.tree(1, x, z, s);
-  for (const [x, z] of [[-9, -4.8], [4.2, 1.2], [-16.6, -5], [23, 4.4], [13.4, -0.4], [-4.4, 3]] as const) kit.lamp(x, z);
+  for (const [x, z] of [[4.8, -4.4], [23, 4.4], [13.4, -1.2]] as const) kit.lamp(x, z);
   kit.meadow(25, -0.6, 3.6, 24, true, [0xffffff, 0xffe066]);
-  kit.meadow(0.6, 2.6, 2.6, 18, true, [0xff9fc4, 0xffffff]);
+  kit.meadow(-0.2, 9, 1.8, 9, true, [0xff9fc4, 0xffffff]);
   kit.meadow(-22, -4.8, 2.4, 14, false, [0xffb35e, 0xffe066]);
   kit.meadow(12.6, -5.4, 2, 14, false, [0x9fd6ff, 0xc9a8ff]);
-  kit.meadow(-6.8, -5, 1.6, 10, false, [0x9fd6ff, 0xc9a8ff]);
-  kit.meadow(2.2, 9.6, 2.6, 16, true, [0xffe066, 0xff9fc4]);
   kit.meadow(27.4, 8.2, 2.2, 14, true, [0xffb35e, 0xff9fc4]);
   // Stones along the water.
   for (const z of [-14, -6, 5, 10.6]) for (const s of [-1, 1]) if (kit.free(riverX(z) + s * 3.6, z, 1.2)) kit.rock(riverX(z) + s * 3.6, z + s * 0.7, 0.62);
-  kit.scatterBushes(13, -34, -20, 34, 18);
-  kit.scatterRocks(9, -38, -23, 38, 22);
+  kit.scatterBushes(8, -34, -20, 34, 18);
+  kit.scatterRocks(6, -38, -23, 38, 22);
   kit.scatterTufts(-35, -21, 35, 19);
   const { colliders } = is.ground;
   colliders.splice(0, colliders.length, ...colliders.filter((c) => !keep.includes(c)));
-  kit.loose('beachball', [[-0.4, 1.6], [22.4, -1.6]], { name: 'ball' });
+  kit.loose('beachball', [[-0.4, 7.4], [22.4, -1.6]], { name: 'ball' });
   return kit.finish({});
 }
 
@@ -117,7 +115,7 @@ export const farm: IsleDef = {
   },
   toys: [
     ['dig', together('dig', ['shovel', installShovel], ['castles', installCastles], ['kick', installKick])],
-    ['paint', together('paint', ['brush', installBrush(PLACES.paint)], ['seeds', installSeeds({ x: 3.6, z: -0.2 })])],
+    ['paint', together('paint', ['brush', installBrush(PLACES.paint)], ['seeds', installSeeds({ x: 5.4, z: -2.2 })])],
     ['dress', installDress({ hats: { x: -13.2, z: -5.4 }, capes: { x: -16.6, z: -5.8 } })],
     // Goods come first: everything else makes them or takes them.
     ['goods', installGoods],
@@ -135,6 +133,7 @@ export const farm: IsleDef = {
     ['first', installFirst],
     ['stages', installStages],
     ['late', installLate],
+    ['adventures', installAdventures],
     ['pulls', installPulls],
     ['ending', installEvening],
     ['bedtime', installBedtime],

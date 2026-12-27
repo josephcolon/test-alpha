@@ -6,7 +6,7 @@ import { Mesh, Vector3 } from 'three';
 import { clamp, damp } from '../../core/math.ts';
 import { WHO, other, type Who } from '../../core/types.ts';
 import { PAL } from '../../render/palette.ts';
-import { Builder, toyMat } from '../../render/toy.ts';
+import { Builder, bigMat } from '../../render/toy.ts';
 import { note } from '../../sound/sound.ts';
 import type { City, Part } from './city.ts';
 import { slab } from './models.ts';
@@ -29,6 +29,11 @@ export class Wheel implements Part, Post {
   private tick = 0;
   private turns = 0;
   private readonly seat: Record<Who, number> = { truck: -1, unicorn: -1 };
+  /** Lanterns hang from its rim since somebody has brought the first one. */
+  lit = false;
+  private glow = 0;
+  /** Handfuls of petals so far. */
+  thrown = 0;
   private framed = false;
   private readonly shot = { x: WHEEL.x, y: 5, z: WHEEL.z, dist: 27, pitch: 0.3, yaw: 0 };
 
@@ -42,11 +47,14 @@ export class Wheel implements Part, Post {
     }
     w.ball(0.55, PAL.coral, { at: [0, 0, 0.72], scale: [1, 1, 0.5], seg: 14 }).eye(0.12, [-0.17, 0.08, 1]).eye(0.12, [0.17, 0.08, 1]);
     w.tube(0.3, 0.3, 2.3, PAL.sun, { rot: [Math.PI / 2, 0, 0], seg: 12 });
-    this.root = w.mesh(toyMat, false);
+    // Whoever passes behind it stays in sight. Riders sit so close to the rim that nothing opens for them.
+    this.root = w.mesh(bigMat, false);
     this.root.position.set(WHEEL.x, y + HIGH, WHEEL.z);
     is.scene.add(this.root);
     for (const x of [-1.7, 0, 1.7]) is.ground.addCollider({ id: 'wheel', x: WHEEL.x + x, z: WHEEL.z, r: 1.1, top: 4 });
     is.ground.collidersChanged();
+    this.lit = is.save.get<unknown>('wheellit', 0) === 1;
+    is.save.onWrite(() => { if (this.lit) is.save.set('wheellit', 1); });
     const act = { icon: 'wheel', can: (v: Who) => city.posts.free(v), run: (v: Who) => { this.enter(v); } };
     is.interact.add({ id: 'wheel', x: WHEEL.x, y: y + 2.4, z: WHEEL.z, size: 2.6, reach: 5.2, rank: 1.7, acts: { truck: act, unicorn: act } });
   }
@@ -86,6 +94,7 @@ export class Wheel implements Part, Post {
 
   press(w: Who): void {
     const { is } = this.city, h = is.heroes[w].pos;
+    this.thrown++;
     is.sound.play('chime', { x: WHEEL.x, z: WHEEL.z, gain: 0.5, pitch: 1 + (h.y - this.y) * 0.05 });
     is.fx.burst('petal', h.x, h.y + 1.5, h.z + 0.6, { n: 16, color: HUES, size: 0.24, out: 2.8, up: 2.6, fall: 0.14, life: 2.6, spread: 0.6 });
   }
@@ -113,6 +122,7 @@ export class Wheel implements Part, Post {
     const { is, posts } = this.city, used = posts.at.truck === this || posts.at.unicorn === this;
     this.v = damp(this.v, used ? this.push * 1.15 + 0.12 : 0.16, 1.1, dt);
     this.push = damp(this.push, 0, 4, dt);
+    this.glow = damp(this.glow, this.lit ? 1 : 0, 2, dt);
     const was = Math.floor((this.a / (Math.PI * 2)) * CABINS);
     this.a += this.v * dt * (is.reduced ? 0.6 : 1);
     if (Math.floor((this.a / (Math.PI * 2)) * CABINS) !== was && (used || (this.tick -= 1) < 0)) {
@@ -127,12 +137,16 @@ export class Wheel implements Part, Post {
 
   draw(): void {
     const t = this.city.is.time;
-    const { casters, boxes, site } = this.city, up = this.root.scale.y;
+    const { casters, boxes, balls, site } = this.city, up = this.root.scale.y;
     boxes.put(PAL.cream, WHEEL.x, this.y + 0.14, WHEEL.z, 5.4 * up, 0.3, 2.4 * up);
     for (const k of [-1, 1]) for (const d of [-0.95, 0.95]) boxes.put(PAL.lilac, WHEEL.x + k * 1.15 * up, this.y + (HIGH / 2) * up, WHEEL.z + d, 0.3, (HIGH + 0.2) * up, 0.3, 0, k * 0.38);
     this.root.rotation.z = -this.a;
     for (const k of [-1, 1]) casters.put(0, WHEEL.x + k * 1.15, this.y + HIGH / 2, WHEEL.z, 0.3, HIGH, 2, 0, k * 0.38);
     for (let i = 0; i < CABINS; i++) { const a = this.a + (i / CABINS) * Math.PI * 2; casters.put(0, WHEEL.x + Math.sin(a) * R * 0.95, this.y + HIGH + Math.cos(a) * R * 0.95, WHEEL.z, 0.3, R * 0.76, 1.2, 0, Math.PI / 2 - a); }
+    for (let i = 0; this.glow > 0.02 && i < CABINS * 2; i++) {
+      const a = this.a + ((i + 0.5) / CABINS) * Math.PI, r = (0.2 + Math.sin(t * 2 + i) * 0.02) * this.glow;
+      balls.put(i % 2 ? 0xffd267 : 0xffa15c, WHEEL.x + Math.sin(a) * (R + 0.3), this.y + HIGH + Math.cos(a) * (R + 0.3), WHEEL.z + 0.8, r, r * 1.25, r);
+    }
     let n = 0;
     for (let i = 0; i < CABINS; i++) {
       this.cabin(i, p);

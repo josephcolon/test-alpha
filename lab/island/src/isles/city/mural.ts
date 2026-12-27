@@ -46,6 +46,8 @@ export class Mural implements Part, Post {
   private dirty = false;
   private strokes = 0;
   private stamps = 0;
+  /** Prints with the button since somebody began. */
+  prints = 0;
   private sound = 0;
   private framed = false;
   private readonly shot = { x: WALL.x, y: 2.1, z: WALL.z + 2.2, dist: 16, pitch: 0.56, yaw: 0 };
@@ -100,6 +102,7 @@ export class Mural implements Part, Post {
     h.u = clamp((this.city.is.heroes[w].pos.x - WALL.x) / WALL.w + 0.5, 0.1, 0.9);
     h.v = 0.5;
     h.at = -9;
+    this.prints = 0;
   }
 
   private nearest(hex: number): number {
@@ -161,13 +164,20 @@ export class Mural implements Part, Post {
     return true;
   }
 
-  icon(w: Who): string {
-    return 'pot' + ((this.hands[w].ink % POTS) + 1);
+  icon(): string {
+    return 'stamp';
   }
 
+  /** Into the next pot, and one big print beside the last one: every press is something to see on the wall. */
   press(w: Who): void {
     const h = this.hands[w], { is } = this.city;
     h.ink = (h.ink % POTS) + 1;
+    h.stamp++;
+    this.prints++;
+    // Steps of the golden section never land on the same place twice.
+    h.u = 0.1 + ((h.u + 0.618 * 0.8) % 0.8);
+    h.v = 0.24 + ((h.stamp * 0.382) % 1) * 0.52;
+    this.stamp(h.u, h.v, h.stamp % 4, h.ink, 15);
     const x = WALL.x + (h.ink - 1 - (POTS - 1) / 2) * 1.2;
     is.sound.play('plip', { x, z: WALL.z, pitch: note(h.ink) / note(0) });
     is.fx.burst('dot', x, this.y + FOOT + 0.3, WALL.z + 0.5, { n: 9, color: INKS[h.ink]!, size: 0.2, out: 1.2, up: 2.4, fall: 1, life: 0.6 });
@@ -208,8 +218,8 @@ export class Mural implements Part, Post {
   }
 
   /** A star, a heart, a flower, a ring. */
-  stamp(u: number, v: number, kind: number, k: number): void {
-    const { is } = this.city, cx = u * TW, cy = v * TH, R = 11;
+  stamp(u: number, v: number, kind: number, k: number, R = 11): void {
+    const { is } = this.city, cx = u * TW, cy = v * TH;
     this.stamps++;
     for (let y = Math.floor(cy - R); y <= cy + R; y++) for (let x = Math.floor(cx - R); x <= cx + R; x++) {
       if (x < 0 || y < 0 || x >= TW || y >= TH) continue;

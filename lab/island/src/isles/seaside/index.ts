@@ -1,4 +1,5 @@
 /** The seaside: a village on the green, a broken bridge, a big beach, a harbour and a lighthouse. */
+import { installAdventures } from './adventures.ts';
 import { installBedtime } from '../../life/bedtime.ts';
 import { installEvening } from '../../life/evening.ts';
 import { installPulls } from '../../life/pulls.ts';
@@ -62,13 +63,14 @@ export const seaside: IsleDef = {
     ['bridge', together('bridge', ['span', installSpan], ['boat', installBoat], ['own', installOwnBoat(0)])],
     ['dig', together('dig', ['shovel', installShovel], ['pond', installPond], ['castles', installCastles], ['seesaw', installSeesaw], ['kick', installKick])],
     ['paint', together('paint', ['brush', installBrush({ x: -2.4, z: 0 })], ['seeds', installSeeds({ x: 3.2, z: 4.9 })])],
-    ['dress', installDress({ hats: { x: -9.6, z: 4.6 }, capes: { x: -6.4, z: 0.5 }, arch: { x: 2.15, z: -7.4 } })],
+    ['dress', installDress({ hats: { x: -10.2, z: 0 }, capes: { x: -6.4, z: 0.5 }, arch: { x: 2.15, z: -7.4 } })],
     ['residents', installResidents],
     ['coast', installCoast],
     ['stages', installStages],
     ['pulls', installPulls],
     ['ending', installEvening],
     ['bedtime', installBedtime],
+    ['adventures', installAdventures],
   ],
   wishes: [
     ['house', 'ball', 'pool', 'castle', 'meadow', 'hoghat', 'puffin', 'shine', 'ducks'],

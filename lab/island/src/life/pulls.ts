@@ -52,7 +52,8 @@ export const installPulls: InstallToy = (is) => {
   return {
     id: 'pulls',
     update(dt) {
-      if (is.ui.choosing || !is.party.on) return; const busy = is.heroes.truck.busy && is.heroes.unicorn.busy; if (is.day.night > 0.3 || is.camera.staged || is.camera.glancing || busy) return;
+      // With the guide there is one next step, and nobody pulls anywhere else.
+      if (is.ui.choosing || !is.party.on || is.adventures.guiding) return; const busy = is.heroes.truck.busy && is.heroes.unicorn.busy; if (is.day.night > 0.3 || is.camera.staged || is.camera.glancing || busy) return;
       wait -= dt; if (wait <= 0) { wait = 24; call(); }
     },
     state: () => ({ calls, wait: +wait.toFixed(1), friends: is.folk.friends.length }),

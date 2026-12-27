@@ -14,6 +14,8 @@ const open = async () => { await page.goto(url); await page.waitForFunction(() =
 await open();
 await page.evaluate(() => {
   const I = __island;
+  // The machines themselves: with the guide the big button belongs to the next step (tests/way.mjs, tests/city-way.mjs).
+  I.app.settings.set({ way: 'never' });
   window.city = () => I.toys.machines;
   /** Press the big button of a hero once, by what it would do now. */
   window.press = (w) => { I.island.interact.press(w); I.step(0.1); };

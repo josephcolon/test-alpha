@@ -138,6 +138,8 @@ export class PictureMap {
   private readonly wave = new Float32Array(WAVES * 3);
   private t = 0;
   private nudge = 0;
+  /** Where the bird sits: only this isle hops then. Null: each in turn. */
+  next: IsleId | null = null;
   private width = 1;
   private height = 1;
   /** On the way: from, to, 0..1. */
@@ -259,10 +261,11 @@ export class PictureMap {
   update(dt: number, calm: boolean): void {
     this.t += dt;
     const { t, o } = this, still = calm ? 0 : 1;
-    // One isle after the other makes a little hop: touch me.
+    // The next isle makes a little hop: touch me. Without a guide one after the other does.
     if (this.to === null && (this.nudge += dt) > 1.5) {
       this.nudge = 0;
-      const next = this.minis[Math.floor(t / 1.5) % this.minis.length];
+      let next = this.minis[Math.floor(t / 1.5) % this.minis.length];
+      if (this.next) for (const m of this.minis) if (m.id === this.next) next = m;
       if (next && !calm && next.id !== this.from) next.hop = 1;
     }
     if (this.here) (this.here.material as MeshBasicMaterial).opacity = this.to ? 0 : 0.6 + Math.sin(t * 2.2) * 0.3 * still;

@@ -20,6 +20,8 @@ export class Ground {
   readonly sand: SandField;
   readonly decks: Deck[] = [];
   readonly colliders: Collider[] = [];
+  /** Houses one can go into: middle of the doorway, sine and cosine of where it looks, and how far out its mat begins. */
+  private readonly porches: { x: number; z: number; sx: number; cx: number; mat: number }[] = [];
   private readonly solid = new Uint8Array(GN);
   private solidDirty = true;
   constructor(sand: SandField) { this.sand = sand; }
@@ -79,6 +81,8 @@ export class Ground {
     this.colliders.push(o); this.solidDirty = true;
     return o;
   }
+  /** A way that ends in this house ends before its door, not at the wall that happens to be nearest. */
+  addPorch(x: number, z: number, facing: number, mat: number): void { this.porches.push({ x, z, sx: Math.sin(facing), cx: Math.cos(facing), mat }); }
   /** Call after moving a collider or switching one on or off. */
   collidersChanged(): void { this.solidDirty = true; }
 
@@ -159,13 +163,26 @@ export class Ground {
   reached = true;
   /** 1 keeps a comfortable distance from everything; 2 squeezes through narrow gaps. */
   private room = 1;
+  /** The first step may be higher or deeper than one can climb: only when there is no way at all else. */
+  private freely = false;
   path(x0: number, z0: number, x1: number, z1: number, out: Float32Array): number {
+    for (let i = 0; i < this.porches.length; i++) {
+      const p = this.porches[i]!, dx = x1 - p.x, dz = z1 - p.z, to = dx * p.sx + dz * p.cx;
+      if (Math.abs(dx * p.cx - dz * p.sx) < 2.4 && to > -3.4 && to < p.mat) { x1 = p.x + p.sx * (p.mat + 1.2); z1 = p.z + p.cx * (p.mat + 1.2); break; }
+    }
     let n = this.search(x0, z0, x1, z1, out);
     // Caught in a corner that is too narrow for the comfortable way: look again, slimmer.
     if (!this.reached && n < 4) {
       this.room = 2;
       n = this.search(x0, z0, x1, z1, out);
       this.room = 1;
+    }
+    // On the edge of a bridge the middle of its cell lies under water, far below every cell around it: no way at all, and
+    // no tap would ever lead away from there. So the first step may go to any cell beside it.
+    if (n < 2 && Math.hypot(x1 - x0, z1 - z0) > 1.5) {
+      this.freely = true;
+      n = this.search(x0, z0, x1, z1, out);
+      this.freely = false;
     }
     return n;
   }
@@ -191,7 +208,7 @@ export class Ground {
         if (a < 0 || b < 0 || a >= GW || b >= GD) continue;
         const m = b * GW + a;
         if (this.closed[m] === this.run || !this.look(m)) continue;
-        if (Math.abs(this.cellY[m]! - this.cellY[n]!) > 0.95) continue;
+        if (Math.abs(this.cellY[m]! - this.cellY[n]!) > 0.95 && !(this.freely && n === from)) continue;
         if (di !== 0 && dj !== 0 && (!this.look(j * GW + a) || !this.look(b * GW + i))) continue;
         const wetCost = this.cellY[m]! < -0.3 ? 1.5 : 1;
         const g = this.g[n]! + (di !== 0 && dj !== 0 ? 1.414 : 1) * wetCost;

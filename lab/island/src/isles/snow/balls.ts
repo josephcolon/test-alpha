@@ -20,9 +20,9 @@ import { basePath, sampleBase } from '../../world/land.ts';
 import { hubOf, numbers } from './hub.ts';
 import { SPRING } from './land.ts';
 
-addIcon('snowman', '<circle cx="28" cy="45" r="16" fill="#e8f1ff"/><circle cx="28" cy="25" r="11" fill="#fff"/><circle cx="24" cy="23" r="2" fill="#4a4060"/><circle cx="32" cy="23" r="2" fill="#4a4060"/><path d="m28 27 9 2-9 2z" fill="#ffa652"/><path d="M52 50V28m-9 9 9-9 9 9" stroke="#ffc94d" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>');
-addIcon('rollball', '<path d="M4 54h56" stroke="#cfe0f8" stroke-width="7" stroke-linecap="round"/><circle cx="14" cy="44" r="6" fill="#dbe8fc"/><circle cx="40" cy="34" r="18" fill="#fff"/><path d="M30 28a13 13 0 0 1 12-7" stroke="#c4d9f7" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M22 20c4-8 12-13 22-12" stroke="#ffc94d" stroke-width="5" fill="none" stroke-linecap="round" stroke-dasharray="1 9"/>');
-addIcon('throwball', '<path d="M6 48C14 26 28 16 42 18" stroke="#ffd86e" stroke-width="6" fill="none" stroke-linecap="round" stroke-dasharray="1 11"/><circle cx="48" cy="24" r="12" fill="#fff"/><circle cx="44" cy="20" r="3" fill="#d5e4fb"/><g fill="#d5e4fb"><circle cx="60" cy="10" r="3"/><circle cx="50" cy="6" r="2.500"/><circle cx="61" cy="40" r="3"/></g>');
+addIcon('snowman', '<circle cx="30" cy="44" r="18" fill="#a9c9f3"/><circle cx="28" cy="42" r="15" fill="#e6f0ff"/><circle cx="30" cy="20" r="13" fill="#a9c9f3"/><circle cx="29" cy="19" r="11" fill="#fff"/><circle cx="25" cy="17" r="2.500" fill="#4a4060"/><circle cx="33" cy="17" r="2.500" fill="#4a4060"/><path d="m28 21 13 3-13 3z" fill="#ff9640"/><path d="M18 30c8 5 16 5 24 0" stroke="#ff8a7a" stroke-width="6" fill="none" stroke-linecap="round"/><circle cx="29" cy="41" r="2.500" fill="#4a4060"/><circle cx="29" cy="50" r="2.500" fill="#4a4060"/>');
+addIcon('rollball', '<path d="M4 57h56" stroke="#a9c9f3" stroke-width="6" stroke-linecap="round"/><circle cx="36" cy="33" r="22" fill="#a9c9f3"/><circle cx="34" cy="31" r="18" fill="#fff"/><path d="M24 26a13 13 0 0 1 11-7" stroke="#c4d9f7" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M6 34C8 18 18 6 32 5" stroke="#ffb52e" stroke-width="5" fill="none" stroke-linecap="round"/><path d="m30-2 11 7-11 7z" fill="#ffb52e"/>');
+addIcon('throwball', '<path d="M6 48C14 26 28 16 42 18" stroke="#ffd86e" stroke-width="6" fill="none" stroke-linecap="round" stroke-dasharray="1 11"/><circle cx="46" cy="26" r="16" fill="#a9c9f3"/><circle cx="45" cy="25" r="13" fill="#fff"/><circle cx="41" cy="20" r="3" fill="#c4d9f7"/><g fill="#d5e4fb"><circle cx="60" cy="10" r="3"/><circle cx="50" cy="6" r="2.500"/><circle cx="61" cy="40" r="3"/></g>');
 
 /** The three puddles by the road: where, and which bit of colour (see toys/paint/brush.ts). */
 export const PUDDLES = { x: 6.4, z: 5 } as const;
@@ -30,7 +30,7 @@ const DROPS = [[-1.2, 0.65, 1], [1.25, 0.7, 2], [0, -0.85, 4]] as const;
 
 const MANY = 8, SMALL = 0.42, FAT = 1.05, THROWN = 6;
 /** Where little ones come rolling from when some have been used up. */
-const NESTS = [[-3.4, 5.6], [2.6, 5], [-20.6, -4.2], [-1.6, 3.4], [-12, 1.6], [18.6, 9], [-25, 1.6], [6, 9.6]] as const;
+const NESTS = [[-3.4, 5.6], [1.2, 6.4], [-23, -1.6], [-0.8, 9.4], [-12, 1.6], [18.6, 9], [-25, 1.6], [6, 9.6]] as const;
 
 interface Ball { body: Body; thing: Thing; bits: number; hex: number; gone: number; furrow: number; print: number; melt: number }
 export interface Balls {

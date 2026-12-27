@@ -134,14 +134,15 @@ export const installFigures: InstallToy = (is) => {
     return Math.hypot(d.x - x, d.z - z) > 4.5 && list.every((f) => Math.hypot(f.x - x, f.z - z) > 4);
   };
   const height = (f: Figure): number => f.balls.reduce((h, q, i) => h + q.r * (i ? 1.44 : 1.54), 0);
-  const unfinished = (x: number, z: number, r: number): Figure | null => {
+  const nearest = (x: number, z: number, r: number, full: boolean): Figure | null => {
     let best: Figure | null = null, bd = r;
     for (const f of list) {
       const d = Math.hypot(f.x - x, f.z - z);
-      if (f.balls.length + (pending.get(f) ?? 0) < HIGH && d < bd) { bd = d; best = f; }
+      if ((full || f.balls.length + (pending.get(f) ?? 0) < HIGH) && d < bd) { bd = d; best = f; }
     }
     return best;
   };
+  const unfinished = (x: number, z: number, r: number): Figure | null => nearest(x, z, r, false);
   const place = (x: number, z: number): boolean => {
     if (list.length >= MOST) return false;
     for (let r = 0; r < 9; r += 0.8) for (let k = 0; k < (r ? 12 : 1); k++) {
@@ -154,14 +155,14 @@ export const installFigures: InstallToy = (is) => {
   const api: Figures = {
     list, stacked: 0, dressed: 0, dyes: 0, choirs: 0,
     // The search for a free place is only made when the button is really pressed.
-    room: (x, z) => list.length < MOST || unfinished(x, z, 60) !== null,
+    room: () => true,
     reserve(x, z, r) {
       // One that is still small and near comes first; when all places are taken, any that has room.
       let f = unfinished(x, z, 5.5);
-      if (!f && !place(x, z)) f = unfinished(x, z, 200);
+      // No room just here (a ball under the trees, by the run): then on the snow field. A press always does something.
+      if (!f && !place(x, z) && !place(PLACES.field.x, PLACES.field.z)) f = unfinished(x, z, 200) ?? nearest(x, z, 200, true);
       if (!f) {
-        if (list.length >= MOST) return null;
-        if (!place(x, z)) return null;
+        if (list.length >= MOST || !fits(spot.x, spot.z)) return null;
         f = make(spot.x, spot.z, clamp((is.camera.focus.x - spot.x) * 0.03, -0.5, 0.5));
         f.balls = [];
       }
@@ -171,7 +172,8 @@ export const installFigures: InstallToy = (is) => {
         x: on.x, z: on.z, y: on.y + height(on) + r * 0.72,
         put(hex) {
           pending.delete(on);
-          if (on.balls.length >= HIGH) return;
+          // All of them are as tall as can be: the lowest ball rolls away under the new one.
+          if (on.balls.length >= HIGH) on.balls.shift();
           on.balls.push({ r, hex });
           shape(on);
           api.stacked++;

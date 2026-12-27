@@ -56,11 +56,11 @@ export function raiseBuilding(is: Island, id: string, b: Building, x: number, z:
   return { mesh, paint, front: { x: x + s * (b.d / 2), z: z + c * (b.d / 2), facing: yaw } };
 }
 
-/** An open round hall one can walk into: only its six posts are solid. */
-export function raisePavilion(is: Island, id: string, b: Building, x: number, z: number): Late {
+/** An open round hall one can walk into: only its six posts are solid. `first` is where the model has its first post. */
+export function raisePavilion(is: Island, id: string, b: Building, x: number, z: number, first = Math.PI / 6): Late {
   const hall = raiseBuilding(is, id, b, x, z, 0, { solid: false });
   for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
+    const a = (i / 6) * Math.PI * 2 + first;
     is.ground.addCollider({ id: 'post', x: x + Math.cos(a) * 2.95, z: z + Math.sin(a) * 2.95, r: 0.12, top: 3 });
   }
   is.ground.collidersChanged();

@@ -107,6 +107,8 @@ declare global {
   }
 }
 window.__bench = {
+  /** Every project there is. */
+  ids: projectIds(),
   open,
   get b() {
     return bench;

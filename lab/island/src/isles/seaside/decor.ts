@@ -62,13 +62,13 @@ export function buildDecor(still: Group, ground: Ground, paint: Paintables, prop
 
   // Buoys ride the waves and can be bumped by a wading hero.
   props.define('buoy', buoy(), { r: 0.56, shape: 'float', mass: 5, bounce: 0.3, sink: 0.46, moored: true }, 8);
-  ([[-15.6, 20.4], [5.4, 19.4], [12.4, 21], [-43.4, 8.4], [27.6, 5.2], [22.8, -13.4], [-36, -9.5]] as const).forEach((p, i) => props.spawn('buoy', { id: 'buoy' + i, x: p[0], z: p[1], y: 0, tint: [0xffffff, 0xfff0c0, 0xd8f0ff][i % 3]! }));
+  ([[-15.6, 20.4], [5.4, 19.4], [12.4, 21], [-37, 20.6], [27.6, 5.2], [22.8, -13.4], [-36, -9.5]] as const).forEach((p, i) => props.spawn('buoy', { id: 'buoy' + i, x: p[0], z: p[1], y: 0, tint: [0xffffff, 0xfff0c0, 0xd8f0ff][i % 3]! }));
 
   // Shells and starfish on every beach. Dug or buried sand carries them along.
-  const shells = new Scatter(shell(), 42, toyMat, false), stars = new Scatter(starfish(), 18, toyMat, false); let guard = 0;
-  while ((shells.count < 42 || stars.count < 18) && guard++ < 6000) {
+  const shells = new Scatter(shell(), 16, toyMat, false), stars = new Scatter(starfish(), 8, toyMat, false); let guard = 0;
+  while ((shells.count < 16 || stars.count < 8) && guard++ < 6000) {
     const x = rng.range(WORLD.x0 + 6, WORLD.x1 - 3), z = rng.range(-22, 17), h = ground.land(x, z); if (h < 0.1 || h > 0.75 || sampleBase(baseGrass, x, z) > 0.25) continue;
-    if (stars.count < 18 && rng.next() < 0.3) stars.add(x, h, z, rng.range(0, 6), rng.range(0.85, 1.35), rng.pick([0xff9a7d, 0xffb765, 0xf58fb0, 0xc9a2ee])); else if (shells.count < 42) shells.add(x, h, z, rng.range(0, 6), rng.range(0.7, 1.2), rng.pick([0xffffff, 0xffe0c4, 0xffc9d3, 0xe6d6ff]));
+    if (stars.count < 8 && rng.next() < 0.3) stars.add(x, h, z, rng.range(0, 6), rng.range(0.85, 1.35), rng.pick([0xff9a7d, 0xffb765, 0xf58fb0, 0xc9a2ee])); else if (shells.count < 16) shells.add(x, h, z, rng.range(0, 6), rng.range(0.7, 1.2), rng.pick([0xffffff, 0xffe0c4, 0xffc9d3, 0xe6d6ff]));
   }
   let look = 0, smoke = 0, turn = 0; const batches = [shells, stars];
   return {

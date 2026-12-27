@@ -10,9 +10,17 @@ import type { Act } from '../../play/interact.ts';
 import { Builder, instances, toyMat } from '../../render/toy.ts';
 import { aboard, inView } from '../../toys/build/shared.ts';
 import { addIcon } from '../../ui/icons.ts';
-const SHELLS = [[-15.4, -19.6], [-11.9, -20.5], [-8.3, -21.0], [-4.7, -21.0], [-1.9, -20.75]] as const, TINTS = [0xffa9a0, 0xffcf8a, 0xa9e3b8, 0xa6d8f7, 0xcdb6fa] as const, PITCH = [1, 1.122, 1.26, 1.498, 1.682] as const;
+declare module '../../core/events.ts' {
+  interface IslandEvents {
+    /** A shell sang because somebody touched it; the whale answers a call. */
+    shell: { i: number };
+    whale: { on: boolean };
+  }
+}
+export const SHELLS = [[-15.4, -19.6], [-11.9, -20.5], [-8.3, -21.0], [-4.7, -21.0], [-1.9, -20.75]] as const, TINTS = [0xffa9a0, 0xffcf8a, 0xa9e3b8, 0xa6d8f7, 0xcdb6fa] as const, PITCH = [1, 1.122, 1.26, 1.498, 1.682] as const;
 /** Where the whale swims its slow round. */
-const WX = -38.9, WZ = 12.6, HEAR = 24, o = new Object3D(), c = new Color(), SPRAY = [0xffffff, 0xcdf3fa, 0xffc3da, 0xffe59a, 0xc9f0c0] as const;
+export const WX = -38.9, WZ = 12.6;
+const HEAR = 24, o = new Object3D(), c = new Color(), SPRAY = [0xffffff, 0xcdf3fa, 0xffc3da, 0xffe59a, 0xc9f0c0] as const;
 addIcon('song', '<path d="M8 44c0-20 12-34 28-34 13 0 20 9 20 19 0 14-12 25-28 25-9 0-20-2-20-10z" fill="#ffc9b8"/><path d="M36 10c-9 6-12 16-8 28M36 10c2 10 0 19-8 28M36 10c10 8 9 20-8 28" stroke="#ff9f8a" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M47 53V38l11-3v14" stroke="#8a6fd0" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="44" cy="54" r="5" fill="#8a6fd0"/><circle cx="55" cy="50" r="5" fill="#8a6fd0"/>');
 addIcon('whale', '<path d="M6 40c0-14 12-20 26-20 12 0 18 7 20 14 2-4 1-9-2-12 4-1 7 1 8 4 2-3 4-4 6-3 0 10-5 28-22 32-16 4-36 0-36-15z" fill="#8fb8ee"/><path d="M10 46c10 6 22 6 32 1-4 6-9 8-16 8s-13-3-16-9z" fill="#f3f8ff"/><circle cx="18" cy="37" r="3.200" fill="#4a4060"/><path d="M26 17c0-7-4-9-9-9M26 17c0-7 4-9 9-9" stroke="#7cd0f0" stroke-width="4" fill="none" stroke-linecap="round"/>');
 export const installCoast: InstallToy = (is) => {
@@ -22,7 +30,7 @@ export const installCoast: InstallToy = (is) => {
   const ys = SHELLS.map(([x, z]) => is.ground.height(x, z)), ring = [0, 0, 0, 0, 0], last = [-99, -99, -99, -99, -99], was = [false, false, false, false, false]; let rung = 0, songs = 0, cool = 0;
   is.sound.define('shell', (k, t, g) => { k.bell(t, 523.25 * g.pitch, 0.11 * g.gain, 1.7); k.bell(t + 0.09, 1046.5 * g.pitch, 0.04 * g.gain, 1.5); });
   const sing = (i: number, soft = false): void => {
-    const [x, z] = SHELLS[i]!, y = ys[i]!; ring[i] = 1; is.sound.play('shell', { x, z, pitch: PITCH[i]!, gain: soft ? 0.6 : 1 }); is.fx.burst('ring', x, y + 0.15, z, { n: 1, size: 1.6, life: 1.1, color: TINTS[i]! }); is.fx.burst('star', x + 0.4, y + 1.4, z, { n: soft ? 3 : 7, color: [TINTS[i]!, 0xffffff], size: 0.2, out: 1.2, up: 2.6, fall: 0.2, life: 1.2 }); if (soft) return; rung++; last[i] = is.time;
+    const [x, z] = SHELLS[i]!, y = ys[i]!; ring[i] = 1; if (!soft) is.events.emit('shell', { i }); is.sound.play('shell', { x, z, pitch: PITCH[i]!, gain: soft ? 0.6 : 1 }); is.fx.burst('ring', x, y + 0.15, z, { n: 1, size: 1.6, life: 1.1, color: TINTS[i]! }); is.fx.burst('star', x + 0.4, y + 1.4, z, { n: soft ? 3 : 7, color: [TINTS[i]!, 0xffffff], size: 0.2, out: 1.2, up: 2.6, fall: 0.2, life: 1.2 }); if (soft) return; rung++; last[i] = is.time;
     // All five within a while, in any order: they sing it together.
     for (let k = 0; k < 5; k++) if (is.time - last[k]! > 40) return; if (cool > 0) return; cool = 14; songs++; for (let k = 0; k < 5; k++) last[k] = -99;
     [0, 2, 1, 3, 2, 4, 3, 4].forEach((n, k) => is.tasks.after(0.9 + k * 0.28, () => sing(n, true))); is.tasks.after(1.2, () => { for (const w of WHO) if (Math.hypot(is.heroes[w].pos.x + 8, is.heroes[w].pos.z + 20) < 12) is.heroes[w].cheer(); is.scenery.greet(-8, -21); });
@@ -35,7 +43,7 @@ export const installCoast: InstallToy = (is) => {
   const whale = new Mesh(wb.build().geometry, toyMat); whale.name = 'whale'; whale.receiveShadow = true; whale.visible = false; is.scene.add(whale);
   let up = 0, call = 0, spout = 0, wild = 0, turn = 0, shy = 6, wx = WX, wz = WZ;
   is.sound.define('whale', (k, t, g) => { k.tone(t, 294 * g.pitch, 0.7, 0.09 * g.gain, 'sine', 440 * g.pitch); k.tone(t + 0.6, 440 * g.pitch, 0.8, 0.08 * g.gain, 'sine', 330 * g.pitch); k.tone(t + 0.1, 588 * g.pitch, 0.6, 0.025 * g.gain, 'triangle', 880 * g.pitch); });
-  const answer = (): void => { if (call > 0) return; call = 4.2; wild++; is.tasks.after(0.5, () => { is.sound.play('whale', { x: wx, z: wz }); spout = 1.5; is.ripples.poke(wx, wz, -0.16, 2.2); }); };
+  const answer = (): void => { is.events.emit('whale', { on: true }); if (call > 0) return; call = 4.2; wild++; is.tasks.after(0.5, () => { is.sound.play('whale', { x: wx, z: wz }); spout = 1.5; is.ripples.poke(wx, wz, -0.16, 2.2); }); };
   is.events.on('hello', (e) => { if (Math.hypot(e.x - WX, e.z - WZ) < HEAR) answer(); });
   const wave: Act = { icon: 'whale', can: (w) => !aboard[w] && call <= 0, run: (w) => { const h = is.heroes[w]; h.gaze(wx, wz, 3); h.hop(3); is.sound.play(w === 'truck' ? 'honk' : 'whinny', { x: h.pos.x, z: h.pos.z }); if (Math.hypot(h.pos.x - wx, h.pos.z - wz) > 5) is.camera.glance((wx + h.pos.x) / 2, (wz + h.pos.z) / 2, 2.4); answer(); } }, seen = is.interact.add({ id: 'whale', x: WX, y: 0.6, z: WZ, size: 2, reach: 15, rank: 0.75, acts: { truck: wave, unicorn: wave } });
   // From a boat it is a hello like any other.

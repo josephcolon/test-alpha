@@ -13,6 +13,8 @@ import { Rng } from '../core/rng.ts';
 import { packBytes, unpackBytes } from '../core/save.ts';
 import { Tasks } from '../core/tasks.ts';
 import { WHO, other, type Who } from '../core/types.ts';
+import { Adventures } from '../guide/adventures.ts';
+import { Guide } from '../guide/guide.ts';
 import type { Island, Toy } from '../island.ts';
 import type { IsleDef } from '../isles/types.ts';
 import { toss } from '../life/asks.ts';
@@ -41,7 +43,7 @@ import { buildSky } from '../render/sky.ts';
 import { TerrainView, heightTexture } from '../render/terrain.ts';
 import { isShared, seeScale, shared } from '../render/toy.ts';
 import { WaterView } from '../render/water.ts';
-import { resetShared } from '../toys/build/shared.ts';
+import { aboard, resetShared } from '../toys/build/shared.ts';
 import { Doors } from '../world/doors.ts';
 import { installFerry, type Ferry } from '../world/ferry.ts';
 import { Ground } from '../world/ground.ts';
@@ -77,6 +79,8 @@ export class World {
   private heights!: DataTexture;
   private ribbon!: Ribbon;
   private marker!: Marker;
+  /** The bird, the trail and the card (DESIGN 9). */
+  guide!: Guide;
   private seat!: { x: number; z: number };
   private time = 0;
   private drawn = 0;
@@ -158,6 +162,7 @@ export class World {
     // The jetty comes first, so that no bush grows on it.
     this.ferry = installFerry(b);
     this.ferry.onBoard = () => app.trip.board();
+    b.adventures = new Adventures(b);
     b.scenery = def.build(b);
     b.rng = rng.fork(9);
     yield;
@@ -173,6 +178,7 @@ export class World {
     }
     this.toys.push(this.ferry);
     b.grow.ready();
+    this.guide = new Guide(b, this.marker);
     b.ground.collidersChanged();
     bake(b.scene);
     this.models = new FarModels(b.scene, WHO.map((w) => this.rigs[w].root));
@@ -193,10 +199,13 @@ export class World {
 
   /** Opened again: they stand where they were left. After a trip they come from the ferry instead. */
   restoreSpots(): void {
-    const { heroes, save, ground } = this.is, had = save.record<unknown>('heroes');
+    const { heroes, save, ground } = this.is, had = save.record<unknown>('heroes'), near = { x: 0, z: 0 };
     for (const w of WHO) {
       const v = had[w], at = Array.isArray(v) && v.length === 3 && v.every((n) => typeof n === 'number' && Number.isFinite(n)) ? (v as number[]) : null;
-      if (at && ground.open(at[0]!, at[1]!, ground.height(at[0]!, at[1]!), heroes[w].feel.r * 0.8)) heroes[w].put(at[0]!, at[1]!, at[2]!);
+      if (!at) continue;
+      // Left leaning against a tree or a wall, or something has been built there since: just beside it is as good.
+      ground.nearestOpen(at[0]!, at[1]!, heroes[w].feel.r, near);
+      if (Math.hypot(near.x - at[0]!, near.z - at[1]!) < 3) heroes[w].put(near.x, near.z, at[2]!);
     }
     // Together, however far apart the last visit ended for a child who played alone.
     const lead = heroes[this.is.party.lead].pos, mate = heroes[other(this.is.party.lead)], spot = { x: 0, z: 0 };
@@ -229,6 +238,7 @@ export class World {
     for (const w of WHO) for (const s of rigs[w].skins) b.paint.add({ id: `${w}:${s.id}`, mesh: s.mesh, model: s.model, parts: Object.keys(s.model.parts), reach: 0 });
 
     const interact = (b.interact = new Interact(b.heroes, b.camera, physics)), party = (b.party = new Party(scene, b.heroes, ground, events));
+    party.atWork = aboard;
     interact.groundY = (x, z) => ground.height(x, z);
     interact.onGo = (who, x, z) => {
       fx.burst('ring', x, ground.height(x, z) + 0.12, z, { n: 1, size: 0.8, life: 0.7, color: who === 'truck' ? 0xffe08a : 0xffb9d6 });
@@ -245,7 +255,7 @@ export class World {
     interact.addVerb({ id: 'jump', who: 'unicorn', icon: 'jump', rank: 0, run: () => { unicorn.hop(5.4); sound.play('pop', { pitch: 1.2 }); b.scenery.greet(unicorn.pos.x, unicorn.pos.z); } });
     interact.addVerb({ id: 'horn', who: 'truck', icon: 'horn', rank: 0, run: () => { truck.jolt(1.2, 0, 1.4); this.hello('truck'); b.scenery.greet(truck.pos.x, truck.pos.z); } });
 
-    this.marker = new Marker(scene, ground);
+    this.marker = new Marker();
     this.ribbon = new Ribbon(scene);
     party.onStretch = (k) => sound.play('hum', { gain: 0.35 + 0.3 * k, pitch: 0.8 + k * 0.5, x: truck.pos.x, z: truck.pos.z });
     party.onSpring = (x, y, z) => {
@@ -298,10 +308,10 @@ export class World {
     this.seat.x = truck.pos.x;
     this.seat.z = truck.pos.z;
     app.input.update(dt);
-    this.marker.update(dt, this.time);
     party.update(dt);
     this.ribbon.update(dt, this.time, party, truck, unicorn, app.reduced);
     b.interact.update(dt);
+    this.guide.hands();
     truck.update(dt);
     unicorn.update(dt);
     b.looks.update(dt);
@@ -318,6 +328,7 @@ export class World {
     b.paint.update(dt);
     b.wishes.update(dt);
     b.grow.update(dt);
+    this.guide.update(dt);
     b.fx.update(dt);
     b.day.update(dt);
     const l = b.heroes[party.lead], o = b.heroes[other(party.lead)];
@@ -380,14 +391,17 @@ export class World {
     const { b, app, terrain, see } = this, { camera, scenery, sound, ui } = b, T = b.heroes.truck, U = b.heroes.unicorn, f = camera.focus, r = app.quality.ratio;
     for (let i = 0; i < this.toys.length; i++) this.toys[i]!.draw?.();
     b.folk.draw();
+    this.guide.draw();
 
     // Far away: coarser ground, fewer small plants, and nothing outside the picture.
     const half = Math.tan((camera.cam.fov * Math.PI) / 360), far = ui.choosing ? 0.8 : clamp((camera.dist - 23) / 6, 0, 1), round = camera.dist * half * Math.max(1, camera.cam.aspect) * 1.32 + 2;
     terrain.detail(camera.dist > (terrain.isFar ? 19.5 : 21));
-    this.models.set(terrain.isFar);
+    // Wider still, with two at work far apart, nearly the whole isle is in the picture: one land instead of its tiles.
+    terrain.wide(camera.dist > (terrain.isWide ? 24 : 25));
+    this.models.set(camera.dist > 26 ? 2 : terrain.isFar ? 1 : 0);
     b.looks.far(terrain.isFar);
     scenery.tufts.keep = 1 - far;
-    scenery.flowers.keep = 1 - far * 0.65;
+    scenery.flowers.keep = terrain.isWide ? 0 : 1 - far * 0.65;
     for (let i = 0; i < scenery.small.length; i++) scenery.small[i]!.keep = 1 - far;
     for (let i = 0; i < scenery.batches.length; i++) scenery.batches[i]!.cull(f.x, f.z, round);
     b.props.sync(f.x, f.z, round);

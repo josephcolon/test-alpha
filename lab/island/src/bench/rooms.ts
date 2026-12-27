@@ -4,6 +4,8 @@
  */
 import {
   BoxGeometry,
+  BufferAttribute,
+  Color,
   DoubleSide,
   Group,
   Mesh,
@@ -23,14 +25,18 @@ export interface Room {
   root: Group;
   back: number;
   /** How warm lamps shine, 0..1. */ glow: number;
+  /** Height of the table or stage in the middle; 0 when things stand on the floor. */
+  top: number;
   /** Where the watching friend stands. */
   friend: { x: number; z: number; yaw: number; scale: number };
   /** How far aside it waits while the work rolls in: x and z. */
   aside: readonly [number, number];
+  /** The colour of that ring. */
+  hue(half: Half, hex: number): void;
   /** The soft ring that says: here. */
   halo(half: Half, at: Vector3 | null, size: number, cam: Camera, strength?: number, time?: number): void;
 }
-const HALF = Math.PI / 2;
+const HALF = Math.PI / 2, WHITE = new Color(0xffffff);
 
 /** Bunting between two points, hanging a little. */
 export function bunting(b: Builder, x0: number, x1: number, y: number, z: number, n: number): void {
@@ -273,11 +279,12 @@ export function buildRoom(id: RoomId): Room {
       depthTest: false,
       depthWrite: false,
       side: DoubleSide,
+      vertexColors: true,
     });
   for (let i = 0; i < 2; i++) {
     const own = mat.clone();
     own.userData.own = true;
-    const h = new Mesh(new RingGeometry(0.8, 1, 40), own);
+    const h = new Mesh(new RingGeometry(0.76, 1.04, 40, 3), own);
     h.renderOrder = 9;
     h.visible = false;
     h.frustumCulled = false;
@@ -297,8 +304,15 @@ export function buildRoom(id: RoomId): Room {
     root,
     back: more ? more.back : id === 'garage' ? 0xfff0da : id === 'tower' ? 0xffe4ec : 0xfff0d8,
     glow: 0.35,
+    top: more ? more.top ?? 0 : id === 'kitchen' ? 0.93 : 0,
     friend,
     aside: more ? more.aside : id === 'garage' ? [-1.5, 0.5] : [0, 0],
+    hue(half, hex) {
+      // White inside, the child's colour outside: seen on cream wood as well as on dark metal.
+      const g = halos[half]!.geometry, p = g.getAttribute('position'), out = new Color(hex), col = new Float32Array(p.count * 3);
+      for (let i = 0; i < p.count; i++) (Math.hypot(p.getX(i), p.getY(i)) > 0.86 ? out : WHITE).toArray(col, i * 3);
+      g.setAttribute('color', new BufferAttribute(col, 3));
+    },
     halo(half, at, size, cam, strength = 1, time = 0) {
       const h = halos[half]!,
         mm = h.material as MeshBasicMaterial;
@@ -311,8 +325,7 @@ export function buildRoom(id: RoomId): Room {
       h.quaternion.copy(root.getWorldQuaternion(q).invert().multiply(cam.quaternion));
       const w = Math.sin(time * 4.2);
       h.scale.setScalar(size * (1.08 + w * 0.09));
-      mm.opacity = (0.62 + w * 0.25) * strength;
-      mm.color.setHex(0xfff3b0);
+      mm.opacity = (0.82 + w * 0.16) * strength;
     },
   };
 }

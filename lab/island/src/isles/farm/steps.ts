@@ -30,30 +30,30 @@ export function steps(is: Island) {
   const water = (w: Who, o: Goal, x: number, z: number): void => {
     const W = farm.water;
     if (w === 'unicorn') {
-      if (W.owner !== 'unicorn') { folk.to(o, W.x, W.z, 3.4, 3); o.then = (v) => { folk.doing('jump', 0.1)(v); W.owner = 'unicorn'; }; return; }
+      if (W.owner !== 'unicorn') { folk.to(o, W.x, W.z, 3.4, 3); o.then = folk.sign('cloud', (v) => { folk.doing('jump', 0.1)(v); W.owner = 'unicorn'; }); return; }
       folk.to(o, x, z, 1, 1);
-      o.then = (v) => { if (!folk.doing('rain', 1.8)(v)) folk.stay(v, 2); };
+      o.then = folk.sign('rain', (v) => { if (!folk.doing('rain', 1.8)(v)) folk.stay(v, 2); });
       return;
     }
     if (W.tank < 0.15) {
       const rz = clamp(z, -10, 9);
       folk.to(o, riverX(rz), rz, 0.9, 0.5);
-      o.then = (v) => { if (farm.goods.carried[v].length) farm.goods.drop(v); folk.doing('tipAway', 0.1)(v); folk.stay(v, 2.2); };
+      o.then = folk.sign('water', (v) => { if (farm.goods.carried[v].length) farm.goods.drop(v); folk.doing('tipAway', 0.1)(v); folk.stay(v, 2.2); });
       return;
     }
     folk.to(o, x, z, 3.5, 1);
     folk.face(o, x, z);
-    o.then = (v) => { folk.doing('spray', 1.6)(v); };
+    o.then = folk.sign('spray', (v) => { folk.doing('spray', 1.6)(v); });
   };
 
   const grow = (w: Who, o: Goal, kinds: readonly Good[]): void => {
     const C = farm.crops, h = is.heroes[w].pos, mine = (i: number): boolean => C.kind[i]! >= 0 && kinds.includes(CROPS[C.kind[i]!]!);
     const ripe = C.find(h.x, h.z, (i) => mine(i) && C.ripe(i));
-    if (ripe >= 0) { folk.to(o, C.x(ripe), C.z(ripe), 1.3); o.then = (v) => { if (C.ripe(ripe)) C.pick(ripe, v); }; return; }
+    if (ripe >= 0) { folk.to(o, C.x(ripe), C.z(ripe), 1.3); o.then = folk.sign(CROPS[C.kind[ripe]!]!, (v) => { if (C.ripe(ripe)) C.pick(ripe, v); }); return; }
     const young = C.find(h.x, h.z, (i) => mine(i) && C.thirsty(i));
     if (young >= 0) { water(w, o, C.x(young), C.z(young)); return; }
     const free = C.find(h.x, h.z, (i) => C.empty(i)), kind = CROPS.indexOf(kinds.find(isCrop) ?? 'carrot');
-    if (free >= 0) { folk.to(o, C.x(free), C.z(free), 1.2); o.then = (v) => { C.sow(C.x(free), C.z(free), 1.9, kind, 0, v); }; return; }
+    if (free >= 0) { folk.to(o, C.x(free), C.z(free), 1.2); o.then = folk.sign('seeds', (v) => { C.sow(C.x(free), C.z(free), 1.9, kind, 0, v); }); return; }
     folk.to(o, PLACES.field.x, PLACES.field.z - 2, 1);
     o.then = (v) => { is.heroes[v].jolt(1.4); C.till(PLACES.field.x, PLACES.field.z - 2, 2.4, true); };
   };
@@ -67,7 +67,7 @@ export function steps(is: Island) {
   /** One of these things, into the bed or onto her magic. Leaves the goal alone and says true when it is there already. */
   const get = (w: Who, o: Goal, kinds: readonly Good[], hex = 0): boolean => {
     if (has(w, kinds, hex)) return true;
-    const g = farm.goods, h = is.heroes[w].pos, c = g.nearest(h.x, h.z, 99, (q) => kinds.includes(q.kind) && same(q.hex, hex));
+    const g = farm.goods, h = is.heroes[w].pos, c = g.nearest(h.x, h.z, 99, (q) => kinds.includes(q.kind) && same(q.hex, hex) && Math.hypot(q.body.vx, q.body.vz) < 1.5);
     if (c) {
       folk.to(o, c.body.x, c.body.z, 1.9, c.body.y);
       o.then = (v) => {
@@ -92,7 +92,7 @@ export function steps(is: Island) {
     if (!t) { folk.to(o, PLACES.orchard.x, PLACES.orchard.z, 2); return; }
     folk.to(o, t.x, t.z, 2, 2);
     folk.face(o, t.x, t.z);
-    o.then = () => farm.orchard!.shake(t);
+    o.then = folk.sign('shake', () => farm.orchard!.shake(t));
   };
   const bakePie = (w: Who, o: Goal): void => {
     if (farm.mills.baking) wait(o, farm.mills.kitchen.x, farm.mills.kitchen.z + 1.6);
@@ -102,7 +102,7 @@ export function steps(is: Island) {
   /** Woolly sheep, the right colour first; without one, the colour first. */
   const shear = (w: Who, o: Goal, hex: number): void => {
     const F = farm.flock, h = is.heroes[w].pos, full = (s: Sheep): boolean => s.wool > 0.85 && s.wagon < 0 && s.mud < 0.3, s = F.nearest(h.x, h.z, (q) => full(q) && same(q.hex, hex));
-    if (s) { folk.to(o, s.x, s.z, 2.1, 1); o.then = (v) => { if (s.wool > 0.85) F.shear(s, v); }; return; }
+    if (s) { folk.to(o, s.x, s.z, 2.1, 1); o.then = folk.sign('shears', (v) => { if (s.wool > 0.85) F.shear(s, v); }); return; }
     if (hex) dye(w, o, hex); else wait(o, PLACES.meadow.x, PLACES.meadow.z);
   };
   const dye = (w: Who, o: Goal, hex: number): void => {
@@ -110,7 +110,7 @@ export function steps(is: Island) {
     const h = is.heroes[w].pos, s = farm.flock.nearest(h.x, h.z, (q) => q.wool > 0.6 && q.wagon < 0 && q.hex !== hex);
     if (!s) { wait(o, PLACES.meadow.x, PLACES.meadow.z); return; }
     folk.to(o, s.x, s.z, 2.1, 1);
-    o.then = (v) => farm.flock.dye(s, hex, v);
+    o.then = folk.sign('brush', (v) => farm.flock.dye(s, hex, v));
   };
 
   /** Get one and bring it to whoever takes it. */
@@ -142,6 +142,6 @@ export function steps(is: Island) {
     if (c) farm.goods.send(c, t, w);
   };
   const growOne = (w: Who, o: Goal, kind: Good): void => grow(w, o, [kind]);
-  return { farm, growOne, has, get, give, water, shear, dye, shake, ride, gift, wait };
+  return { farm, growOne, has, get, give, water, shear, dye, shake, ride, gift, wait, puddle: colourIn };
 }
 export type Steps = ReturnType<typeof steps>;

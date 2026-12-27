@@ -88,8 +88,14 @@ export class Character {
   release(): void { this.locks = Math.max(0, this.locks - 1); }
   /** Stand somewhere at once (start, bubble). */
   put(x: number, z: number, heading = this.heading): void { this.pos.set(x, this.ground.height(x, z), z); this.heading = heading; this.speed = this.vy = this.vx = this.vz = 0; this.air = false; this.halt(); }
+  /** What a finger asked for last, before anything bends it: how far to where it points, how long ago, and whether it was a little stick (then only the direction means something). */
+  readonly wish = { x: 0, z: 0, age: 9, stick: false };
+  /** The way in, set by a door that a finger means (world/doors.ts): steering goes there and not straight at the wall. */
+  readonly berth = { on: false, x: 0, z: 0 };
+  /** The next bit of the trail that a finger follows (guide/guide.ts): it leads round corners, so that nobody hangs on a fence beside the arrows. */
+  readonly lane = { on: false, x: 0, z: 0, /** Slower near the end, so that a truck does not circle round it. */ ease: 1 };
   /** Direct steering for this frame: a direction in the world and how strongly, 0..1. */
-  steer(dx: number, dz: number, mag: number): void { this.far = Math.hypot(dx, dz); this.sx = dx; this.sz = dz; this.smag = clamp(mag, 0, 1); if (this.mount) { if (mag > 0.25) this.pushed = true; return; } this.steered = true; if (this.routeN) this.halt(); }
+  steer(dx: number, dz: number, mag: number): void { this.wish.x = dx; this.wish.z = dz; this.wish.age = 0; this.far = Math.hypot(dx, dz); this.sx = dx; this.sz = dz; this.smag = clamp(mag, 0, 1); if (this.mount) { if (mag > 0.25) this.pushed = true; return; } this.steered = true; if (this.routeN) this.halt(); }
   /** Go somewhere by itself, round obstacles. `then` runs on arrival (also when only the nearest reachable spot was possible). */
   goTo(x: number, z: number, o: { stop?: number; then?: () => void } = {}): void {
     this.goalX = x; this.goalZ = z; this.stop = o.stop ?? 0.4; this.then = o.then ?? null; this.routeT = 0; this.stuckT = this.stay = this.nearT = 0;
@@ -160,7 +166,12 @@ export class Character {
 
   private want(dt: number): void {
     if (this.busy) { this.smag = 0; this.steered = false; return; }
-    if (this.steered) { this.steered = false; this.routeT = 0; if (!this.around(dt)) this.rail(); return; }
+    if (this.steered) {
+      const { berth, lane, pos } = this;
+      if (berth.on) { this.sx = berth.x - pos.x; this.sz = berth.z - pos.z; this.far = Math.hypot(this.sx, this.sz); this.smag = clamp(this.far / 2.4, 0.45, 1); }
+      else if (lane.on) { const l = Math.hypot(lane.x - pos.x, lane.z - pos.z) || 1; this.sx = (lane.x - pos.x) / l * this.far; this.sz = (lane.z - pos.z) / l * this.far; this.smag *= lane.ease; }
+      this.steered = false; this.routeT = 0; if (!this.around(dt)) this.rail(); return;
+    }
     this.smag = 0; this.wayN = 0; this.slowT = 0; this.gain = 9;
     if (!this.routeN) return;
     // Walk the route, always aiming at the farthest corner in plain sight.
@@ -240,7 +251,7 @@ export class Character {
   private atSea = false; private bent = 0; private sideT = 0;
 
   update(dt: number): void {
-    this.t += dt; this.idle += dt; this.sideT -= dt;
+    this.t += dt; this.idle += dt; this.wish.age += dt; this.sideT -= dt;
     const p = this.pos, F = this.feel, g = this.ground;
     if ((this.mount || this.offT > 0) && this.ride(dt)) { this.speed = 0; this.ghost(); return; }
     if (this.carried) { this.speed = 0; this.vx = this.vz = 0; this.pose(dt, 0, 0); return; }

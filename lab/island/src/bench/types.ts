@@ -115,7 +115,7 @@ export interface Hint {
   gy: number;
   gz: number;
   size: number;
-  /** The thing to glow sits in the tray. */ tray: boolean;
+  /** What to touch lies in the tray, at x and y: that glows, and the hand carries it to the world point. */ tray: boolean;
 }
 
 /** One step while it is on the bench. Made by the factories in steps/, or by hand. */

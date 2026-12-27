@@ -30,6 +30,8 @@ const PALLETS: readonly { x: number; z: number; kinds: readonly Kind[] }[] = [
 const NEAR = 1.7, FAR = 9.4;
 /** Height at which the magnet travels when nothing is in the way. */
 const TRAVEL = 4.6;
+/** Seconds after the last touch until the magnet glides on by itself. */
+const GLIDE = 0.5;
 
 type Load = { kind: Kind; tint: number; painted: boolean } | null;
 
@@ -55,6 +57,13 @@ export class Crane implements Part, Post {
   private then: (() => void) | null = null;
   /** Pieces it still has to fetch by itself, for a wish that shows how it goes. */
   private jobs: { kind: Kind | null; plot: number }[] = [];
+  /**
+   * The next piece of the house that is wanted, while the way is shown: the magnet glides over it by itself, and only
+   * going down is left to the child. A finger may lead it anywhere all the same.
+   */
+  plan: (() => { kind: Kind; plot: number } | null) | null = null;
+  /** Somebody waits to be lifted: then the magnet glides over them. */
+  guest: Friend | null = null;
   private rest = 0;
   private by: Who | null = null;
   private lifted = 0;
@@ -117,8 +126,22 @@ export class Crane implements Part, Post {
     return this.busyHook ? 'drop' : 'grab';
   }
 
+  /** The plan is done. One more press, as eager fingers do, would lift the roof off again: so the magnet swings away to a pallet, where a press only brings something new. */
+  finished(): void {
+    this.plan = null;
+    this.fetch = 0;
+    this.resting = 1.5;
+    if (this.phase !== 1) this.aim(PALLETS[0]!.x, PALLETS[0]!.z);
+  }
+  private resting = 0;
+
   press(_w: Who): void {
+    if (this.resting > 0) return;
     this.jobs.length = 0;
+    // Just let go of a piece, and the plan already wants the next: aim first, or a quick press takes that piece off again.
+    this.work();
+    // Pressed on the way there: it goes down as soon as it has arrived, so a hurried press is never a wrong one.
+    if ((this.plan || this.guest) && this.phase === 0 && Math.hypot(this.tx - this.x, this.tz - this.z) > 0.3) { this.fetch = 1; return; }
     this.fetch = 0;
     this.go();
   }
@@ -258,8 +281,13 @@ export class Crane implements Part, Post {
   }
 
   private work(): void {
-    const j = this.jobs[0];
-    if (!j || this.phase !== 0) return;
+    // Only shown the way: it stops over the place and waits for the button.
+    const { guest } = this, waits = this.by && this.city.posts.led[this.by] > GLIDE;
+    if (guest && waits && this.phase === 0 && !this.busyHook && !guest.on && !this.jobs.length) { this.aim(guest.x, guest.z); return; }
+    const shown = !this.jobs.length;
+    if (this.phase !== 0 || (shown && !(this.plan && waits))) return;
+    const j = this.jobs[0] ?? this.plan?.();
+    if (!j) return;
     const { site } = this.city, there = Math.hypot(this.tx - this.x, this.tz - this.z) < 0.16;
     if (!this.busyHook) {
       let best = -1;
@@ -267,18 +295,31 @@ export class Crane implements Part, Post {
       // None of that kind on a pallet now: change one that comes from the right place.
       if (best < 0) {
         const i = PALLETS.findIndex((p) => p.kinds.includes(j.kind ?? 0)), o = this.stock[Math.max(0, i)]!;
-        if (o.fall >= 0 && j.kind !== null) { o.kind = j.kind; o.fall = -0.3; }
+        if (o.fall >= 0 && j.kind !== null && j.kind < 5) { o.kind = j.kind; o.fall = -0.3; }
         return;
       }
       this.aim(PALLETS[best]!.x, PALLETS[best]!.z);
-      if (there && Math.hypot(PALLETS[best]!.x - this.x, PALLETS[best]!.z - this.z) < 0.4) this.go();
+      if (!shown && there && Math.hypot(PALLETS[best]!.x - this.x, PALLETS[best]!.z - this.z) < 0.4) this.go();
       return;
     }
-    if (!this.load) { this.go(); return; }
+    if (!this.load) { if (!shown) this.go(); return; }
     const at = site.room(this.load.kind, clamp(j.plot, 0, LOT.plots - KINDS[this.load.kind]!.wide));
     const x = at < 0 ? LOT.x : plotX(at) + ((KINDS[this.load.kind]!.wide - 1) * LOT.step) / 2;
     this.aim(x, LOT.z);
-    if (there && Math.abs(x - this.x) < 0.3) { this.go(); this.jobs.shift(); }
+    if (!shown && there && Math.abs(x - this.x) < 0.3) { this.go(); this.jobs.shift(); }
+  }
+
+  /** Where the magnet goes next by its plan: to the pallet, or over the plot. */
+  wanted(out: { x: number; y: number; z: number }): void {
+    out.x = this.tx;
+    out.z = this.tz;
+    out.y = this.overLot(this.tx, this.tz) ? this.city.site.y + this.city.site.top(clamp(plotAt(this.tx), 0, LOT.plots - 1)) : 2;
+  }
+
+  /** Which treasure is the next to go up. */
+  get special(): Kind {
+    const { load } = this;
+    return load && load.kind > 4 ? load.kind : this.stock[3]!.kind > 4 ? this.stock[3]!.kind : this.found[0] ?? 5;
   }
 
   /** What lies ready on the last pallet, or is on its way there. */
@@ -312,6 +353,7 @@ export class Crane implements Part, Post {
   }
 
   update(dt: number): void {
+    this.resting -= dt;
     const { is, site, posts } = this.city, who = posts.on(this);
     for (let i = 0; i < this.stock.length; i++) {
       const o = this.stock[i]!;

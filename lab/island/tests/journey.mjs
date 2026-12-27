@@ -131,7 +131,10 @@ for (const [i, isle] of isles.entries()) {
   await until(() => __island.trip.phase === 'map', 6);
   await wait(500);
   await shot(`${isle}-map`);
-  ok(`${next} is picked on the map`, await tap(`[data-tap="sail to ${next}"]`));
+  // The pictures of the isles still slide into place when drawing is slow: a finger that missed tries again, and it must sail then.
+  let sailing = false;
+  for (let k = 0; k < 3 && !sailing; k++) { await tap(`[data-tap="sail to ${next}"]`); sailing = await until(() => __island.trip.phase !== 'map', 2.5); }
+  ok(`${next} is picked on the map`, sailing);
   ok(`${next}: landed`, await until((n) => __island.trip.phase === 'home' && __island.isle === n, 40, next));
   await wait(400);
   const worn = await p.evaluate(() => __island.island.looks.state().on);

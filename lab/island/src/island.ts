@@ -5,6 +5,7 @@ import type { Scene, WebGLRenderer } from 'three';
 import type { Events } from './core/events.ts';
 import type { Rng } from './core/rng.ts';
 import type { Save } from './core/save.ts';
+import type { Adventures } from './guide/adventures.ts';
 import type { Tasks } from './core/tasks.ts';
 import type { Who } from './core/types.ts';
 import type { IsleDef, IsleId, IsleLook } from './isles/types.ts';
@@ -40,6 +41,8 @@ export interface Session {
   play: number;
   /** Trips made with the ferry. */
   trips: number;
+  /** The isle the other child touched while they were sailing to this one: there next. */
+  later: IsleId | null;
 }
 
 export interface Island {
@@ -81,6 +84,8 @@ export interface Island {
   /** Who lives here. */
   readonly folk: Folk;
   readonly wishes: Wishes;
+  /** Which step is the next one. An isle adds its own: is.adventures.add({ id, friend, steps, payoff }). */
+  readonly adventures: Adventures;
   /** Stages, blooms and endless wishes. */
   readonly grow: Grow;
   /** Things made in workshops, on any isle. */

@@ -136,6 +136,8 @@ export interface IsleDef {
    * visit, and when most of wishes[n] are granted the isle blooms to stage n + 1.
    */
   wishes: readonly (readonly string[])[];
+  /** How many wishes of any kind each bloom needs besides. Left out: what life/grow.ts thinks. An isle whose adventures lead through its wishes needs fewer. */
+  enough?: readonly [number, number, number];
   dock: DockDef;
   title: Shot;
   /** Where the evening gathering happens (the big lantern and its seats): flat, open, 5 units round. */

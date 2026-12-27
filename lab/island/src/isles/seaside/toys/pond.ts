@@ -8,7 +8,7 @@ import { SAND, SX, SZ } from '../../../world/land.ts';
 /** Middle of the pond. The sea begins about three steps further south. */
 export const POND = { x: -11.4, z: 11.6 } as const;
 /** Shared with the residents: how many ducklings have reached the open sea. */
-export const ducks = { open: false, free: 0, all: 3, x: -10.4, y: 0, z: 18.6, hop: 0 };
+export const ducks = { open: false, free: 0, all: 3, x: -10.4, y: 0, z: 18.6, hop: 0, /** Seconds they still hurry, because a child has called them. */ called: 0 };
 const N = SX * SZ, WET = 0.07;
 export const installPond: InstallToy = (is) => {
   const S = is.sand, way = new Int16Array(N).fill(-1), queue = new Int32Array(N), R = SX * Math.round((21 - SAND.z0) / SAND.cell);
@@ -24,7 +24,7 @@ export const installPond: InstallToy = (is) => {
   };
   const cell = (x: number, z: number): number => { const i = Math.round((x - SAND.x0) / SAND.cell), j = Math.round((z - SAND.z0) / SAND.cell); return i < 0 || j < 0 || i >= SX || j >= SZ ? -1 : j * SX + i; };
   // A new visit begins as if nobody had ever been here.
-  Object.assign(ducks, { open: false, free: 0, x: -10.4, y: 0, z: 18.6, hop: 0 });
+  Object.assign(ducks, { open: false, free: 0, x: -10.4, y: 0, z: 18.6, hop: 0, called: 0 });
   const mother = is.physics.find('duck0')!, home = wishesIn(is.save).includes('ducks');
   const kids = [0, 1, 2].map((i) => is.props.spawn('duck', { id: 'duckling' + i, x: home ? ducks.x + i : POND.x - 0.7 + i * 0.7, z: home ? ducks.z + 1 : POND.z + (i % 2) * 0.5, y: 0, scale: 0.62, bounce: 0.2 }));
   const slow = [0, 0, 0], tries = [0, 0, 0], out = kids.map(() => home); let look = 0, busy = 14, t = 0; is.events.on('sand', () => { busy = 14; });
@@ -34,7 +34,7 @@ export const installPond: InstallToy = (is) => {
   return {
     id: 'pond',
     update(dt) {
-      t += dt; look -= dt; busy -= dt; if (look <= 0 && busy > 0) { look = 0.4; flood(); const now = open(); if (now && !was) { is.sound.play('chime', { x: POND.x, z: POND.z }); is.fx.burst('drop', POND.x, 0.3, POND.z + 1, { n: 16, color: [0xffffff, 0xcdf3fa], size: 0.15, out: 2, up: 3.2, fall: 0.8, life: 0.9 }); is.ripples.poke(POND.x, POND.z, -0.15, 1.6); mother.vy += 2.4; is.sound.play('quack', { x: mother.x, z: mother.z, pitch: 0.8 }); } was = ducks.open = now; }
+      t += dt; look -= dt; busy -= dt; ducks.called -= dt; if (look <= 0 && busy > 0) { look = 0.4; flood(); const now = open(); if (now && !was) { is.sound.play('chime', { x: POND.x, z: POND.z }); is.fx.burst('drop', POND.x, 0.3, POND.z + 1, { n: 16, color: [0xffffff, 0xcdf3fa], size: 0.15, out: 2, up: 3.2, fall: 0.8, life: 0.9 }); is.ripples.poke(POND.x, POND.z, -0.15, 1.6); mother.vy += 2.4; is.sound.play('quack', { x: mother.x, z: mother.z, pitch: 0.8 }); } was = ducks.open = now; }
       // The mother swims a slow round in the bay.
       const a = t * 0.16, mx = -10.6 + Math.cos(a) * 2.6, mz = 18.7 + Math.sin(a) * 1.0; push(mother, mx, mz, 0.9, dt); ducks.x = mother.x; ducks.y = mother.y + 0.9; ducks.z = mother.z;
       let free = 0;
@@ -45,7 +45,7 @@ export const installPond: InstallToy = (is) => {
         if (!b.wet) { // Out on the sand: waddle back into the water.
           if (b.grounded) { push(b, POND.x, b.z > 14.2 ? 18.5 : POND.z, 1.5, dt); if (((t * 3 + i) | 0) !== (((t - dt) * 3 + i) | 0)) b.vy = 1.5; } continue;
         }
-        if (d > 0 && n > SX && n < N - SX) { let best = d, m = n; for (let step = 0; step < 5 && m > SX && m < N - SX; step++) { const c = m; for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) { const q = way[c + y * SX + x]!; if (q >= 0 && q < best) { best = q; m = c + y * SX + x; } } } push(b, SAND.x0 + (m % SX) * SAND.cell, SAND.z0 + ((m / SX) | 0) * SAND.cell, 2.1, dt); /* A shallow bit: hop over it. */ if (Math.hypot(b.vx, b.vz) < 0.5) { slow[i] = slow[i]! + dt; if (slow[i]! > 0.8) { slow[i] = 0; tries[i] = Math.min(4, tries[i]! + 1); b.vy = 2.4 + tries[i]! * 0.5; b.vz += 1.2 + tries[i]! * 0.7; is.ripples.poke(b.x, b.z, -0.05, 0.6); } } else slow[i] = 0; }
+        if (d > 0 && n > SX && n < N - SX) { let best = d, m = n; for (let step = 0; step < 5 && m > SX && m < N - SX; step++) { const c = m; for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) { const q = way[c + y * SX + x]!; if (q >= 0 && q < best) { best = q; m = c + y * SX + x; } } } push(b, SAND.x0 + (m % SX) * SAND.cell, SAND.z0 + ((m / SX) | 0) * SAND.cell, ducks.called > 0 ? 4.6 : 2.1, dt); /* A shallow bit: hop over it. */ if (Math.hypot(b.vx, b.vz) < 0.5) { slow[i] = slow[i]! + dt; if (slow[i]! > 0.8) { slow[i] = 0; tries[i] = Math.min(4, tries[i]! + 1); b.vy = 2.4 + tries[i]! * 0.5; b.vz += 1.2 + tries[i]! * 0.7; is.ripples.poke(b.x, b.z, -0.05, 0.6); } } else slow[i] = 0; }
         else push(b, POND.x + Math.cos(t * 0.5 + i * 2.1) * 0.8, POND.z + Math.sin(t * 0.5 + i * 2.1) * 0.5, 0.4, dt);
       }
       ducks.free = free;

@@ -1,0 +1,51 @@
+/* The next step, always in the same place: top middle. */
+.way{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .35s ease-in-out,visibility 0s .35s}
+.way.on{opacity:1;visibility:visible;transition-delay:0s}
+#ui.sailing .way,#ui:not(.playing) .way{opacity:0!important;visibility:hidden!important}
+#ui .way-card{position:absolute;left:50%;top:max(8px,var(--t));height:78px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:6px 20px 6px 8px;border-radius:39px;background:var(--paper);box-shadow:0 5px 0 rgba(74,64,96,.12),0 10px 24px rgba(74,64,96,.22);white-space:nowrap}
+#ui .way:not(.on) button{pointer-events:none}
+.way-card.down{filter:none;opacity:.85}
+.way-pic{display:block;width:64px;height:64px;padding:5px;border-radius:50%;background:#d9eefa}
+.way-act{display:block;width:44px;height:44px;margin-left:-20px;margin-bottom:-26px;padding:6px;border-radius:50%;background:#e6f4fc;box-shadow:0 0 0 4px #ffc94d;transition:transform .3s ease-in-out}
+.way-act.none{display:none}
+.way-say{font-size:22px;line-height:1;padding-left:4px}
+.way-card.new{animation:way-new .5s ease-in-out}
+.way-card.yes .way-pic{animation:way-yes .6s ease-in-out}
+.way-row{position:absolute;left:50%;top:calc(max(8px,var(--t)) + 84px);transform:translateX(-50%);display:flex;gap:5px}
+.way-dot{position:relative;width:30px;height:30px;padding:4px;border-radius:50%;background:rgba(255,250,240,.86)}
+.way-dot.now{box-shadow:0 0 0 3px #ffc94d;background:var(--paper)}
+.way-dot.done>svg:first-child{opacity:.45}
+.way-dot .tick{position:absolute;right:-3px;bottom:-3px;width:17px!important;height:17px!important}
+.way-dot.pop{animation:way-yes .6s ease-in-out}
+.party .way-row{gap:9px;padding:6px 14px;border-radius:30px;background:rgba(255,250,240,.92);top:calc(max(8px,var(--t)) + 90px)}
+.party .way-dot{width:44px;height:44px;background:none}
+.way-dot.wait>svg{opacity:.35}
+@keyframes way-new{0%{transform:translateX(-50%) translateY(-14px);opacity:.2}100%{transform:translateX(-50%)}}
+@keyframes way-yes{50%{transform:scale(1.28)}}
+/* That way! A big round picture with a nose, at the rim. */
+#ui .way-edge{position:absolute;left:-42px;top:-42px;width:84px;height:84px;border-radius:50%;background:var(--paper);box-shadow:0 6px 18px rgba(74,64,96,.26);opacity:0;visibility:hidden;transition:opacity .3s ease-in-out;--c:#ffb020}
+#ui .way-edge.unicorn{--c:#ff6fb0}
+#ui .way-edge.on{opacity:1;visibility:visible}
+.way-edge::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 0 0 6px var(--c)}
+.way-edgepic{width:52px;height:52px}
+.way-nose{position:absolute;left:0;top:0;width:84px;height:84px;transform:rotate(var(--aim,0deg))}
+.way-nose::after{content:"";position:absolute;left:80px;top:20px;border:22px solid transparent;border-left:26px solid var(--c);border-right:0;animation:way-nose 1.3s ease-in-out infinite}
+@keyframes way-nose{50%{transform:translateX(8px)}}
+/* Softly: there for whoever looks for it. */
+.way.soft .way-card,.way.soft .way-row{opacity:.78}
+/* The bird on the picture map. */
+.map .way-here{position:absolute;width:0;height:0;pointer-events:none}
+.way-here .bird{position:absolute;left:-34px;top:-92px;width:68px;height:68px;animation:way-hop 1.3s ease-in-out infinite}
+.way-here .halo{position:absolute;left:-74px;top:-58px;width:148px;height:116px;border-radius:50%;box-shadow:0 0 0 7px #ffd84a,0 0 26px 14px rgba(255,216,74,.55);animation:way-halo 1.3s ease-in-out infinite}
+.way-here .tapper{position:absolute;left:4px;top:6px;width:58px;height:58px;animation:way-tap 1.3s ease-in-out infinite}
+/* Late: the bed that waits at home. */
+.way-here .bed{position:absolute;display:none;left:-104px;top:-74px;width:66px;height:66px;padding:9px;border-radius:50%;background:var(--paper,#fffaf0);box-shadow:0 5px 14px rgba(74,64,96,.28)}
+.way-here.late .bed{display:block}
+.way-here.soon .tapper{display:none}
+.way-here.soon .halo{animation:none;opacity:.55}
+@keyframes way-hop{50%{transform:translateY(-13px)}}
+@keyframes way-halo{50%{transform:scale(1.05)}}
+@keyframes way-tap{50%{transform:translate(-8px,-10px) scale(.92)}}
+.calm .way *,.calm .way-here *{animation:none!important}
+@media (prefers-reduced-motion:reduce){.way *,.way-here *{animation:none!important}}
+.map .way-lamp{position:absolute;width:34px;height:34px;margin:-17px;pointer-events:none}

@@ -84,13 +84,13 @@ export const installStages: InstallToy = (is) => {
   // ---- 1: the park ----
   let pigeon: Friend | null = null, dog: Friend | null = null, parade: Parade | null = null;
   grow.at(1, { x: -18, z: 8.4, dist: 32, build: () => {
-    const wall = (city.mural = new Mural(city)), band = (city.band = new Band(city)), p = (parade = new Parade(city));
+    const wall = (city.mural = new Mural(city)), band = (city.band = new Band(city)), p = (parade = city.parade = new Parade(city));
     const stand = raisePavilion(is, 'bandstand', bandstand(0xffb95e, PAL.coral), STAND.x, STAND.z);
     city.parts.push(['mural', wall], ['band', band], ['parade', p]);
     is.ground.collidersChanged();
     pigeon = folk.add('pigeon', WALL.x + 5.6, WALL.z + 2, -0.4);
     dog = habits.dog = folk.add('dog', STAND.x + 5.6, STAND.z - 1.6, -0.5);
-    folk.wish(pigeon, { id: 'bigpicture', ...asks.mural(pigeon, 0.13, 2) });
+    folk.wish(pigeon, { id: 'bigpicture', ...asks.mural(pigeon, 0.1, 2) });
     folk.wish(dog, { id: 'bandplays', ...asks.band(dog, 3) });
     folk.wish(mouse, { id: 'skybridge', ...asks.bridge(mouse) });
     return [stand.mesh, wall.root];
@@ -99,7 +99,7 @@ export const installStages: InstallToy = (is) => {
   // ---- 2: the wash and the short cut ----
   let wash: Wash | null = null;
   grow.at(2, { x: 7.4, z: 3.4, dist: 30, build: () => {
-    const w = (wash = new Wash(city));
+    const w = (wash = city.wash = new Wash(city));
     city.traffic.middle = true;
     city.traffic.pegs.addStop(11.6, -1.9, 0, 0x7fd0a2, 'up', -1);
     city.traffic.pegs.more(2);
@@ -113,7 +113,7 @@ export const installStages: InstallToy = (is) => {
 
   // ---- 3: the wheel and the parade ----
   grow.at(3, { x: -1.6, z: 11.6, dist: 34, build: () => {
-    const w = new Wheel(city), p = parade!;
+    const w = (city.wheel = new Wheel(city)), p = parade!;
     city.parts.push(['wheel', w]);
     folk.wish(dog!, { id: 'bigwheel', ...asks.wheel(dog!, w) });
     folk.wish(pigeon!, { id: 'firstparade', ...asks.parade(pigeon!, p) });

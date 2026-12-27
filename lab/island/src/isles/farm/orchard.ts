@@ -35,6 +35,8 @@ export class Orchard {
   /** The four trees in one drawing. */
   readonly wood = instances(appleTree().build(), AT.length, leafMat);
   fallen = 0;
+  /** How often anybody shook one of them. */
+  shaken = 0;
 
   constructor(is: Island) {
     this.is = is;
@@ -59,6 +61,7 @@ export class Orchard {
     const { is } = this, n = Math.floor(t.apples);
     if (t.shake > 0.5) return;
     t.shake = 1;
+    this.shaken++;
     is.sound.play('rustle', { x: t.x, z: t.z });
     is.fx.burst('petal', t.x, t.y + 2.4, t.z, { n: 8, color: [0x9ad07a, 0xc8e688], size: 0.17, out: 1.8, up: 0.4, fall: 0.25, life: 1.4 });
     t.apples -= n;

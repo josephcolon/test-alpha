@@ -17,7 +17,7 @@ import { cosy, decks, feast, giant, hatching, petMeal, showMe, treeTrip, wantsFr
 export const RISES = {
   flowers: { x: -15.2, z: -4 },
   cottage: { x: -23.4, z: -2.2 },
-  pavilion: { x: -4, z: 11.9 },
+  pavilion: { x: 1.4, z: 13 },
 } as const;
 
 /** A bone, as big as a dog dreams of it. */
@@ -72,7 +72,7 @@ export const installStages: InstallToy = (is) => {
     const shop = raiseBuilding(is, 'flowerhouse', stall(0xe0f4d2, PAL.pink, 'flower'), at.x, at.z, 0.15, { grey: true });
     const rabbit = folk.add('rabbit', at.x + 2.6, at.z + 2.4, 0.4), dog = folk.by('dog'), sheep = folk.by('sheep');
     folk.wish(rabbit, { id: 'flowerhouse', ...paint(is, rabbit, shop.paint, 'greyhouse|house') });
-    folk.wish(rabbit, { id: 'bouquet', ...wantsFrom(is, rabbit, 'tulip', 3) });
+    folk.wish(rabbit, { id: 'bouquet', ...wantsFrom(is, rabbit, 'tulip') });
     folk.wish(dog, { id: 'windows', ...decks(is, dog, 'window') });
     folk.wish(sheep, { id: 'cosy', ...cosy(is, sheep) });
     return shop.mesh;

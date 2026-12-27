@@ -31,6 +31,10 @@ import type { BenchHost, ProjectDef } from './types.ts';
 
 /** From one stand to the next, how high they are, and how big a thing on one may be. */
 const GAP = 1.75, TALL = 0.42, WIDE = 1.35, HIGH = 1.3;
+/** On a table a flat plate is enough. */
+const PLATE = 0.12;
+/** They sway to and fro and never turn their back: a flag or a jewel seen from its edge is no picture. */
+const FRONT = 0.42, SWAY = 0.5;
 /** Between the touch and the way to the bench: long enough to change one's mind, or for the other child to look up. */
 const LEAP = 1.05;
 const TOPS = [PAL.sun, PAL.pink, PAL.mint, PAL.sky, PAL.lilac];
@@ -43,7 +47,8 @@ interface Stand {
   thing: Group;
   button: HTMLButtonElement;
   hop: Spring;
-  yaw: number;
+  /** Turned on beyond the swaying, once it is chosen. */
+  spin: number;
 }
 export interface ChooserOpts {
   defs: readonly ProjectDef[];
@@ -65,6 +70,9 @@ export class Chooser {
   private readonly fx: BenchFx;
   private readonly ui: Overlay;
   private readonly yaw: number;
+  /** What the stands stand on, and how high they are there. */
+  private readonly base: number;
+  private readonly tall: number;
   private readonly worn: LookHandle[] = [];
   private time = 0;
   private quiet = 0;
@@ -81,6 +89,8 @@ export class Chooser {
     const { scene } = this, room = o.defs[0]!.room;
     this.room = buildRoom(room);
     this.yaw = room === 'garage' ? Math.PI / 2 : 0;
+    this.base = this.room.top;
+    this.tall = this.base > 0.5 ? PLATE : TALL;
     scene.background = new Color(this.room.back);
     this.light();
     this.fx = new BenchFx(scene, new Rng(11));
@@ -93,9 +103,11 @@ export class Chooser {
       exit: () => this.leave(),
       agree: () => {},
       tick: () => {},
-    }, [], false);
+    }, [{ id: 'choose', icon: 'bn:idea' }], false);
+    this.ui.setPlan(0);
     const row = new Group();
     row.rotation.y = this.yaw;
+    row.position.y = this.base;
     scene.add(row);
     const defs = [...o.defs].sort((a, b) => Number(b.id === o.waiting) - Number(a.id === o.waiting));
     for (const [i, def] of defs.entries()) this.stand(def, i, defs.length, row);
@@ -104,13 +116,13 @@ export class Chooser {
   }
 
   private stand(def: ProjectDef, i: number, n: number, row: Group): void {
-    const at = new Group(), thing = new Group(), color = TOPS[i % TOPS.length]!;
+    const { tall } = this, low = tall < TALL, at = new Group(), thing = new Group(), color = TOPS[i % TOPS.length]!;
     at.position.set((i - (n - 1) / 2) * GAP, 0, -Math.abs(i - (n - 1) / 2) * 0.12);
     at.add(new Builder()
-      .tube(0.72, 0.78, TALL - 0.08, PAL.cream, { at: [0, (TALL - 0.08) / 2, 0], seg: 28 })
-      .tube(0.76, 0.74, 0.08, color, { at: [0, TALL - 0.04, 0], seg: 28 })
+      .tube(low ? 0.6 : 0.72, low ? 0.66 : 0.78, tall - 0.06, PAL.cream, { at: [0, (tall - 0.06) / 2, 0], seg: 28 })
+      .tube(low ? 0.66 : 0.76, low ? 0.64 : 0.74, 0.08, color, { at: [0, tall - 0.04, 0], seg: 28 })
       .mesh());
-    thing.position.y = TALL;
+    thing.position.y = tall;
     at.add(thing);
     row.add(at);
     const button = document.createElement('button');
@@ -122,7 +134,7 @@ export class Chooser {
     try { model = def.poster?.(this.host) ?? (def.wears ? this.hero(def.wears) : def.show?.({})) ?? null; } catch (e) { console.error('no picture of ' + def.id, e); }
     if (model) thing.add(this.sized(model));
     else button.innerHTML = icon(def.icon ?? 'hammer');
-    const s: Stand = { def, at, thing, button, hop: new Spring(0, 150, 9), yaw: -0.5 + i * 0.35 };
+    const s: Stand = { def, at, thing, button, hop: new Spring(0, 150, 9), spin: 0 };
     button.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -192,16 +204,16 @@ export class Chooser {
     dt = Math.min(dt, 0.1);
     this.time += dt;
     this.quiet += dt;
-    const calm = this.host.reduced;
+    // One after the other; a half-made thing is always the one, it stands first.
+    const calm = this.host.reduced, shown = this.quiet < 1.2 ? -1 : this.o.waiting ? 0 : Math.floor(this.time / 3.4) % this.stands.length;
     for (const [i, s] of this.stands.entries()) {
       const mine = this.chosen === s, born = easeOutBack(clamp((this.time - 0.15 - i * 0.12) / 0.45, 0, 1));
-      // One after the other they hop a little: look, me too. The half-made one hops more often.
-      const beat = s.def.id === this.o.waiting ? 2.6 : 2.6 * this.stands.length;
-      if (!this.chosen && this.time > 1.6 && (this.time + i * 0.9) % beat < dt) s.hop.v += 2.2;
+      // The one the hand points at hops along with it: one thing at a time asks to be touched.
+      if (!this.chosen && i === shown && this.quiet % 1.7 < dt) s.hop.v += 2.4;
       const h = s.hop.step(0, dt);
-      s.yaw += dt * (calm ? 0.15 : mine ? 4 * (1 - easeInOut(clamp(this.since / LEAP, 0, 1))) + 0.4 : 0.45);
-      s.thing.rotation.y = s.yaw;
-      s.thing.position.y = TALL + Math.max(0, h) * 0.35;
+      if (mine && !calm) s.spin = easeInOut(clamp(this.since / LEAP, 0, 1)) * Math.PI * 2;
+      s.thing.rotation.y = FRONT + SWAY * Math.sin(this.time * (calm ? 0.3 : 0.9) + i * 1.3) + s.spin;
+      s.thing.position.y = this.tall + Math.max(0, h) * 0.35;
       const size = born * (mine ? 1.12 : this.chosen ? 0.86 : 1);
       s.thing.scale.set(size * (1 - h * 0.12), Math.max(0.001, size * (1 + h * 0.16)), size * (1 - h * 0.12));
     }
@@ -213,8 +225,8 @@ export class Chooser {
       }
     }
     // Nobody chooses for the child: the hand only shows that these can be touched.
-    if (this.quiet > 5 && !this.chosen) {
-      const b = this.stands[Math.floor(this.time / 3.4) % this.stands.length]!.button;
+    if (shown >= 0 && !this.chosen) {
+      const b = this.stands[shown]!.button;
       this.hand.x = b.offsetLeft + b.offsetWidth / 2;
       this.hand.y = b.offsetTop + b.offsetHeight * 0.55;
       this.ui.hand(0, this.hand, this.quiet);
@@ -251,9 +263,9 @@ export class Chooser {
     const l = this.host.layer, w = Math.max(1, l.clientWidth), h = Math.max(1, l.clientHeight), { cam } = this;
     cam.aspect = w / h;
     const t = Math.tan((cam.fov * Math.PI) / 360), wide = this.stands.length * GAP + 0.5;
-    const dist = Math.max(2.75 / (2 * t), wide / (2 * t * cam.aspect)), pitch = 0.16;
-    cam.position.set(Math.sin(this.yaw) * Math.cos(pitch) * dist, 1.02 + Math.sin(pitch) * dist, Math.cos(this.yaw) * Math.cos(pitch) * dist);
-    cam.lookAt(0, 1.02, 0);
+    const dist = Math.max(2.75 / (2 * t), wide / (2 * t * cam.aspect)), pitch = 0.16, mid = this.base + this.tall + 0.6;
+    cam.position.set(Math.sin(this.yaw) * Math.cos(pitch) * dist, mid + Math.sin(pitch) * dist, Math.cos(this.yaw) * Math.cos(pitch) * dist);
+    cam.lookAt(0, mid, 0);
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
     this.ui.resize(0, 0);
@@ -261,7 +273,7 @@ export class Chooser {
     const px = h / (2 * t * dist);
     for (const s of this.stands) {
       s.at.getWorldPosition(v);
-      v.y = 1.0;
+      v.y = mid;
       v.project(cam);
       const bw = Math.min(GAP * px - 16, 240), bh = Math.min(2.1 * px, h - 30);
       s.button.style.cssText = `left:${((v.x * 0.5 + 0.5) * w - bw / 2).toFixed(1)}px;top:${((0.5 - v.y * 0.5) * h - bh / 2).toFixed(1)}px;width:${bw.toFixed(1)}px;height:${bh.toFixed(1)}px`;

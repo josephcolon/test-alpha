@@ -63,6 +63,8 @@ export class Flock {
   private turnN = 0;
   private night = 0;
   counted = 0;
+  /** While a story is about them they stand still and let everybody come near: nobody has to chase a sheep. */
+  calm = false;
   private readonly is: Island;
 
   constructor(is: Island) {
@@ -198,7 +200,7 @@ export class Flock {
       if (h.carried || h.mount || Math.abs(h.pos.y - s.y) > 2) continue;
       // Someone who stands still may come quite near; someone who runs is followed at a distance.
       const room = s.follow === h.who || h.speed < 1.2 ? 1.7 : 4.4;
-      if (d < room) { const f = (room - d) / room; px += (dx / d) * f; pz += (dz / d) * f; close = Math.max(close, f); }
+      if (d < (this.calm ? 1.1 : room)) { const f = this.calm ? 0.12 : (room - d) / room; px += (dx / d) * f; pz += (dz / d) * f; close = Math.max(close, f); }
     }
     for (let i = 0; i < this.all.length; i++) {
       const q = this.all[i]!;
@@ -206,6 +208,7 @@ export class Flock {
       const dx = s.x - q.x, dz = s.z - q.z, d = Math.hypot(dx, dz) || 0.1;
       if (d < 1.5) { px += (dx / d) * (1.5 - d) * 0.5; pz += (dz / d) * (1.5 - d) * 0.5; }
     }
+    if (this.calm) { s.follow = null; s.wait = Math.max(s.wait, 1); }
     const push = Math.hypot(px, pz);
     if (close > 0.02) {
       if (close > 0.5 && s.hop <= 0) { s.hop = 1; this.say(s, 1.15); }

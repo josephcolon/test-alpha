@@ -20,7 +20,8 @@ await finger('pointerup', 1, 60, 200); await step(10); c = await st(); ok('an id
 await btn('menu'); await btn('choose who plays'); await btn('play as the truck'); a = await st(); ok('one player', a.players === 1 && a.lead === 'truck');
 await p.evaluate(() => { const I = window.__island; I.island.heroes.truck.put(-3, 4.6, 0); I.island.heroes.unicorn.put(-1, 7, 0); I.step(2); }); a = await st(); await p.touchscreen.tap(250, 190); await step(3.5); c = await st(); ok('a tap goes there', dist(a.truck, c.truck) > 1.5, dist(a.truck, c.truck).toFixed(1));
 await btn('be the friend'); c = await st(); ok('swap with one tap', c.lead === 'unicorn');
-// Digging, on the button.
+// Digging, on the button: in free play, for the guide keeps the big button for the next step.
+await p.evaluate(() => window.__island.app.settings.set({ way: 'never' }));
 await p.evaluate(() => { const I = window.__island; I.start(1, 'truck'); I.island.heroes.truck.put(-6, 11.5, 0); I.island.heroes.unicorn.put(-9, 10, 0); I.step(1.5); }); c = await st(); ok('the truck is offered the scoop', c.offer.truck === 'scoop', String(c.offer.truck));
 const v0 = await p.evaluate(() => window.__island.island.sand.volume()); await p.evaluate(() => { window.__island.draw(); }); await p.waitForTimeout(400); await btn('truck does it'); await step(2); const v1 = await p.evaluate(() => window.__island.island.sand.volume()); ok('scooping takes sand', v1 < v0 - 0.5, (v0 - v1).toFixed(2));
 c = await st(); ok('then it is offered the tip', c.offer.truck === 'tip', String(c.offer.truck)); await p.evaluate(() => { window.__island.draw(); }); await btn('truck does it'); await step(3); ok('tipping puts it back', Math.abs((await p.evaluate(() => window.__island.island.sand.volume())) - v0) < 0.35);

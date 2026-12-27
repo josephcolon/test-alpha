@@ -509,7 +509,7 @@ export const tower: ProjectDef = {
       size: 0.62,
       turn: [0, 0, 0],
       obj: () => {
-        const h = new Hair('tail', st as StyleId);
+        const h = new Hair('tail', st as StyleId, 1, 0.7); // in the tray it is small: fewer rings do
         h.color(hair().hues, null);
         const m = new Mesh(h.geometry, new Builder().ball(0.1, 0, { seg: 4 }).mesh().material);
         m.geometry.translate(0, 0.32, 0.4);
@@ -641,7 +641,7 @@ export const tower: ProjectDef = {
     }
     // ---- The garment ----
     const wear = (): Garment => (look.garment = garment);
-    const mini = (kind: string): TraySpec => ({
+    const mini = (kind: string, hex: number): TraySpec => ({
       id: 'kind:' + kind,
       size: 1.02,
       turn: [0.12, -1.2, 0],
@@ -652,6 +652,7 @@ export const tower: ProjectDef = {
           {
             ...garment,
             kind: kind as GarmentKind,
+            hex,
             hem: 'round',
             fabric: garment.fabric === 'fur' ? 'felt' : garment.fabric,
             trim: null,
@@ -682,7 +683,7 @@ export const tower: ProjectDef = {
       },
     });
     if (jobs.includes('garment')) {
-      const ch = hexOf(hue('collar', 1)[0]!);
+      const ch = hexOf(hue('collar', 1)[0]!), kindsNow = b.vary('kind', GARMENTS, two ? 3 : 4 + (L > 2 ? 1 : 0)), dyes = hue('kinds', kindsNow.length + 1).filter((h) => h !== 'cream').map((h) => hexOf(h));
       add(
         cloth(b, {
           id: 'garment',
@@ -691,7 +692,7 @@ export const tower: ProjectDef = {
           on: rig.body,
           at: [0, 1.2, 0],
           items: () => {
-            const kinds = b.vary('kind', GARMENTS, two ? 3 : 4 + (L > 2 ? 1 : 0)).map(mini),
+            const kinds = kindsNow.map((k, i) => mini(k, dyes[i]!)),
               cs = b.vary('collars', COLLARS, two ? 3 : 2).map((c) => collarItem(c, ch));
             return two ? pair(kinds, cs) : kinds.length > 4 ? kinds : pair(kinds, cs);
           },
@@ -699,7 +700,9 @@ export const tower: ProjectDef = {
             if (id.startsWith('collar'))
               look.collar = { id: word(id) as CollarId, fabric: 'silk', hex: ch, print: 'plain', hex2: 0xfff6e4 };
             else {
+              // Each in a colour of its own: in one colour they all looked like the same little unicorn.
               wear().kind = word(id) as GarmentKind;
+              garment.hex = dyes[kindsNow.indexOf(garment.kind)] ?? garment.hex;
               garment.sewn = [];
             }
             renew();
@@ -1179,10 +1182,10 @@ export const tower: ProjectDef = {
         lever: {
           on: bell,
           at: [0, 0.22, 0],
-          r: 0.3,
+          r: 0.62,
           show: (_p, kick) => {
             bell.visible = true;
-            bell.scale.set(1 + kick * 0.1, 1 - kick * 0.16, 1 + kick * 0.1);
+            bell.scale.set(2 + kick * 0.2, 2 - kick * 0.32, 2 + kick * 0.2);
           },
         },
         start: () => {

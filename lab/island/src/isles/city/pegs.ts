@@ -8,7 +8,7 @@ import { clamp, damp } from '../../core/math.ts';
 import { instances, toyMat } from '../../render/toy.ts';
 import type { City } from './city.ts';
 import { peg } from './models.ts';
-import { TRACKS, type TrackId } from './rails.ts';
+import { TRACKS, after, type TrackId } from './rails.ts';
 import type { Traffic } from './traffic.ts';
 
 export interface Stop {
@@ -92,6 +92,25 @@ export class Pegs {
     }
     if (this.skip >= 0 && this.stops[this.skip]!.id !== t.id) this.skip = -1;
     return far;
+  }
+
+  /** Two hop on at once, and both want to go to the very next stop: whoever drives the tram sees soon what it is for. */
+  hurry(t: { id: TrackId; s: number }): void {
+    let to = -1, { id, s } = t;
+    // Far enough ahead to be a ride, along the rails as they lie.
+    for (let n = 0; n < 5 && to < 0; n++) { this.stops.forEach((o, i) => { if (to < 0 && o.on && o.id === id && o.s > s + 7) to = i; }); id = after(id, false); s = -9; }
+    if (to < 0) return;
+    const T = this.traffic.poses[0]!;
+    let n = this.list.filter((o) => o.where === 'ride' && o.want === to).length;
+    for (const o of this.list) {
+      if (n > 1 || (o.where !== 'wait' && o.where !== 'away') || this.riders() >= SEATS) continue;
+      const seat = [0, 1, 2, 3].find((k) => !this.list.some((u) => u.where === 'ride' && u.seat === k)) ?? 0;
+      // From far away they come up beside the tram.
+      if (o.where === 'away' || Math.hypot(o.x - T.x, o.z - T.z) > 6) { o.x = T.x; o.z = T.z + 1.6; o.size = 0; }
+      Object.assign(o, { where: 'ride', want: to, seat, t: 0.01, hop: 1 });
+      n++;
+    }
+    this.city.is.sound.play('pop', { x: T.x, z: T.z, pitch: 1.2 });
   }
 
   private wants(i: number): boolean {

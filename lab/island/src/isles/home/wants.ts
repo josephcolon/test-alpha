@@ -10,7 +10,7 @@ import type { Ask } from '../../life/asks.ts';
 import { thanks } from '../../life/asks.ts';
 import type { Friend } from '../../life/friends.ts';
 import type { Goal } from '../../life/wishes.ts';
-import { gardenOf } from './garden.ts';
+import { gardenOf, type Plant } from './garden.ts';
 import { giftsOf } from './gifts.ts';
 import { handsOf } from './hands.ts';
 import { NEST } from './land.ts';
@@ -22,6 +22,19 @@ import { treeOf } from './treehouse.ts';
 
 /** Where garden things are wanted: a place of hands.ts, and where one stands to give. */
 interface Taker { id: string; x: number; z: number; stop: number }
+
+/** Rain for this one plant: fetch the cloud, and stand so that it hangs right over it. */
+function water(is: Island, w: Who, o: Goal, plant: Plant): void {
+  const G = gardenOf(is), { folk } = is;
+  // The cloud floats 1.7 ahead of whoever it follows: so far from the plant one has to stand.
+  const rain = (v: Who): void => {
+    const h = is.heroes[v];
+    h.goTo(plant.x, plant.z, { stop: 1.75, then: () => { h.face(plant.x, plant.z, 1); folk.stay(v, 6); } });
+  };
+  if (G.cloudWith(w)) { folk.to(o, plant.x, plant.z, 1.75); folk.face(o, plant.x, plant.z); return; }
+  folk.to(o, G.cloudAt.x, G.cloudAt.z, 2.2, 3);
+  o.then = (v) => { if (!G.cloudWith(v)) G.call(v); folk.stay(v, 3); is.tasks.after(0.6, () => { if (folk.onErrand(v)) rain(v); }); };
+}
 
 /** The next step on the way to having `kind` and bringing it: seeds, sowing, rain, picking, giving. */
 function grow(is: Island, w: Who, o: Goal, kind: PlantId, to: () => Taker): void {
@@ -50,17 +63,7 @@ function grow(is: Island, w: Who, o: Goal, kind: PlantId, to: () => Taker): void
     return;
   }
   const young = G.list.find((p) => p.k === kind && p.g < 3);
-  if (young) {
-    // The cloud floats 1.7 ahead of whoever it follows: so far from the plant one has to stand.
-    const rain = (v: Who): void => {
-      const h = is.heroes[v];
-      h.goTo(young.x, young.z, { stop: 1.75, then: () => { h.face(young.x, young.z, 1); folk.stay(v, 6); } });
-    };
-    if (G.cloudWith(w)) { folk.to(o, young.x, young.z, 1.75); folk.face(o, young.x, young.z); return; }
-    folk.to(o, G.cloudAt.x, G.cloudAt.z, 2.2, 3);
-    o.then = (v) => { if (!G.cloudWith(v)) G.call(v); folk.stay(v, 3); is.tasks.after(0.6, () => { if (folk.onErrand(v)) rain(v); }); };
-    return;
-  }
+  if (young) { water(is, w, o, young); return; }
   const sow = (v: Who): void => {
     const s = G.soil(v), h = is.heroes[v];
     h.goTo(s.x, s.z, { stop: v === 'truck' ? 2.2 : 1.4, then: () => { h.face(s.x, s.z, 1); G.sow(v); } });
@@ -129,13 +132,20 @@ export function giant(is: Island, f: Friend): Ask {
     done: () => G.giants > had,
     goal: (w, o) => {
       const { folk } = is, big = G.list.find((p) => p.k === 'pumpkin' && p.s > 1.35);
-      if (big) { grow(is, w, o, 'pumpkin', () => ({ id: 'friend:' + f.kind, x: f.x, z: f.z, stop: 2.4 })); return; }
+      // This one, and none of the ordinary pumpkins that may be ripe beside it.
+      if (big && big.g < 3) { water(is, w, o, big); return; }
+      if (big) {
+        folk.to(o, big.x, big.z, 2.2);
+        folk.face(o, big.x, big.z);
+        o.then = folk.sign('p:pumpkin', (v) => G.pick(big, v));
+        return;
+      }
       const low = is.sand.sample(is.sand.h, at.x, at.z), away = w === 'truck' ? 2.2 : 1.4;
       if (low > 0.95) {
         folk.digAt(w, o, at.x - (w === 'truck' ? 2.6 : 2), at.z, at.x, at.z, 1.4);
         return;
       }
-      const set = (v: Who): void => { const h = is.heroes[v]; h.face(at.x, at.z, 1); G.sow(v); };
+      const set = (v: Who): void => { const h = is.heroes[v]; h.face(at.x, at.z, 1); G.bury(v, at); };
       if (G.seeds(w) === 'pumpkin') { folk.to(o, at.x - away, at.z, 0.3); folk.face(o, at.x, at.z); o.then = set; return; }
       folk.to(o, G.cart.x, G.cart.z, 2.6);
       o.then = (v) => { G.take(v, 'pumpkin'); folk.stay(v, 3); is.tasks.after(0.7, () => { if (folk.onErrand(v)) is.heroes[v].goTo(at.x - away, at.z, { stop: 0.3, then: () => set(v) }); }); };
@@ -156,10 +166,11 @@ export function hatching(is: Island): Ask {
       const e = P.egg(), { folk } = is, hands = handsOf(is);
       if (!e) { folk.to(o, NEST.x, NEST.z, 2.4); return; }
       const nestle = (v: Who): void => { hands.giveTo(v, 'nest'); };
-      if (e.state === 'nest') { folk.to(o, NEST.x, NEST.z, 2.4); o.then = (v) => P.cuddle(e, v); return; }
-      if (hands.carries(w, 'egg')) { folk.to(o, NEST.x, NEST.z, 2.4); o.then = nestle; return; }
-      if (e.state === 'held') { const p = is.heroes[other(w)].pos; folk.to(o, p.x, p.z, 3); return; }
+      if (e.state === 'nest') { folk.to(o, NEST.x, NEST.z, 2.4); folk.face(o, NEST.x, NEST.z); o.then = (v) => P.cuddle(e, v); return; }
+      if (hands.carries(w, 'egg')) { folk.to(o, NEST.x, NEST.z, 2.4); folk.face(o, NEST.x, NEST.z); o.then = nestle; return; }
+      if (e.state === 'held') { folk.to(o, NEST.x, NEST.z, 2.4); folk.face(o, NEST.x, NEST.z); o.then = folk.sign('hello', (v) => is.heroes[v].cheer()); return; }
       folk.to(o, e.x, e.z, 2);
+      folk.face(o, e.x, e.z);
       o.then = (v) => { P.lift(e, v); folk.stay(v, 3); is.tasks.after(0.9, () => { if (folk.onErrand(v) && hands.carries(v, 'egg')) is.heroes[v].goTo(NEST.x, NEST.z, { stop: 2.4, then: () => nestle(v) }); }); };
     },
     help: (w) => { const e = P.egg(); if (e?.state === 'nest') P.cuddle(e, w); },

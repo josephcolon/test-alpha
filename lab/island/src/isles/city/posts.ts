@@ -32,6 +32,8 @@ export class Posts {
   readonly at: Record<Who, Post | null> = { truck: null, unicorn: null };
   /** Seconds a hero has not been led at its post. */
   readonly still: Record<Who, number> = { truck: 0, unicorn: 0 };
+  /** Seconds since a finger steered it. A press of the button does not count: the crane aims by itself between two presses, however quick they are. */
+  readonly led: Record<Who, number> = { truck: 9, unicorn: 9 };
   /** When a wish last said that this hero is in the right place already. */
   private readonly kept: Record<Who, number> = { truck: -1, unicorn: -1 };
   private readonly is: Island;
@@ -47,7 +49,7 @@ export class Posts {
     h.steer = (x, z, m) => {
       const p = at[w];
       if (!p) { steer(x, z, m); return; }
-      this.still[w] = 0;
+      this.still[w] = this.led[w] = 0;
       // A stick always asks for the same distance; a finger on the world hardly ever does.
       p.lead(w, x, z, Math.abs(Math.hypot(x, z) - 12) < 0.001 || (Math.abs(x) + Math.abs(z) <= 2 && m === 1));
     };
@@ -132,5 +134,7 @@ export class Posts {
   update(dt: number): void {
     this.still.truck += dt;
     this.still.unicorn += dt;
+    this.led.truck += dt;
+    this.led.unicorn += dt;
   }
 }

@@ -14,6 +14,8 @@ const shot = (n) => (out ? p.screenshot({ path: `${out}/play-${who}-${width}-${n
 
 await p.goto(`http://127.0.0.1:${process.env.PORT ?? 6011}/?isle=snow&nosave&q=0.4&seed=3`);
 await p.waitForFunction(() => window.__island);
+// Free play, with the guide set to never: with it the big button belongs to the next step (tests/way.mjs, tests/first.mjs).
+await p.evaluate(() => __island.app.settings.set({ way: 'never' }));
 await p.waitForTimeout(1200);
 await shot('title');
 const card = await p.evaluate((w) => { const r = document.querySelector('.card.' + (w === 'two' ? 'both' : w)).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, who);

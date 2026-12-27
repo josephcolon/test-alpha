@@ -8,13 +8,18 @@
 import { BufferAttribute, Mesh, type BufferGeometry, type Object3D } from 'three';
 
 /** How close corners melt together, in units. A unit is about 24 px when the camera is that far away. */
-const GRID = 0.1;
+const GRID = 0.115;
+/** And when the whole isle is in the picture, where a unit is hardly 16 px. */
+const WIDE = 0.18;
 /** Heroes are always looked at: only what nobody can see at all. */
-const FINE = 0.065;
+const FINE = 0.08;
 /** Smaller models are not worth it. */
 const LEAST = 240;
 
-interface Pair { fine: BufferAttribute; rough: BufferAttribute }
+/** How far away: near, far, or the whole isle. */
+export type Step = 0 | 1 | 2;
+/** One list of triangles for each step. */
+type Lists = readonly [BufferAttribute, BufferAttribute, BufferAttribute];
 
 /** The list of triangles with near corners melted, or null when that saves little. */
 export function melt(g: BufferGeometry, grid = GRID): BufferAttribute | null {
@@ -42,8 +47,8 @@ export function melt(g: BufferGeometry, grid = GRID): BufferAttribute | null {
 }
 
 export class FarModels {
-  private readonly known = new Map<BufferGeometry, Pair | null>();
-  private far = false;
+  private readonly known = new Map<BufferGeometry, Lists | null>();
+  private step: Step = 0;
   private readonly root: Object3D;
   /** The heroes. */
   private readonly keep: readonly Object3D[];
@@ -60,9 +65,9 @@ export class FarModels {
       const g = o.geometry as BufferGeometry;
       // Only finished models of the toy kind; anything that is drawn in part or grows looks after itself.
       if (!this.known.has(g) && g.getAttribute('pat') && g.getAttribute('normal') && g.getAttribute('color') && g.drawRange.count === Infinity) {
-        const rough = melt(g, hero ? FINE : GRID);
-        this.known.set(g, rough ? { fine: g.getIndex()!, rough } : null);
-        if (rough) g.addEventListener('dispose', this.forget);
+        const fine = g.getIndex()!, rough = melt(g, hero ? FINE : GRID), wide = hero ? null : melt(g, WIDE);
+        this.known.set(g, rough || wide ? [fine, rough ?? fine, wide ?? rough ?? fine] : null);
+        if (rough || wide) g.addEventListener('dispose', this.forget);
       }
     }
     for (const child of o.children) this.learn(child, hero);
@@ -74,23 +79,23 @@ export class FarModels {
   };
 
   /** Called for every picture; does something only when the camera crosses over. */
-  set(far: boolean): void {
-    if (far === this.far) return;
-    this.far = far;
-    // Things that came since the isle was built (a bloom, something made).
-    if (far) this.learn(this.root);
-    for (const [g, pair] of this.known) if (pair) g.setIndex(far ? pair.rough : pair.fine);
+  set(step: Step): void {
+    if (step === this.step) return;
+    this.step = step;
+    // Things that came since the isle was built (a bloom, something made). They show their finest list.
+    if (step) this.learn(this.root);
+    for (const [g, lists] of this.known) if (lists) g.setIndex(lists[step]);
   }
 
-  /** Give both lists back; the renderer only forgets the one in use. */
+  /** Give all lists back; the renderer only forgets the one in use. */
   dispose(): void {
-    for (const [g, pair] of this.known) {
-      if (!pair) continue;
+    for (const [g, lists] of this.known) {
+      if (!lists) continue;
       g.removeEventListener('dispose', this.forget);
-      g.setIndex(pair.rough);
-      g.dispose();
-      g.setIndex(pair.fine);
-      g.dispose();
+      for (let i = 2; i >= 0; i--) {
+        g.setIndex(lists[i]!);
+        g.dispose();
+      }
     }
     this.known.clear();
   }

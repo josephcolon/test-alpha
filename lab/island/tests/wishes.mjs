@@ -20,6 +20,8 @@ for (const isle of isles) {
   };
   await page.goto(`http://127.0.0.1:${process.env.PORT ?? 6011}/?isle=${isle}&manual&nosave&q=0.3&seed=5`);
   await page.waitForFunction(() => window.__island);
+  // The pictures over the friends alone, without the bird: it would show one of them only (tests/way.mjs).
+  await page.evaluate(() => __island.app.settings.set({ way: 'never' }));
   await page.evaluate(() => {
     const I = __island, V = document.getElementById('view');
     const ev = (type, x, y) => V.dispatchEvent(new PointerEvent('pointer' + type, { pointerId: 1, clientX: x, clientY: y, bubbles: true, cancelable: true, pointerType: 'touch', isPrimary: true }));

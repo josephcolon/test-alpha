@@ -9,6 +9,7 @@ import { isleOf } from '../isles/index.ts';
 import { grownIn } from '../life/grow.ts';
 import { addIcon, icon } from '../ui/icons.ts';
 import type { App } from './app.ts';
+import { MapBird } from '../guide/mapbird.ts';
 import { PictureMap } from './map.ts';
 import { World } from './world.ts';
 import './trip.css';
@@ -37,6 +38,7 @@ export class Trip {
   private readonly map = new PictureMap();
   private readonly veil: HTMLElement;
   private readonly layer: HTMLElement;
+  private readonly bird: MapBird;
   private readonly isles = new Map<IsleId, HTMLElement>();
   private phase: Phase = 'home';
   private t = 0;
@@ -50,6 +52,7 @@ export class Trip {
     this.app = app;
     const make = (cls: string, tag = 'div'): HTMLElement => { const e = document.createElement(tag); e.className = cls; return e; };
     this.layer = make('map');
+    this.bird = new MapBird(this.layer);
     const button = (cls: string, label: string, run: () => void): HTMLElement => {
       const b = make(cls, 'button');
       b.setAttribute('type', 'button');
@@ -100,6 +103,13 @@ export class Trip {
   /** A little isle was touched, or null for the arrow. */
   pick(id: IsleId | null): void {
     const { app } = this;
+    if (this.phase === 'sailing' && id && id !== this.to && app.input.count === 2) {
+      // Two children, two wishes: the second one is kept, and can be seen. The bird waits there already.
+      app.sound.play('chirp');
+      app.session.later = id;
+      this.bird.show(app.world.is.adventures?.thread ?? null, id, false, (k) => this.map.place(k), true);
+      return;
+    }
     if (this.phase !== 'map') return;
     this.layer.classList.remove('free');
     if (id === null || id === app.world.def.id) {
@@ -110,7 +120,10 @@ export class Trip {
       return;
     }
     app.sound.play('chime');
+    this.bird.hide();
     this.to = id;
+    if (app.session.later === id) app.session.later = null;
+    this.layer.classList.toggle('two', app.input.count === 2);
     this.map.sail(id);
     this.go('sailing');
     this.change(id);
@@ -118,7 +131,10 @@ export class Trip {
 
   /** Throw the isle away and begin to build another. */
   private change(id: IsleId, before: () => void = () => {}): void {
-    const { app } = this, day = app.world.is.day.t, count = app.input.count, lead = app.input.lead;
+    const { app } = this, { day: now, adventures, session } = app.world.is,
+      // Late in the evening the way home leads to bed. Any other isle is reached in the morning: whoever would rather sail on finds a new day there, and is not sent to bed on every beach.
+      day = adventures.dawn || (now.t > 0.6 && id !== 'home') ? 0 : now.t, count = app.input.count, lead = app.input.lead;
+    if (now.t > 0.6 && day === 0) session.play = 0;
     this.last = app.world.dispose();
     before();
     const next = new World(app, isleOf(id));
@@ -152,9 +168,10 @@ export class Trip {
 
   private showMap(on: boolean): void {
     this.open = on;
+    this.layer.classList.remove('two');
     this.layer.classList.toggle('on', on);
     this.layer.classList.toggle('free', on);
-    if (!on) { this.map.close(); return; }
+    if (!on) { this.map.close(); this.bird.hide(); return; }
     const { global } = this.app.book;
     this.map.open(this.app.world.def.id, (id) => grownIn(global, id), this.app.world.is.day.t);
     this.lay();
@@ -179,6 +196,16 @@ export class Trip {
       p.b.style.width = p.w + 'px';
       p.b.style.height = p.h + 'px';
     }
+    if (this.phase !== 'sailing') this.point();
+  }
+
+  /** The bird sits on the next isle. */
+  private point(): void {
+    const { is } = this.app.world;
+    const lead = is.settings.all.way !== 'never';
+    const to = lead ? is.adventures.heading : null;
+    this.map.next = to;
+    this.bird.show(is.adventures.thread, to, is.adventures.bedtime && to === 'home' && is.id !== 'home', (id) => this.map.place(id));
   }
 
   resize(w: number, h: number): void {

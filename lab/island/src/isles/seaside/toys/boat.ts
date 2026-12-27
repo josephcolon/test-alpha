@@ -9,6 +9,7 @@ import { WHO, other, type Who } from '../../../core/types.ts';
 import type { InstallToy } from '../../../island.ts';
 import type { Body } from '../../../play/physics.ts';
 import { aboard, ink } from '../../../toys/build/shared.ts';
+declare module '../../../core/events.ts' { interface IslandEvents { /** A bell on the water was touched. */ bell: { i: number } } }
 const BIG = 1.5, SMALL = 0.74, spot = { x: 0, z: 0 }, v = new Vector3();
 interface Wish { x: number; z: number; mag: number; fresh: boolean; goal: boolean; gx: number; gz: number; then: (() => void) | null; stop: number }
 export const installBoat: InstallToy = (is) => {
@@ -65,7 +66,7 @@ export const installBoat: InstallToy = (is) => {
   is.sound.define('bell', (k, t, g) => { k.bell(t, 659.25 * g.pitch, 0.13 * g.gain, 1.3); k.bell(t + 0.18, 659.25 * g.pitch, 0.05 * g.gain, 0.9); });
   // Every buoy has its own note and colour of ring.
   const NOTES = [1, 1.122, 1.26, 1.498, 1.682, 0.841, 2, 0.749], HUES = [0xff9fc4, 0xffc94d, 0x8fdcb4, 0x8fd2f5, 0xc0a5f5, 0xffa98f, 0xffe08a, 0xffffff]; let rang = 0;
-  for (let i = 0; i < 8; i++) { const o = is.physics.find('buoy' + i); if (!o) continue; const was = o.onBump; let last = -9; o.onBump = (w, f) => { if (was) was(w, f); if (is.time - last < 0.5) return; last = is.time; rang++; is.sound.play('bell', { x: o.x, z: o.z, pitch: NOTES[i]! }); is.fx.burst('ring', o.x, 0.1, o.z, { n: 2, size: 1.7, life: 1.7, color: HUES[i]! }); is.fx.burst('star', o.x, o.y + 1.4, o.z, { n: 6, color: [HUES[i]!, 0xffffff], size: 0.18, out: 1.4, up: 2, life: 0.9 }); }; }
+  for (let i = 0; i < 8; i++) { const o = is.physics.find('buoy' + i); if (!o) continue; const was = o.onBump; let last = -9; o.onBump = (w, f) => { if (was) was(w, f); if (is.time - last < 0.5) return; last = is.time; rang++; is.events.emit('bell', { i }); is.sound.play('bell', { x: o.x, z: o.z, pitch: NOTES[i]! }); is.fx.burst('ring', o.x, 0.1, o.z, { n: 2, size: 1.7, life: 1.7, color: HUES[i]! }); is.fx.burst('star', o.x, o.y + 1.4, o.z, { n: 6, color: [HUES[i]!, 0xffffff], size: 0.18, out: 1.4, up: 2, life: 0.9 }); }; }
   const sit = (w: Who, b: Body, dt: number): void => {
     // Two seats, one on each side of the mast, a little apart.
     const h = H[w], both = on(seat[w]) === 2, sx = both ? (w === 'truck' ? 0.62 : -0.66) : w === 'truck' ? 0.5 : 0, sz = both ? (w === 'truck' ? -0.25 : -0.1) : -0.55; v.set(sx, 0.42, sz).applyQuaternion(q4(b)); const tx = b.x + v.x, ty = b.y + v.y, tz = b.z + v.z;

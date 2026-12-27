@@ -106,3 +106,30 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 #ui .lullaby button.sung svg{animation:sung .6s ease-in-out}
 #ui .lullaby.whole polyline{opacity:1}
 @keyframes sung{50%{transform:scale(1.7)}}
+
+/* The button of the next step: the only one that breathes, with a hand on it (guide/). */
+.act .ic{display:grid;place-items:center;pointer-events:none}
+.act .tapper{position:absolute;left:46px;top:50px;width:62px;height:62px;opacity:0;pointer-events:none;transition:opacity .3s ease-in-out}
+#ui .act .tapper svg{width:62px!important;height:62px!important}
+#ui .act.on.step{background:#e6f4fc}
+.act.on.step{animation:step 1.3s ease-in-out infinite;box-shadow:0 0 0 9px rgba(255,255,255,.75),0 12px 30px rgba(74,64,96,.3)}
+.act.truck.step{transform-origin:85% 85%}.act.unicorn.step{transform-origin:85% 85%}.two .act.unicorn.step,.two.swapped .act.truck.step{transform-origin:15% 85%}.two.swapped .act.unicorn.step{transform-origin:85% 85%}
+.act.on.step .tapper{opacity:1;animation:tapper 1.3s ease-in-out infinite}
+.act.on.step.down{animation:none;transform:scale(1.12)}
+@keyframes step{0%,100%{transform:scale(1.16)}50%{transform:scale(1.3)}}
+@keyframes tapper{0%,100%{transform:translate(8px,10px)}50%{transform:translate(-4px,-6px) scale(.92)}}
+#ui.calm .act.on.step{animation:none;transform:scale(1.22)}#ui.calm .act.on.step .tapper{animation:none}
+@media (prefers-reduced-motion:reduce){.act.on.step{animation:none;transform:scale(1.22)}.act.on.step .tapper{animation:none}}
+/* What else one could do here: smaller, and it does not call. */
+.aside .act.on:not(.step){transform:scale(.78);opacity:.85;animation:none;box-shadow:0 6px 16px rgba(74,64,96,.18)}.aside .act.on.down:not(.step){transform:scale(.84)}
+/* A wish that is not the next step: small and still. */
+.bubble.mini b{transform:scale(.72);transform-origin:50% 110%;animation:none}
+
+/* On the way: the button goes there. A nose turns to where the place is. */
+.act .nose{position:absolute;inset:0;transform:rotate(var(--aim,0deg));opacity:0;pointer-events:none}
+.act .nose::after{content:"";position:absolute;left:calc(100% - 5px);top:50%;margin-top:-17px;border:17px solid transparent;border-left:21px solid var(--c);border-right:0}
+.act.on.goes .nose{opacity:1}
+.aside .act.on.goes:not(.step){transform:scale(.92);opacity:1}.aside .act.on.goes.down:not(.step){transform:scale(.98)}
+.aside .act.truck.goes{transform-origin:75% 75%}.aside .act.unicorn.goes{transform-origin:75% 75%}
+/* A step of several presses: the ring fills. */
+.act.fills::before{content:"";position:absolute;inset:-9px;border-radius:50%;background:radial-gradient(closest-side,#e6f4fc 84%,transparent 85%),conic-gradient(#6fcf97 var(--full,0%),#fff 0);z-index:-1}

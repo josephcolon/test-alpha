@@ -109,7 +109,7 @@ export function rider(is: Island, train: Train, w: Who): Seat {
     },
   };
   // One button: at rest it lets them off, on the way it is the whistle.
-  is.interact.addVerb({ id: 'whistle', who: w, rank: 3, icon: () => (train.speed < 1.4 ? 'hopoff' : 'whistle'), can: () => on && fly >= 1, run: () => { if (train.speed < 1.4) seat.off(); else train.toot(); } });
+  is.interact.addVerb({ id: 'whistle', who: w, rank: 3, icon: () => (train.speed < 1.4 && !train.leaves ? 'hopoff' : 'whistle'), can: () => on && fly >= 1, run: () => { if (train.speed < 1.4 && !train.leaves) seat.off(); else train.toot(); } });
   return seat;
 }
 const first = new WeakMap<Train, Who>();

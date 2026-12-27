@@ -46,24 +46,11 @@ for (const isle of isles) {
       // Outside: on the hero or a friend, as something to drive or sail, or beside the door.
       const near = is.ground.colliders.some((c) => c.id === 'show'), T = I.toys, outfits = Object.keys(is.global.record('outfits'));
       const ride = ['ride-tractor', 'ride-snowcat', 'ride-crane'].find((k) => T[k]?.on), looks = is.looks.state().on;
-      const seen = def.wears ? looks[def.wears] && 'worn' : def.outside === is.id ? (T['own-boat']?.own && 'sails') || ride : JSON.stringify(is.looks.get('unicorn') ?? {}).match(/"(neck|tiara|cap)"/)?.[1] ?? JSON.stringify(is.looks.get('truck') ?? {}).match(/"(flag|cap)"/)?.[1] ?? (outfits.length ? 'friend ' + outfits.at(-1) : near && 'table');
+      const seen = def.wears ? looks[def.wears] && 'worn' : def.outside === is.id ? ((T['own-boat'] ?? T.bridge?.own)?.own && 'sails') || ride : JSON.stringify(is.looks.get('unicorn') ?? {}).match(/"(neck|tiara|cap)"/)?.[1] ?? JSON.stringify(is.looks.get('truck') ?? {}).match(/"(flag|cap)"/)?.[1] ?? (outfits.length ? 'friend ' + outfits.at(-1) : near && 'table');
       return { sec, got, fine, made: is.made.list.length - made, right: last?.kind === kind, seen: seen || (near && 'table') || null };
     }, [door, project, count, who]);
     ok(`${isle} ${door}: ${project}, ${count} player(s), ${who} first`, r.sec > 0 && r.got === project && r.fine && r.made === 1 && r.right && r.seen, r);
   }
-
-  // The learning wishes find a friend and a place.
-  const learnt = await page.evaluate(() => {
-    const I = __island;
-    return ['haul', 'sameSound', 'twoLoads', 'bunting', 'matching', 'namePlate'].map((n) => {
-      const yes = I.lesson(n);
-      I.step(0.5);
-      I.island.wishes.drop('lesson-' + n);
-      I.step(1);
-      return yes ? '' : n;
-    }).filter(Boolean);
-  });
-  ok(`${isle}: learning wishes`, learnt.length === 0, learnt.join());
 
   // Everything that was made so far is here, the isle is grown up, and both are dressed: does the picture still hold?
   const worst = await page.evaluate(() => {
@@ -92,6 +79,21 @@ for (const isle of isles) {
     return w;
   });
   ok(`${isle}: with everything made and grown`, worst.calls <= 100 && worst.triangles <= 150000, `${worst.calls} calls ${JSON.stringify(worst.most)}, ${(worst.triangles / 1000).toFixed(1)}k ${JSON.stringify(worst.at)}`);
+
+  // The learning wishes find a friend and a place, once somebody is free. After the budget: in play there is one such job at a time, here all six stand about.
+  const learnt = await page.evaluate(() => {
+    const I = __island;
+    return ['haul', 'sameSound', 'twoLoads', 'bunting', 'matching', 'namePlate'].map((n) => {
+      for (const w of I.island.wishes.list.slice()) I.island.wishes.drop(w.id);
+      let yes = false;
+      for (let k = 0; k < 40 && !(yes = I.lesson(n)); k++) I.step(1);
+      I.step(0.5);
+      I.island.wishes.drop('lesson-' + n);
+      I.step(1);
+      return yes ? '' : n;
+    }).filter(Boolean);
+  });
+  ok(`${isle}: learning wishes`, learnt.length === 0, learnt.join());
   await page.evaluate(() => __island.app.book.close());
 }
 

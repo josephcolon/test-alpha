@@ -1,10 +1,10 @@
 // The crafts in the real game: made at a door, then really worn outside. PORT=6103 OUT=<dir> node tests/crafts.mjs [project ...]
 // Taps only, the clock driven by hand; a picture of every result is left in OUT.
-import { chromium } from 'playwright';
+import { chromium, webkit } from 'playwright';
 import { hands } from './hands.mjs';
 
-const url = `http://127.0.0.1:${process.env.PORT ?? 6011}/`, OUT = process.env.OUT ?? '.', pick = process.argv.slice(2);
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const url = `http://127.0.0.1:${process.env.PORT ?? 6011}/`, OUT = process.env.OUT ?? '.', pick = process.argv.slice(2).filter((a) => a !== 'webkit'), safari = process.argv.includes('webkit');
+const browser = await (safari ? webkit : chromium).launch(safari ? {} : { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 let bad = 0;
 const ok = (name, value, note = '') => {
   if (!value) bad++;
@@ -27,6 +27,8 @@ for (const [isle, door, project, count, width, height] of WHERE) {
   page.on('pageerror', (e) => errors.push(e.stack.slice(0, 300)));
   await page.goto(`${url}?isle=${isle}&manual&nosave&seed=${7 + count}&q=1`);
   await page.waitForFunction(() => window.__island);
+  // Any workshop, not the one the guide would have its door open.
+  await page.evaluate(() => __island.app.settings.set({ way: 'never' }));
   await page.evaluate(hands);
   const r = await page.evaluate(([door, project, count]) => {
     const I = __island, is = I.island, who = 'unicorn';

@@ -15,6 +15,7 @@ import { Kit } from '../../world/kit.ts';
 import { AFTERNOON, DUSK, GOLDEN } from '../looks.ts';
 import { miniHouse } from '../mini.ts';
 import type { BuildSite, IsleDef } from '../types.ts';
+import { installAdventures } from './adventures.ts';
 import { installAurora } from './aurora.ts';
 import { PUDDLES, installBalls } from './balls.ts';
 import { FAIR, installCarousel } from './carousel.ts';
@@ -46,20 +47,20 @@ function build(is: BuildSite): ReturnType<Kit['finish']> {
   const knit = kit.building('cabin', cabin(0xf0a6a0, PAL.sun), { x: C.x, z: C.z, yaw: -0.06 });
   is.bench.at(is.door({ id: 'cabin', ...knit.front, icon: 'cape', color: PAL.pink }), ['knitting']);
   kit.building('hut', cabin(0xc9b6ea, PAL.coral), { x: hut.x, z: hut.z, yaw: -0.25, grey: true });
-  kit.building('cocoa', stall(0xffe3c2, PAL.coral, 'cup'), { x: 4.4, z: -5.2, yaw: 0.1 });
+  kit.building('cocoa', stall(0xffe3c2, PAL.coral, 'cup'), { x: 6.8, z: -3, yaw: -0.2 });
 
   const PINES = [[-28.4, -6.6, 1.1], [-20, -16.4, 1.15], [-10.4, -15.4, 1.1], [-3.4, -13.6, 1.1], [-5, -16.6, 0.95], [6.2, -14.8, 1.15], [9.4, -12.6, 0.95], [10.6, -16, 1.1], [20.6, -15.4, 1.2], [23.6, -12, 1.1], [26, -10, 0.95], [29.6, -2, 1.05], [0.4, 13.8, 1.05], [-1.6, 15.8, 0.95], [6.6, 14.4, 1.05], [10.4, 16, 1.1], [-28.6, -1.4, 1], [8.4, -4.8, 0.85], [27, 8.6, 1]] as const;
   for (const [x, z, s] of PINES) kit.tree(1, x, z, s);
-  for (const [x, z] of [[-4.6, -5], [3.6, 2.6], [-11, -0.4], [11, 9.6], [18, 10.6], [6.6, -6], [12.2, -8.4], [-17.6, -2]] as const) kit.lamp(x, z);
+  for (const [x, z] of [[-4.4, -3.2], [4.6, 2.8], [10.2, 13], [18, 10]] as const) kit.lamp(x, z);
   // Winter roses, few and dear.
   kit.meadow(-0.6, -4.4, 1.4, 8, true, [0xff9fc4, 0xffc2d8]);
-  kit.meadow(9, -9.6, 1.6, 10, false, [0x9fc6ff, 0xc9a8ff]);
+  kit.meadow(9, -10.2, 1.4, 8, false, [0x9fc6ff, 0xc9a8ff]);
   kit.meadow(1.6, 8.6, 1.8, 12, true, [0xffd76e, 0xff9fc4]);
-  kit.scatterBushes(18, -30, -18, 30, 17);
-  kit.scatterRocks(16, -36, -22, 36, 22);
+  kit.scatterBushes(10, -30, -18, 30, 17);
+  kit.scatterRocks(9, -36, -22, 36, 22);
   kit.scatterTufts(-31, -20, 31, 18);
 
-  kit.loose('barrel', [[-12.2, -7], [6.8, -8.8]]);
+  kit.loose('barrel', [[-3.2, -9.6]]);
   kit.boat('rowboat', 13.4, 21.4, 0.6, 0xc0a5f5, null);
   return kit.finish();
 }
@@ -122,7 +123,7 @@ export const snow: IsleDef = {
     ['riders', installRiders],
     ['dig', together('dig', ['shovel', installShovel], ['kick', installKick])],
     ['paint', together('paint', ['brush', installBrush(PUDDLES)])],
-    ['dress', installDress({ hats: { x: 7.6, z: -2.6 }, capes: { x: -3, z: -6 } })],
+    ['dress', installDress({ hats: { x: 10.4, z: -4.6 }, capes: { x: -3, z: -6 } })],
     ['flakes', installFlakes],
     ['lake', installLake],
     ['figures', installFigures],
@@ -139,6 +140,7 @@ export const snow: IsleDef = {
     ['carousel', installCarousel],
     ['crystals', installCrystals],
     ['neighbours', installNeighbours],
+    ['adventures', installAdventures],
     ['habits', installHabits],
     ['pulls', installPulls],
     ['ending', installEvening],

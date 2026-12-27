@@ -11,7 +11,8 @@ p.on('pageerror', (e) => ok('no errors', false, e.message));
 // A saved city: 7 plots, 5 rooms high, roofs on top, all with windows and colours.
 const pieces = [];
 for (let i = 0; i < 7; i++) { for (let k = 0; k < 5; k++) pieces.push([k % 3 === 2 ? 1 : 0, i, 0, 0xffb3a0 + i * 900, 1 + (k % 2), 1]); pieces.push([4 + (i % 4), i, 0, 0xff9fc4, 0, 1]); }
-const open = async () => { await p.goto(`http://127.0.0.1:${process.env.PORT ?? 6011}/?isle=city&manual&q=0.5&seed=3`); await p.waitForFunction(() => window.__island); };
+// The toys alone: at the place of a step the guide keeps every other button away (DESIGN 9.5; tests/way.mjs plays with it).
+const open = async () => { await p.goto(`http://127.0.0.1:${process.env.PORT ?? 6011}/?isle=city&manual&q=0.5&seed=3`); await p.waitForFunction(() => window.__island); await p.evaluate(() => __island.app.settings.set({ way: 'never' })); };
 await open();
 // Written the way the game writes it, then opened again.
 await p.evaluate((pieces) => { const I = __island; I.start(2); I.step(1); I.island.save.onWrite(() => I.island.save.set('site', pieces)); I.island.save.touch(); I.step(5); }, pieces);

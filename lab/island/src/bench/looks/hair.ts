@@ -92,7 +92,7 @@ export class Hair {
   private readonly hue: Uint8Array;
   private readonly table: Uint32Array;
   readonly count: number;
-  constructor(part: 'mane' | 'tail', style: StyleId, slim = 1) {
+  constructor(part: 'mane' | 'tail', style: StyleId, slim = 1, fine = 1) {
     const b = new Builder(),
       us: number[] = [],
       hs: number[] = [],
@@ -109,7 +109,7 @@ export class Hair {
       const at = (u: number, k: number): number => curveAt(l.pts, u, k),
         front = part === 'mane' && i < 2,
         st = front && style !== 'curls' ? 'loose' : style;
-      const tube = (f: (u: number) => P4, steps: number, seg: number, hue = l.hue): void =>
+      const tube = (f: (u: number) => P4, whole: number, seg: number, hue = l.hue, steps = Math.round(whole * fine)): void =>
         add(tubeAlong(f, steps, seg), hue, (n) => Math.floor(n / seg) / steps);
       if (st === 'loose') tube((u) => [at(u, 0), at(u, 1), at(u, 2), at(u, 3) * slim], 12, 7);
       else if (st === 'waves') {

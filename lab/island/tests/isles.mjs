@@ -1,11 +1,11 @@
 // Every isle, held to the same promises: PORT=6101 node tests/isles.mjs [isle ...]
 // Nobody gets stuck anywhere, a tap on a wish is always enough, doors let everybody out again,
 // the evening comes, and the budgets hold.
-import { chromium } from 'playwright';
+import { chromium, webkit } from 'playwright';
 
-const all = ['home', 'seaside', 'farm', 'snow', 'city'], wanted = process.argv.slice(2);
+const all = ['home', 'seaside', 'farm', 'snow', 'city'], wanted = process.argv.slice(2).filter((a) => a !== 'webkit'), safari = process.argv.includes('webkit');
 const isles = wanted.length ? wanted : all;
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await (safari ? webkit : chromium).launch(safari ? {} : { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 let bad = 0;
 
 for (const id of isles) {
@@ -80,12 +80,13 @@ for (const id of isles) {
       let s = 11;
       const r = () => ((s = (s * 48271) % 2147483647) / 2147483647);
       while (spots.length < 24) { const x = r() * 80 - 40, z = r() * 50 - 27; if (ground.land(x, z) > 0.2 && ground.open(x, z, ground.height(x, z), 1)) spots.push([x, z]); }
-      // A finger that points into a workshop is taken in, which is another test: here the doors only show their inside.
-      for (const id of is.doors.ids) is.doors.get(id).open = null;
       let worst = 0;
       for (let i = 0; i < 30; i++) {
         const a = spots[i % spots.length], b = spots[(i * 7 + 5) % spots.length];
         if (a === b) continue;
+        // A finger that points into a workshop is taken in, which is another test: here the doors only show their inside.
+        // Before every drive, because the guide hangs the next workshop into its door again.
+        for (const id of is.doors.ids) is.doors.get(id).open = null;
         T.put(w, a[0], a[1]);
         ground.nearestOpen(b[0], b[1], 1, q);
         const x = q.x, z = q.z, t = T.lead(w, x, z, 50, 2.3), h = is.heroes[w].pos;

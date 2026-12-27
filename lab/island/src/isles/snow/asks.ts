@@ -129,9 +129,10 @@ export function draw(is: Island, f: Friend, n = 1): Ask {
     ...base(is, f, 'twirl|heart'), done: () => L.spins >= from + n && L.drawn > far + 10,
     goal: (w, o) => {
       // Each time to another place, so that a picture comes of it.
-      const k = L.spins - from + (is.heroes[w].pos.x > LAKE.x ? 1 : 0), x = LAKE.x + (k % 2 ? -3.6 : 3), z = LAKE.z + (k % 3 ? 1.2 : -1.8);
+      // One for each hero: chosen by where they stand, it would jump away from under them half way.
+      const k = L.spins - from + (w === 'truck' ? 1 : 0), x = LAKE.x + (k % 2 ? -3.6 : 3), z = LAKE.z + (k % 3 ? 1.2 : -1.8);
       is.folk.to(o, x, z, 1);
-      o.then = (v) => L.spin(v);
+      o.then = is.folk.sign('twirl', (v) => { L.spin(v); });
     },
     help: (w) => { L.drawn = far + 11; if (L.on(is.heroes[w].pos.x, is.heroes[w].pos.z)) for (let i = 0; i < n; i++) is.tasks.after(i * 1.8, () => L.spin(w)); },
   };

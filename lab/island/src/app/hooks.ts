@@ -38,6 +38,8 @@ export function installHooks(app: App): void {
     get trip() { return app.trip.state(); },
     /** The workshop: phase, project, and the bench's own state while somebody works. window.__island.app.shop.bench is the bench. */
     get shop() { return app.shop.state(); },
+    /** The next step as the children see it (guide/guide.ts). */
+    get way() { return app.world.ready ? app.world.guide.state() : null; },
     get broken() { return app.world.broken; },
     set manual(v: boolean) { app.manual = v; },
     /** All isles and how far they have grown. */

@@ -31,7 +31,7 @@ import { installLawn } from './lawn.ts';
 import { installGifts } from './gifts.ts';
 import { installPets } from './pets.ts';
 import { installTreehouse } from './treehouse.ts';
-import { installWelcome } from './welcome.ts';
+import { installAdventures } from './adventures.ts';
 import { installPool } from './pool.ts';
 
 function build(is: BuildSite): ReturnType<Kit['finish']> {
@@ -55,20 +55,21 @@ function build(is: BuildSite): ReturnType<Kit['finish']> {
 
   for (const [x, z, s] of [[-13.6, -8.2, 1.2], [12.6, -11.6, 1.15], [-3.8, -12.4, 1.1], [4.4, -12.6, 1.2], [20.6, 0.6, 1.05], [-19.6, -4.6, 1.1], [12.8, 11.4, 1.05], [2.6, 13.4, 1.0]] as const) kit.tree(0, x, z, s);
   for (const [x, z, s] of [[-17.6, -9.8, 1.1], [-15.4, -12, 1], [-9.6, -13.6, 1.1], [-0.6, -15.2, 1.05], [8.6, -14.4, 1.1], [-20.8, -7.4, 0.95], [21.8, -7.6, 1]] as const) kit.tree(1, x, z, s);
-  for (const [x, z] of [[-3, -3], [3, -3], [11.4, 4.4], [-14.4, 2.9], [19, 6.4], [-9.8, 0]] as const) kit.lamp(x, z);
-  kit.meadow(4.6, -0.4, 1.8, 12, true, [0xff9fc4, 0xffe066]);
+  for (const [x, z] of [[-3, -3], [11.4, 4.8], [-14.8, 3.2], [19, 6.8]] as const) kit.lamp(x, z);
+  // Along the road there is only grass: what stands there is a place to go to.
+  kit.reserve([PLACES.start.x, PLACES.start.z, 3], [RISES.flowers.x, RISES.flowers.z, 3], [RISES.cottage.x, RISES.cottage.z, 3.4], [RISES.pavilion.x, RISES.pavilion.z, 4.4]);
+  kit.meadow(4.2, -0.6, 1.4, 7, true, [0xff9fc4, 0xffe066]);
   kit.meadow(-3.6, 3.8, 2.4, 16, true, [0xffb35e, 0xffffff]);
   kit.meadow(12.4, -5.2, 2.8, 24, false, [0xc9a8ff, 0xff9fc4]);
   kit.meadow(16, 8.6, 2.6, 20, true, [0x9fd6ff, 0xffffff]);
   kit.meadow(-17.4, -3.4, 2.4, 18, false, [0xffe066, 0xff9fc4]);
   kit.meadow(4.4, 9.8, 2.6, 18, true, [0xffe066, 0xffb35e]);
   kit.fence(-21.6, 2.4, -17.2, 2.4);
-  kit.fence(-13.4, 2.4, -6, 2.4);
-  kit.scatterBushes(16, -26, -17, 26, 15);
-  kit.scatterRocks(12, -30, -20, 30, 20);
+  kit.scatterBushes(11, -26, -17, 26, 15);
+  kit.scatterRocks(8, -30, -20, 30, 20);
   kit.scatterTufts(-27, -19, 27, 17);
-  kit.loose('beachball', [[7.2, 1.2], [13.6, 1.2]], { name: 'ball' });
-  kit.loose('barrel', [[-12.2, -4.4], [-13.4, -5.2]]);
+  kit.loose('beachball', [[4.6, 4.2], [14.8, 7]], { name: 'ball' });
+  kit.loose('barrel', [[-13.8, -6.2]]);
   kit.loose('wobbler', [[5.4, 6.2], [6.4, 7.2], [4.6, 7.4]], { tints: [0xff9fc4, 0xffc94d, 0x8fd2f5] });
   kit.boat('rowboat', 17.2, 17.2, 1, 0xff9a86, null);
 
@@ -116,7 +117,7 @@ export const home: IsleDef = {
   toys: [
     ['dig', together('dig', ['shovel', installShovel], ['castles', installCastles], ['kick', installKick])],
     ['paint', together('paint', ['brush', installBrush({ x: -12.6, z: -2.2 })], ['seeds', installSeeds({ x: 9.6, z: -1.6 })])],
-    ['dress', installDress({ hats: { x: 11.4, z: -4.2 }, capes: { x: 4.4, z: -2.8 } })],
+    ['dress', installDress({ hats: { x: 11.4, z: -4.2 }, capes: { x: 3.3, z: -3.7 } })],
     ['hands', installHands],
     ['garden', installGarden],
     ['lawn', installLawn],
@@ -128,7 +129,7 @@ export const home: IsleDef = {
     ['pulls', installPulls],
     ['ending', installEvening],
     ['bedtime', installBedtime],
-    ['welcome', installWelcome],
+    ['adventures', installAdventures],
     ['pool', installPool],
   ],
   wishes: [['snack', 'fetch', 'bone', 'treetrip', 'egg'], ['flowerhouse', 'bouquet', 'windows', 'cosy'], ['cottage', 'giant', 'lanterns', 'sunny']],

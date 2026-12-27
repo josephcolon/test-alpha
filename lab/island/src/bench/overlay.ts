@@ -1,6 +1,7 @@
 /** The thin layer over the picture: touch surface, big arrow, green tick, the plan in small pictures, and the showing hand. */
 import { addIcon, icon } from '../ui/icons.ts';
 import type { Half, Hint } from './types.ts';
+import { sayStep } from './words.ts';
 import './bench.css';
 
 addIcon(
@@ -34,13 +35,16 @@ export class Overlay {
   readonly sheet: HTMLElement;
   readonly insets: Insets = { l: 0, r: 0, t: 0, b: 0 };
   private readonly ticks: HTMLButtonElement[] = [];
+  /** The step in hand, as on the guide's card out on the isle: its picture and what to do. */
+  private readonly card: HTMLElement;
   private readonly plan: HTMLElement;
+  private readonly steps: readonly { id: string; icon: string }[];
   private readonly hands: HTMLElement[] = [];
   private readonly also: HTMLElement;
   private left = 0;
   private top = 0;
   private readonly shown = [false, false];
-  constructor(layer: HTMLElement, hooks: OverlayHooks, planIcons: readonly string[], two: boolean) {
+  constructor(layer: HTMLElement, hooks: OverlayHooks, steps: readonly { id: string; icon: string }[], two: boolean) {
     const root = document.createElement('div');
     root.className = 'bn';
     this.root = root;
@@ -80,12 +84,15 @@ export class Overlay {
     root.append(this.also);
     this.plan = document.createElement('div');
     this.plan.className = 'bn-plan';
-    for (const n of planIcons) {
+    this.card = document.createElement('div');
+    this.card.className = 'bn-card';
+    this.steps = steps;
+    for (const s of steps) {
       const i = document.createElement('i');
-      i.innerHTML = icon(n);
+      i.innerHTML = icon(s.icon) + `<b>${icon('bn:tick')}</b>`;
       this.plan.append(i);
     }
-    root.append(this.plan);
+    root.append(this.card, this.plan);
     for (const h of [0, 1] as const) {
       const t = this.button('bn-tick', 'bn:tick', 'bench-done', (down) => {
         if (down && this.shown[h]) hooks.tick(h);
@@ -150,6 +157,16 @@ export class Overlay {
     }
   }
   setPlan(now: number): void {
+    const s = this.steps[now];
+    this.card.classList.toggle('on', s !== undefined);
+    if (s) {
+      this.card.innerHTML = `<span>${icon(s.icon)}</span><em>${sayStep(s)}</em>`;
+      this.card.dataset.step = s.id;
+      // The same card again, but a new thing: it swells once.
+      this.card.classList.remove('new');
+      void this.card.offsetWidth;
+      this.card.classList.add('new');
+    }
     for (let i = 0; i < this.plan.children.length; i++)
       this.plan.children[i]!.className = i < now ? 'done' : i === now ? 'now' : '';
   }

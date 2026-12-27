@@ -19,7 +19,7 @@ const ICONS: Record<string, string> = {
   ball: S(`<circle cx="32" cy="32" r="24" fill="#fff6e4"/><path d="M32 8c-13 9-13 39 0 48C5 55 2 14 32 8z" fill="#ff8a7a"/><path d="M32 8c13 9 13 39 0 48 27-1 30-42 0-48z" fill="#7cc8ee"/>`),
   moon: S(`<path d="M42 54A25 25 0 1 1 38 9c-14 11-12 36 4 45z" fill="#ffd86e"/><circle cx="50" cy="20" r="4" fill="#fff"/><circle cx="46" cy="36" r="3" fill="#fff"/>`),
   sun: S(`<circle cx="32" cy="32" r="14" fill="#ffc94d"/><g stroke="#ffc94d" stroke-width="6" stroke-linecap="round"><path d="M32 6v5M32 53v5M6 32h5M53 32h5M14 14l3 3M47 47l3 3M14 50l3-3M47 17l3-3"/></g>`),
-  hand: S(`<path d="M24 30V13a5 5 0 0 1 10 0v13l14 4c6 2 7 5 6 11l-3 11c-1 5-4 7-9 7H30c-5 0-7-2-10-6L10 39c-2-6 4-9 8-5z" fill="#ffe0c2"/>`),
+  hand: S(`<path d="M24 30V13a5 5 0 0 1 10 0v13l14 4c6 2 7 5 6 11l-3 11c-1 5-4 7-9 7H30c-5 0-7-2-10-6L10 39c-2-6 4-9 8-5z" fill="#f8b88c"/>`),
   wash: S(`<path d="M32 6c12 16 18 24 18 33a18 18 0 0 1-36 0C14 30 20 22 32 6z" fill="#7cc8ee"/><path d="M23 38c0 6 4 9 8 10" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none"/>`),
   menu: S(`<g fill="${I}"><rect x="14" y="17" width="36" height="7" rx="3.500"/><rect x="14" y="29" width="36" height="7" rx="3.500"/><rect x="14" y="41" width="36" height="7" rx="3.500"/></g>`),
   play: S(`<path d="M20 13c0-5 5-6 8-4l24 18c4 3 4 7 0 10L28 55c-3 2-8 1-8-4z" fill="#fff"/>`),
@@ -32,4 +32,5 @@ const ICONS: Record<string, string> = {
   fresh: S(`<path d="M50 32a18 18 0 1 1-6-13.500" stroke="${I}" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M49 6v16H33z" fill="${I}"/>`),
 };
 export const icon = (name: string): string => ICONS[name] ?? ICONS.sparkle!;
+export const hasIcon = (name: string): boolean => name in ICONS;
 export function addIcon(name: string, inner: string): void { ICONS[name] = S(inner); }

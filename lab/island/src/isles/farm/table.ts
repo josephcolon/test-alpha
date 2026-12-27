@@ -82,6 +82,9 @@ export class Table {
     if (this.dishes.length === 6) is.tasks.after(0.8, () => this.feast());
   }
 
+  /** Somebody has brought this already; it simply stands there. */
+  bring(c: Cargo): void { this.lay(c, null, true); }
+
   feast(): void {
     const { is } = this, { friends } = is.folk;
     if (this.party > 0) return;

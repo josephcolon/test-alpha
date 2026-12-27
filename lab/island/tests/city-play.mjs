@@ -27,6 +27,8 @@ const hold = async (x, y, z, done, sec) => {
 
 await p.goto(`http://127.0.0.1:${process.env.PORT ?? 6011}/?isle=city&nosave&q=0.5&seed=3`);
 await p.waitForFunction(() => window.__island);
+// Free play, with the guide set to never: with it the big button belongs to the next step (tests/way.mjs, tests/first.mjs).
+await p.evaluate(() => __island.app.settings.set({ way: 'never' }));
 await wait(1500);
 await pic('title');
 const card = await p.evaluate((w) => { const e = document.querySelector('.card.' + w).getBoundingClientRect(); return [e.x + e.width / 2, e.y + e.height / 2]; }, who);

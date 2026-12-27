@@ -28,7 +28,7 @@ addIcon('table', '<rect x="4" y="32" width="56" height="9" rx="4.500" fill="#e0b
 
 const FLOWERS = ['tulip', 'sunflower'];
 const isFlower = (o: Held): boolean => FLOWERS.includes(o.kind);
-const DISHES = 4;
+const DISHES = 1;
 
 export function windowFlowers(): Shape {
   const b = new Builder();
@@ -127,6 +127,9 @@ export const installGifts: InstallToy = (is) => {
     party = 9;
     sound.play('chime');
     is.events.emit('feast', { dishes: laid, on: true });
+    // The heroes bring the first dish, and the friends all the others: four trips to the garden were too long for one picture.
+    for (let i = laid; i < dishes.length; i++) is.tasks.after(1.2 + i * 0.35, () => { if (party > 0) dish(i, FOOD[i % FOOD.length] as PlantId); });
+    laid = dishes.length;
     let n = 0;
     for (const f of folk.friends) {
       if (f.on || f.swim !== null || n >= 7) continue;
@@ -139,14 +142,20 @@ export const installGifts: InstallToy = (is) => {
       sound.play('sparkle', { x, z, pitch: 0.8 + (i % 4) * 0.12, gain: 0.6 });
     });
   };
+  /** Where the dish `i` stands on the table. */
+  const spot = (i: number): { x: number; y: number; z: number; a: number } => { const a = i * 1.26; return { x: table!.x + Math.sin(a) * 0.62, y: table!.y, z: table!.z + Math.cos(a) * 0.62, a }; };
+  const dish = (i: number, kind: PlantId): void => {
+    const s = dishes[i]!, p = spot(i);
+    s.wear(kinds[kind].fruit, 0xffffff);
+    s.put(p.x, p.y + 0.08, p.z, p.a, 0.85, 1, 0, 0);
+    sound.play('boop', { x: p.x, z: p.z, pitch: 1 + i * 0.12 });
+  };
   const serve = (o: Held, w: Who): void => {
     if (!table || laid >= dishes.length) { hands.release(o); is.heroes[w].cheer(); return; }
-    const i = laid++, a = i * 1.26, s = dishes[i]!, x = table.x + Math.sin(a) * 0.62, z = table.z + Math.cos(a) * 0.62, y = table.y;
+    const i = laid++, { x, y, z } = spot(i);
     hands.fly(o, x, y, z, 0.5, () => {
-      s.wear(kinds[o.kind as PlantId].fruit, 0xffffff);
-      s.put(x, y + 0.08, z, a, 0.85, 1, 0, 0);
+      dish(i, o.kind as PlantId);
       hands.release(o);
-      sound.play('boop', { x, z, pitch: 1 + i * 0.12 });
       is.events.emit('feast', { dishes: laid, on: false });
       if (laid >= DISHES && party <= 0) is.tasks.after(0.8, feast);
     });

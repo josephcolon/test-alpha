@@ -13,8 +13,8 @@ import type { Good } from './goods.ts';
 import { farmOf, type Taker } from './hub.ts';
 import { PLACES, riverX } from './land.ts';
 
-addIcon('feedpig', '<circle cx="32" cy="34" r="24" fill="#ffb9c4"/><path d="M8 12c10 0 16 4 18 10L12 28zM56 12c-10 0-16 4-18 10l14 6z" fill="#f596aa"/><ellipse cx="32" cy="42" rx="12" ry="9" fill="#f596aa"/><circle cx="28" cy="42" r="2.500" fill="#c9677f"/><circle cx="36" cy="42" r="2.500" fill="#c9677f"/><circle cx="21" cy="29" r="3.500" fill="#4a4060"/><circle cx="43" cy="29" r="3.500" fill="#4a4060"/>');
-addIcon('feedcow', '<circle cx="32" cy="28" r="22" fill="#fffaf2"/><path d="M36 9c12 2 18 12 17 22-10 2-18-8-17-22z" fill="#c99a7c"/><ellipse cx="32" cy="44" rx="20" ry="13" fill="#ffb9c4"/><circle cx="26" cy="44" r="3" fill="#f596aa"/><circle cx="38" cy="44" r="3" fill="#f596aa"/><circle cx="23" cy="26" r="3.500" fill="#4a4060"/><circle cx="41" cy="26" r="3.500" fill="#4a4060"/><path d="M11 13 4 6M53 13l7-7" stroke="#f0dcc0" stroke-width="6" stroke-linecap="round"/>');
+for (const name of ['feedpig', 'face:pig']) addIcon(name, '<circle cx="32" cy="34" r="24" fill="#ffb9c4"/><path d="M8 12c10 0 16 4 18 10L12 28zM56 12c-10 0-16 4-18 10l14 6z" fill="#f596aa"/><ellipse cx="32" cy="42" rx="12" ry="9" fill="#f596aa"/><circle cx="28" cy="42" r="2.500" fill="#c9677f"/><circle cx="36" cy="42" r="2.500" fill="#c9677f"/><circle cx="21" cy="29" r="3.500" fill="#4a4060"/><circle cx="43" cy="29" r="3.500" fill="#4a4060"/>');
+for (const name of ['feedcow', 'face:cow']) addIcon(name, '<circle cx="32" cy="28" r="22" fill="#fffaf2"/><path d="M36 9c12 2 18 12 17 22-10 2-18-8-17-22z" fill="#c99a7c"/><ellipse cx="32" cy="44" rx="20" ry="13" fill="#ffb9c4"/><circle cx="26" cy="44" r="3" fill="#f596aa"/><circle cx="38" cy="44" r="3" fill="#f596aa"/><circle cx="23" cy="26" r="3.500" fill="#4a4060"/><circle cx="41" cy="26" r="3.500" fill="#4a4060"/><path d="M11 13 4 6M53 13l7-7" stroke="#f0dcc0" stroke-width="6" stroke-linecap="round"/>');
 addIcon('muddy', '<path d="M2 46c8-10 52-10 60 0-4 14-56 14-60 0z" fill="#a57f63"/><path d="M14 44c8-4 28-4 36 0" stroke="#c9a184" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="32" cy="26" r="15" fill="#ffb9c4"/><ellipse cx="32" cy="31" rx="7" ry="5" fill="#f596aa"/><circle cx="26" cy="23" r="2.500" fill="#4a4060"/><circle cx="38" cy="23" r="2.500" fill="#4a4060"/><circle cx="12" cy="34" r="4" fill="#a57f63"/><circle cx="54" cy="32" r="3" fill="#a57f63"/>');
 
 const EATS: Partial<Record<Kind, { icon: string; food: readonly Good[] }>> = {
@@ -138,7 +138,7 @@ export const residentOf = (is: Island, f: Friend): Resident => homes.get(is)!.fi
 export const installResidents: InstallToy = (is) => {
   const all: Resident[] = [];
   homes.set(is, all);
-  settle(is, 'goose', 6, 4.6, 0.4);
+  settle(is, 'goose', 6.6, 1.6, 0.4);
   settle(is, 'dog', 21.6, 1.4, 0.6);
   settle(is, 'cow', 13.2, 5.2, -0.4);
   settle(is, 'pig', -8.4, 2.4, 0.4);

@@ -68,7 +68,10 @@ export const installPets: InstallToy = (is) => {
 
   // ---- Eggs ----
   const lift = (p: Pet, w: Who): void => {
-    if (p.state !== 'egg' || !hands.free(w, true)) return;
+    if (p.state !== 'egg') return;
+    // A strawberry left in the bed is no reason not to take an egg.
+    hands.clear(w);
+    if (!hands.free(w, true)) return;
     p.state = 'held';
     p.thing.on = false;
     is.heroes[w].face(p.x, p.z, 1);
@@ -81,7 +84,7 @@ export const installPets: InstallToy = (is) => {
     p.warm++;
     p.wob = 1;
     sound.play('hum', { x: p.x, z: p.z, pitch: 1.3 + p.warm * 0.15 });
-    fx.burst('heart', p.x, p.y + 1.5, p.z, { n: 3, color: [0xff9fc4, 0xffc3d8], size: 0.2, up: 1.6, out: 0.8, fall: 0.1, life: 1 });
+    fx.burst('heart', p.x, p.y + 1.5, p.z, { n: 3 + p.warm * 4, color: [0xff9fc4, 0xffc3d8], size: 0.2 + p.warm * 0.05, up: 1.6, out: 0.8, fall: 0.1, life: 1 });
     if (p.warm >= 3) { p.warm = -99; is.tasks.after(0.9, () => hatch(p, w)); }
   };
   const hatch = (p: Pet, w: Who): void => {
@@ -178,6 +181,7 @@ export const installPets: InstallToy = (is) => {
     egg: () => pets.find((p) => p.state === 'egg' || p.state === 'held' || p.state === 'nest') ?? null,
     lift: (p, w) => lift(p as Pet, w),
     cuddle: (p, w) => cuddle(p as Pet, w),
+    get warmth() { const p = inNest(); return !p ? 0 : p.warm < 0 ? 1 : p.warm / 3; },
     get hatched() { return hatched; },
     get meals() { return meals; },
   });
@@ -215,7 +219,10 @@ export const installPets: InstallToy = (is) => {
         if (p.state !== 'out') {
           // Now and then somebody inside moves.
           if (p.wob <= 0 && (wait -= dt) < 0) { wait = is.rng.range(4, 8); p.wob = 0.8; }
-          p.slot.put(p.x, p.y, p.z, 0, 1, 1 + Math.sin(p.wob * 22) * p.wob * 0.05, 0, Math.sin(p.wob * 16) * p.wob * 0.2);
+          // Every cuddle can be seen: it swells and rocks more and more, until somebody comes out.
+          const near = p.state === 'nest' ? (p.warm < 0 ? 3 : p.warm) : 0, rock = 0.2 + near * 0.14;
+          if (near && p.wob < 0.25) p.wob = 0.25 + near * 0.12;
+          p.slot.put(p.x, p.y + Math.abs(Math.sin(p.wob * 9)) * near * 0.12, p.z, 0, 1 + near * 0.16, 1 + Math.sin(p.wob * 22) * p.wob * 0.05, 0, Math.sin(p.wob * 16) * p.wob * rock);
           continue;
         }
         if (p.hop > 1) { p.slot.put(p.x, p.y, p.z, p.yaw, size(p)); continue; }
@@ -255,6 +262,8 @@ export interface PetsApi {
   egg(): { id: PetId; state: string; x: number; y: number; z: number } | null;
   lift(p: unknown, w: Who): void;
   cuddle(p: unknown, w: Who): void;
+  /** 0..1 how near the egg in the nest is to hatching. */
+  readonly warmth: number;
   readonly hatched: number;
   readonly meals: number;
 }

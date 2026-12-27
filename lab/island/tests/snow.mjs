@@ -8,12 +8,14 @@ const ctx = await b.newContext({ viewport: { width: 667, height: 375 }, hasTouch
 p.on('pageerror', (e) => errors.push(e.message));
 let bad = 0;
 const ok = (name, v, note = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', name, typeof note === 'string' ? note : JSON.stringify(note)); };
+// The toys alone: at the place of a step the guide keeps every other button away (DESIGN 9.5; tests/way.mjs plays with it).
 const open = async (more = '') => {
   await p.goto(`http://127.0.0.1:${process.env.PORT ?? 6011}/?isle=snow&manual&q=0.3&seed=3${more}`);
   await p.waitForFunction(() => window.__island);
   await p.evaluate(() => {
     const I = window.__island, is = I.island;
     window.is = is;
+    I.app.settings.set({ way: 'never' });
     // The state of all toys, read afresh each time.
     Object.defineProperty(window, 'T', { get: () => I.toys });
     window.step = (s) => I.step(s);

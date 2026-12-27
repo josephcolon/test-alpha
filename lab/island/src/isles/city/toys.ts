@@ -10,11 +10,18 @@ import { Site } from './site.ts';
 import { Tiles } from './tiles.ts';
 import { Traffic } from './traffic.ts';
 import { Treasure } from './treasure.ts';
+import type { Parade } from './parade.ts';
+import type { Wash } from './wash.ts';
 import { Water } from './water.ts';
+import type { Wheel } from './wheel.ts';
 
 export interface Whole extends City {
   habits: Habits;
   treasure: Treasure;
+  /** These come with the blooms. */
+  parade: Parade | null;
+  wash: Wash | null;
+  wheel: Wheel | null;
   /** What came with a bloom. Names are for state(). */
   parts: [string, Part][];
 }
@@ -29,7 +36,7 @@ export const cityOf = (is: Island): Whole => {
 
 export const installMachines: InstallToy = (is) => {
   // The parts know each other through this one object, which is complete after the last line.
-  const city = { is, onWet: [], mural: null, band: null, parts: [], ...batches(is.scene) } as unknown as Whole;
+  const city = { is, onWet: [], mural: null, band: null, parade: null, wash: null, wheel: null, parts: [], ...batches(is.scene) } as unknown as Whole;
   city.posts = new Posts(is);
   city.water = new Water(city);
   city.mud = new Mud(city);

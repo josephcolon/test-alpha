@@ -8,11 +8,13 @@ const p = await b.newPage({ viewport: { width: 844, height: 390 }, hasTouch: tru
 p.on('pageerror', (e) => errors.push(e.message));
 p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 300)); });
 let bad = 0;
+// The toys alone: at the place of a step the guide keeps every other button away (DESIGN 9.5; tests/way.mjs plays with it).
 const open = async (query = '&nosave') => {
   await p.goto(`http://127.0.0.1:${process.env.PORT ?? 6121}/?isle=farm&manual&q=0.3&seed=6${query}`);
   await p.waitForFunction(() => window.__island);
   await p.evaluate(() => {
     const I = __island, is = I.island, q = { x: 0, z: 0 };
+    I.app.settings.set({ way: 'never' });
     window.T = {
       is, I, toys: () => I.toys, deeds: [],
       put(w, x, z, h = 0) { is.ground.nearestOpen(x, z, 0.95, q); const H = is.heroes[w], O = is.heroes[w === 'truck' ? 'unicorn' : 'truck'], qx = q.x, qz = q.z; is.ground.nearestOpen(x - 4.5, z - 1, 0.95, q); if (!O.carried && !T.toys().train.ridden) O.put(q.x, q.z); H.put(qx, qz, h); H.heading = h; H.idle = 0; I.step(0.1); },

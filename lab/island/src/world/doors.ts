@@ -65,6 +65,9 @@ const DEEP = 2.2;
 const HIGH = 2.75;
 const SIGN = 128;
 
+/** From this near a finger that points at the door is led in, round the posts and lamps. */
+const LEAD = 9;
+
 /** Farther away than this the friend comes flying in a bubble. */
 const WALK = 7;
 
@@ -156,6 +159,7 @@ class DriveIn implements Door {
       const p = this.at(e * (HALF + 0.3), d);
       is.ground.addCollider({ id: 'door', x: p.x, z: p.z, r: 0.3, top: 3 });
     }
+    is.ground.addPorch(s.x, s.z, s.facing, DEEP + 0.5);
     const q = this.at(0, DEEP - 0.9);
     this.plug = is.ground.addCollider({ id: 'door', x: q.x, z: q.z, r: 1.15, top: 3, onBump: () => is.sound.play('knock', { x: q.x, z: q.z, gain: 0.5 }) });
     const act = { icon: s.icon, can: (w: Who): boolean => !this.busy && this.armed[w] && !is.heroes[w].carried, run: (w: Who): void => this.knock(w) }, f = this.at(0, DEEP);
@@ -166,6 +170,34 @@ class DriveIn implements Door {
   /** A point `side` to the right and `out` in front of the wall. */
   private at(side: number, out: number): { x: number; z: number } {
     return { x: this.x + this.sx * out + this.cx * side, z: this.z + this.cx * out - this.sx * side };
+  }
+
+  /** Seconds a finger has meant this door, for each hero. */
+  private readonly meant: Record<Who, number> = { truck: 0, unicorn: 0 };
+
+  /**
+   * Does the finger of this child mean the door? Alone it lies on the house or its porch; two children
+   * have little sticks, there it is the direction that has to hit the doorway.
+   */
+  private means(h: Character, side: number, out: number): boolean {
+    const w = h.wish;
+    if (w.age > 0.05 || h.busy || Math.hypot(side, out - DEEP) > LEAD || out < -1) return false;
+    // The wish in the coordinates of the door: sideways and outwards.
+    const ws = w.x * this.cx - w.z * this.sx, wo = w.x * this.sx + w.z * this.cx;
+    if (!w.stick) return Math.abs(side + ws) < HALF + 1.3 && out + wo < DEEP + 0.9 && out + wo > -5;
+    const l = Math.hypot(ws, wo) || 1, along = (-side * ws + (0.8 - out) * wo) / l;
+    return along > 0 && wo < 0 && Math.abs((-side * wo - (0.8 - out) * ws) / l) < 2.1;
+  }
+
+  /** Lead a hero to the middle of the mat, round the posts, and then straight in. */
+  private lead(h: Character, side: number, out: number): void {
+    const s = Math.abs(side), k = Math.sign(side) || 1, b = h.berth;
+    let to = 0, d = DEEP + 1.7;
+    if (s < 0.8 || (s < HALF && out < DEEP + 0.9)) d = Math.min(out - 1.2, DEEP - 0.6);
+    else if (out < DEEP + 1.1) { to = k * Math.max(s, HALF + 1.7); d = DEEP + 2.6; }
+    b.x = this.x + this.sx * d + this.cx * to;
+    b.z = this.z + this.cx * d - this.sx * to;
+    b.on = true;
   }
 
   private table: { x: number; z: number } | null = null;
@@ -345,7 +377,8 @@ class DriveIn implements Door {
       is.events.emit('door', { id: this.id, who: h.who, inside: false });
       if (--this.moving > 0) return;
       this.busy = false;
-      if (this.guests.length > 1) { is.ui.sailing(false); is.input.on = !is.ui.paused; }
+      // Work hid the buttons, also when only one went in because the friend sat in a train.
+      if (this.open) { is.ui.sailing(false); is.input.on = !is.ui.paused; }
       this.guests.length = 0;
     });
   }
@@ -357,14 +390,22 @@ class DriveIn implements Door {
     this.rested += dt;
     for (let i = 0; i < 2; i++) {
       const h = is.heroes[WHO[i]!], dx = h.pos.x - this.x, dz = h.pos.z - this.z;
-      const out = dx * this.sx + dz * this.cx, side = Math.abs(dx * this.cx - dz * this.sx), d = Math.hypot(side, Math.max(0, out - DEEP));
+      const out = dx * this.sx + dz * this.cx, off = dx * this.cx - dz * this.sx, side = Math.abs(off), d = Math.hypot(side, Math.max(0, out - DEEP));
       if (this.busy || h.carried) continue;
       // The button behind them must not lead straight in again, nor a finger that still points at the door:
       // it waits until they went away and let go, or for a while.
       if ((d > 3.4 && h.idle > 0.3) || d > 6 || this.rested > 9) armed[h.who] = true;
       if (!armed[h.who]) continue;
       near = Math.min(near, d);
-      if (aboard[h.who] || side > HALF || out < -0.2 || out > DEEP + 0.7 || !is.party.steered(h.who)) continue;
+      // A child who rides on the friend steers the friend.
+      const led = is.party.steered(h.who) || (h.mate?.mount === h && is.party.steered(other(h.who)));
+      const open = led && !is.together.asking && !aboard[h.who] && !h.mount;
+      this.meant[h.who] = open && this.means(h, off, out) ? this.meant[h.who] + dt : 0;
+      if (this.meant[h.who] > 0.15) {
+        this.lead(h, off, out);
+        if (side < 1 && out < DEEP + 1.2) { this.knock(h.who); continue; }
+      }
+      if (aboard[h.who] || side > HALF || out < -0.2 || out > DEEP + 0.7 || !led) continue;
       // Really led in, with a finger and not by a tap: in the doorway, or on the mat and pointing straight in.
       const into = -(h.fx * this.sx + h.fz * this.cx);
       if (out < DEEP - 0.35 || (into > 0.75 && h.idle < 0.3)) this.knock(h.who);
@@ -440,6 +481,8 @@ export class Doors {
   }
 
   update(dt: number): void {
+    // Each door says anew whether it leads somebody in.
+    this.is.heroes.truck.berth.on = this.is.heroes.unicorn.berth.on = false;
     for (let i = 0; i < this.list.length; i++) this.list[i]!.update(dt);
   }
 

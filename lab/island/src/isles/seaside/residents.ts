@@ -13,8 +13,9 @@ import { addIcon } from '../../ui/icons.ts';
 import { SAND, SX, baseH, sampleBase } from '../../world/land.ts';
 import { PLACES } from './land.ts';
 import { ink } from '../../toys/build/shared.ts';
+import { bring, toss } from '../../life/asks.ts';
 import type { Friend } from '../../life/friends.ts';
-import type { Goal } from '../../life/wishes.ts';
+import { wishesIn, type Goal } from '../../life/wishes.ts';
 import type { SeasideScenery } from './scenery.ts';
 addIcon('pool', '<path d="M4 24h14c2 20 26 20 28 0h14v30a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z" fill="#f3cf8c"/><path d="M19 30c4 15 22 15 26 0-4-4-8 3-13 0s-9 4-13 0z" fill="#7cc8ee"/><path d="M32 4c5 7 7 10 7 13a7 7 0 0 1-14 0c0-3 2-6 7-13z" fill="#7cc8ee"/>');
 addIcon('tolight', '<path d="M40 54 43 22h11l3 32z" fill="#fff6e4"/><path d="M42 32h14l.8 8H41zM40.500 48h17l.5 6H40z" fill="#ff8a7a"/><path d="M41 21c2-9 13-9 15 0z" fill="#ff8a7a"/><rect x="44" y="14" width="9" height="8" rx="2" fill="#ffd86e"/><path d="M4 34h20v13H4z" fill="#ff8a7a"/><path d="M24 30h7l6 7v10H24z" fill="#ffc94d"/><circle cx="11" cy="49" r="6" fill="#5b5470"/><circle cx="29" cy="49" r="6" fill="#5b5470"/><circle cx="13" cy="25" r="9" fill="#5d5a86"/><circle cx="15" cy="26" r="6" fill="#fff"/><path d="m20 23 9 3-9 4z" fill="#ffa24f"/><circle cx="16" cy="25" r="2" fill="#4a4060"/>');
@@ -24,7 +25,7 @@ addIcon('puffinride', '<path d="M4 34h27v16H4z" fill="#ff8a7a"/><path d="M31 27h
 export const installResidents: InstallToy = (is) => {
   const folk = is.folk, { to, face } = folk, over = (f: Friend) => folk.over(f), L = PLACES.lighthouse;
   const pop = folk.rise.bind(folk), doing = folk.doing.bind(folk), digAt = folk.digAt.bind(folk), paintAt = folk.paintAt.bind(folk);
-  const rabbit = folk.add('rabbit', 3.6, -1.2), otter = folk.add('otter', 4.6, 12.6, 0.3), hog = folk.add('hedgehog', -17.6, -6.0, 0.4), puffin = folk.add('puffin', 14.4, -7.0, 0.5);
+  const rabbit = folk.add('rabbit', 3.6, -1.2), otter = folk.add('otter', 4.6, 12.6, 0.3), hog = folk.add('hedgehog', -14.2, -4.2, 0.2), puffin = folk.add('puffin', 14.4, -7.0, 0.5);
   let kite: Group | null = null, play = false, castle = false, hatM: Mesh | null = null, pool: { x: number; z: number } | null = null;
 
   // ---- The rabbit's house, and then a ball to play with ----
@@ -32,7 +33,11 @@ export const installResidents: InstallToy = (is) => {
     const b = new Builder(), col = [PAL.coral, PAL.sun, PAL.sky, PAL.pink]; b.box(0.5, 0.36, 0.5, 0.1, PAL.wood, { at: [0, 0.18, 0] }); col.forEach((c, i) => { const x = Math.sin(i * 1.7) * 0.42, z = Math.cos(i * 1.7) * 0.3, y = 2.1 + i * 0.32; b.ball(0.33, c, { at: [x, y, z], scale: [0.92, 1.12, 0.92], seg: 9 }).tube(0.012, 0.012, y - 0.5, PAL.cream, { at: [x / 2, y / 2 + 0.14, z / 2], rot: [z / y, 0, -x / y], seg: 3 }); });
     folk.sway(pop(b, 8.7, -2.2, again), 0.05); if (!again) rabbit.joy(3); ball();
   } });
-  function ball(): void { is.wishes.add({ id: 'ball', wantsBall: true, by: rabbit, icon: 'ball', at: over(rabbit), goal: (_w, o) => { let best = 1e9; to(o, rabbit.x, rabbit.z, 2.4); for (let i = 0; i < 3; i++) { const b = is.physics.find('ball' + i); if (!b || !b.on) continue; const d = Math.hypot(b.x - rabbit.x, b.z - rabbit.z); if (d < best) { best = d; to(o, b.x, b.z, 2.3, b.y); face(o, b.x, b.z); const chase = (left: number) => (v: Who): void => { if (doing('kick', 0.1)(v) || left <= 0) return; const h = is.heroes[v]; h.goTo(b.x, b.z, { stop: 2.2, then: () => { h.face(b.x, b.z, 1, 9); chase(left - 1)(v); } }); }; o.then = chase(3); } } }, done: () => { for (let i = 0; i < 3; i++) { const b = is.physics.find('ball' + i); if (b && Math.hypot(b.x - rabbit.x, b.z - rabbit.z) < 2.6) return true; } return false; }, grant: (again) => {
+  function ball(): void {
+    // One ball, and it comes to the houses by itself: the beach is too far away for the first game.
+    const game = bring(is, rabbit, ['ball0'], 'ball', 2.6), b = is.physics.find('ball0');
+    if (b && !wishesIn(is.save).includes('ball')) toss(is, b, 0.4, 4.2, 1.3);
+    is.wishes.add({ ...game, id: 'ball', grant: (again) => {
     play = true; if (again) { const b = is.physics.find('ball0'); if (b) { b.x = rabbit.x + 1.4; b.z = rabbit.z + 1; b.y = is.ground.height(b.x, b.z) + b.r; } } else rabbit.joy(3);
     const g = new Builder(); for (const s of [-1, 1]) g.tube(0.08, 0.08, 1.3, PAL.white, { at: [s * 1.1, 0.65, 0], seg: 7 }); g.pill(0.08, 2.1, PAL.white, { at: [0, 1.32, 0], rot: [0, 0, Math.PI / 2], seg: 7 }); for (let i = 0; i < 5; i++) g.tube(0.02, 0.02, 1.3, 0xbfe4f5, { at: [-0.75 + i * 0.375, 0.66, -0.25], rot: [0.35, 0, 0], seg: 4 }); for (let i = 0; i < 3; i++) g.tube(0.02, 0.02, 2.1, 0xbfe4f5, { at: [0, 0.3 + i * 0.36, -0.4 + i * 0.14], rot: [0, 0, Math.PI / 2], seg: 4 }); pop(g, 6.6, 1.2, again, -0.7);
   } }); }
@@ -48,7 +53,7 @@ export const installResidents: InstallToy = (is) => {
   } });
 
   // ---- The hedgehog's meadow, and then a hat ----
-  const M = is.scenery.flowers, mine: number[] = []; M.each(-20.8, -5.6, 4, (i) => mine.push(i)); M.each(-14.8, -4.6, 3.6, (i) => { if (!mine.includes(i)) mine.push(i); });
+  const M = is.scenery.flowers, mine: number[] = []; M.each(-17, -0.9, 3.2, (i) => mine.push(i)); // beside the road, where no roof hides them
   /** Trot on from one sleeping flower to the next; wherever she goes they open. A finger ends it at once. */
   const stroll = (left: number, been: number[] = []) => (v: Who): void => {
     const h = is.heroes[v];
@@ -79,7 +84,9 @@ export const installResidents: InstallToy = (is) => {
   is.wishes.add({ id: 'puffin', by: puffin, icon: 'puffinride|lighthouse', at: over(puffin), goal: (w, o) => { if (!puffin.on) { to(o, puffin.x, puffin.z, 2.6, puffin.y + 1); o.then = (v) => { if (!puffin.on && !is.heroes[v].mount) lift.run(v); }; return; } home(w, o); }, done: () => Math.hypot(puffin.x - L.x, puffin.z - L.z) < 8, grant: (again) => {
     pick.on = false; if (again) puffin.put(L.x - 1.6, L.z + 4.2, 0); else { const h = puffin.on; if (h) puffin.leave(h.pos.x + h.fz * 2, h.pos.z - h.fx * 2); puffin.joy(3); } puffin.home(L.x - 1.6, L.z + 4.2);
     const b = new Builder(); b.tube(0.07, 0.09, 3.6, PAL.white, { at: [0, 1.8, 0], seg: 8 }).ball(0.14, PAL.sun, { at: [0, 3.65, 0], seg: 8 }); for (let i = 0; i < 5; i++) b.box(0.32, 0.72, 0.06, 0.02, i % 2 ? PAL.white : PAL.sky, { at: [0.2 + i * 0.29, 3.1 + Math.sin(i * 1.3) * 0.06, Math.sin(i * 1.5) * 0.08] }); b.ball(0.35, PAL.stone, { at: [0, 0.05, 0], scale: [1.3, 0.6, 1.1], seg: 8 }); folk.sway(pop(b, L.x - 4.6, L.z + 2.4, again), 0.02);
-    is.wishes.add({ id: 'shine', by: puffin, icon: 'wakelight', at: over(puffin), goal: (w, o) => { home(w, o); if (!o.then) paintAt(w, o, L.x, L.z + 3.4, 3); }, done: () => (is.scenery as SeasideScenery).lighthouse.awake, grant: (a2) => {
+    is.wishes.add({ id: 'shine', by: puffin, icon: 'wakelight', at: over(puffin), goal: (w, o) => { home(w, o); paintAt(w, o, L.x - 0.6, L.z + 4, 3, (is.scenery as SeasideScenery).lighthouse); face(o, L.x, L.z);
+      // The paint is back over the bridge. Nobody has to turn round for it: the truck wakes the light with its hooter.
+      if (o.via) { o.via = false; o.then = folk.sign('sparkle', (v) => { is.heroes[v].jolt(1.2, 0, 1.4); is.paint.wake((is.scenery as SeasideScenery).lighthouse, null, is.heroes[v].pos); }); } }, done: () => (is.scenery as SeasideScenery).lighthouse.awake, grant: (a2) => {
       // Bunting along the bridge.
       const w = PLACES.bridgeWest, len = PLACES.bridgeEast.x - w.x, g = new Builder(), cols = [PAL.coral, PAL.sun, PAL.sky, PAL.pink, PAL.mint, PAL.lilac]; for (const q of [-1, 1]) { for (let i = 0; i <= 4; i++) g.tube(0.06, 0.07, 0.95, PAL.cream, { at: [len * (0.06 + i * 0.22), -0.35, q * 1.42], seg: 6 }); for (let i = 0; i < 20; i++) { const n = ((i % 5) + 0.5) / 5; g.cone(0.17, 0.36, cols[(i + (q > 0 ? 3 : 0)) % 6]!, { at: [len * (0.06 + (Math.floor(i / 5) + n) * 0.22), -0.18 - Math.sin(n * Math.PI) * 0.34, q * 1.42], rot: [Math.PI, 0, 0], scale: [1, 1, 0.25], seg: 6 }); } } pop(g, w.x, w.z, a2).position.y = is.ground.land(w.x, w.z) + 1.5;
       if (!a2) { puffin.joy(3); is.camera.glance(L.x, L.z, 2.6, 30); } } });
@@ -98,6 +105,8 @@ export const installResidents: InstallToy = (is) => {
     if (ducks.open) {
       to(o, POND.x + 4.6, 14.6, 0.6, 0.4);
       face(o, POND.x, 14.6);
+      // Nobody only waits for them: called, they swim faster.
+      o.then = folk.sign('hello', (v) => { is.interact.onHello(v); ducks.called = 4; });
       return;
     }
     // Her hooves reach less far ahead than his shovel.

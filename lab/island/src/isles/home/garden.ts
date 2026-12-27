@@ -24,7 +24,7 @@ declare module '../../core/events.ts' {
   }
 }
 
-interface Plant {
+export interface Plant {
   k: PlantId;
   x: number;
   z: number;
@@ -66,7 +66,7 @@ export const installGarden: InstallToy = (is) => {
     const slot = free.pop()!, y = is.ground.land(x, z);
     const act = {
       icon: `p:${k}`,
-      can: (w: Who): boolean => p.g === 3 && !aboard[w] && (hands.free(w) || giant(p)),
+      can: (w: Who): boolean => p.g === 3 && !aboard[w],
       run: (w: Who): void => pick(p, w),
     };
     const p: Plant = {
@@ -157,10 +157,12 @@ export const installGarden: InstallToy = (is) => {
     }
     return false;
   };
-  const sow = (w: Who): void => {
+  /** `at`: a free place for when there is none just in front, because the hero stands too near the edge of the bed. */
+  const sow = (w: Who, at?: { x: number; z: number }, exact = false): void => {
     const s = seeds[w], h = is.heroes[w];
-    if (!s || !room(w)) return;
-    const { x, z } = spot, deep = Math.max(0, GARDEN.level - is.ground.land(x, z)), grand = 1 + Math.min(0.8, Math.max(0, deep - 0.12) * 1.7);
+    if (!s) return;
+    if (exact || !room(w)) { if (!at) return; spot.x = at.x; spot.z = at.z; }
+    const { x, z } = spot, deep = Math.max(0, GARDEN.level - is.ground.land(x, z)), grand = Math.max(exact ? 1.5 : 1, 1 + Math.min(0.8, Math.max(0, deep - 0.12) * 1.7));
     const c = s.k === 'tulip' && ink[w].left > 0 ? ink[w].hex : kinds[s.k].color, y = is.ground.land(x, z), T = tokens[w];
     h.face(x, z, 1);
     h.jolt(w === 'truck' ? 2 : -1.8);
@@ -178,14 +180,22 @@ export const installGarden: InstallToy = (is) => {
       keep();
     });
   };
+  /** Into the hole that was dug for it, not beside it: whatever stands there already makes room. */
+  const bury = (w: Who, at: { x: number; z: number }): void => {
+    for (let i = list.length - 1; i >= 0; i--) if (Math.hypot(list[i]!.x - at.x, list[i]!.z - at.z) < 1.4) pull(list[i]!);
+    sow(w, at, true);
+  };
   for (const w of WHO) is.interact.addVerb({ id: 'sow', who: w, rank: 1.58, icon: () => `p:${seeds[w]?.k ?? 'tulip'}`, can: () => seeds[w] !== null && !aboard[w] && !is.heroes[w].air && room(w), run: () => sow(w) });
 
   // ---- Picking ----
   is.props.define('bigpumpkin', bigPumpkin(), { r: 0.85, shape: 'ball', mass: 2.2, bounce: 0.2, sink: 0.5 }, 3);
   const giants: Body[] = [];
+  let rolled = 0;
   const giant = (p: Plant): boolean => p.k === 'pumpkin' && p.s > 1.35;
   const pick = (p: Plant, w: Who): void => {
     if (p.g !== 3) return;
+    // Full arms are no reason to leave a ripe one standing.
+    if (!giant(p) && !hands.free(w)) hands.clear(w);
     const kind = kinds[p.k], h = is.heroes[w], y = p.y + 0.4 * p.s;
     h.face(p.x, p.z, 1);
     picked++;
@@ -200,6 +210,7 @@ export const installGarden: InstallToy = (is) => {
   const roll = (p: Plant): void => {
     const o = giants.length < 3 ? is.props.spawn('bigpumpkin', { id: 'giant' + giants.length, x: p.x, z: p.z }) : giants.shift()!;
     giants.push(o);
+    rolled++;
     o.x = p.x;
     o.z = p.z;
     o.y = p.y + 1;
@@ -273,9 +284,9 @@ export const installGarden: InstallToy = (is) => {
     get ripe() { return ripened; },
     get picked() { return picked; },
     seeds: (w) => seeds[w]?.k ?? null,
-    get giants() { return giants.length; },
+    get giants() { return rolled; },
     cloudWith: (w) => with_ === w,
-    cart, cloudAt: home, soil, take, sow, call,
+    cart, cloudAt: home, soil, take, sow, bury, call,
     ripeOne: (test, w) => {
       const h = is.heroes[w].pos;
       let best: Plant | null = null, bd = 1e9;
@@ -330,7 +341,7 @@ export const installGarden: InstallToy = (is) => {
 
 export interface GardenApi {
   readonly kinds: ReturnType<typeof plants>;
-  readonly list: readonly { k: PlantId; x: number; z: number; g: number; s: number }[];
+  readonly list: readonly Plant[];
   readonly sown: number;
   readonly ripe: number;
   readonly picked: number;
@@ -342,7 +353,9 @@ export interface GardenApi {
   readonly cloudAt: { x: number; z: number };
   soil(w: Who): { x: number; z: number };
   take(w: Who, kind?: PlantId): void;
-  sow(w: Who): void;
+  sow(w: Who, at?: { x: number; z: number }): void;
+  /** Exactly there, and it grows enormous. */
+  bury(w: Who, at: { x: number; z: number }): void;
   call(w: Who): void;
   ripeOne(test: (k: PlantId) => boolean, w: Who): Plant | null;
   dry(w: Who): Plant | null;

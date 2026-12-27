@@ -167,7 +167,8 @@ export const garage: ProjectDef = {
       shake = 0,
       run = 0;
     const bounce = [new Spring(0, 190, 10), new Spring(0, 190, 10)],
-      sit = new Spring(0, 120, 9);
+      sit = new Spring(0, 120, 9),
+      leap = new Spring(0, 90, 8);
 
     // ---- The cab tips forward over its front edge ----
     const pivot = new Group(),
@@ -349,10 +350,13 @@ export const garage: ProjectDef = {
               out: [1, 0, 0],
               r: 0.3,
               show: (p, kick) => {
-                const k = 1 - p;
+                // There to be seen until the very last rub: as long as the ring is on it something brown is under it.
+                const k = p < 1 ? 1 - p * 0.6 : 0;
                 m.visible = k > 0.02;
                 m.scale.set(k, k * (1 + kick * 0.1), k * (1 - kick * 0.1));
               },
+              // A tap can be seen as well: every one makes foam.
+              notch: () => { b.fx.dot(m.getWorldPosition(v), { n: 5, color: [0xffffff, 0xd8f4ff, 0xffe3f0], size: 0.06, out: 0.5, up: 0.5, fall: -0.05, life: 0.8, spread: 0.16 }); sit.v += 0.7; },
               end: (now) => {
                 if (!now) {
                   b.fx.dot(m.getWorldPosition(v), {
@@ -752,10 +756,11 @@ export const garage: ProjectDef = {
               on: rig.root,
               at: [1.1, 0.5, z + (a ? 0.36 : -0.36)] as V3,
               out: [1, 0, 0] as V3,
-              r: 0.55,
+              r: 0.36,
               half: a as 0 | 1,
               show: (p: number, kick: number) => {
-                dress.air[a] = 0.12 + p * 0.88;
+                // Slowly at first: full is full, and then the ring goes.
+                dress.air[a] = 0.12 + p * p * 0.88;
                 bounce[a]!.v += kick * 0.06;
                 pumps[a]!.h.position.y = 0.92 - clamp(Math.abs(kick) * 1.5, 0, 1) * 0.27;
               },
@@ -1082,6 +1087,8 @@ export const garage: ProjectDef = {
     knob.position.y = 1.02;
     post.visible = false;
     b.table.add(post);
+    /** What a honk looks like: stars before its nose. */
+    const horn = (): void => { b.fx.star(rig.root.localToWorld(v.set(0.3, 1, 1.9)), { n: 9, size: 0.08, out: 1.1, up: 0.9 }); };
     add(
       test(b, {
         id: 'test',
@@ -1100,7 +1107,8 @@ export const garage: ProjectDef = {
           run = 1;
           b.sfx('purr');
           b.host.sound.play('honk', { gain: 0.8 });
-          sit.v += 3;
+          leap.v += 6;
+          horn();
         },
         run: (t, dt, push) => {
           spin = Math.min(1, t * 0.6) * (7 + push * 9);
@@ -1119,7 +1127,8 @@ export const garage: ProjectDef = {
         },
         cheer: () => {
           b.host.sound.play('honk', { gain: 0.6, pitch: 0.95 + (Math.floor(b.time * 3) % 4) * 0.08 });
-          sit.v += 2.4;
+          leap.v += 5;
+          horn();
           bounce[0]!.v += 5;
           bounce[1]!.v += 5;
         },
@@ -1148,9 +1157,11 @@ export const garage: ProjectDef = {
         for (const a of [0, 1] as const) dress.bounce[a] = clamp(bounce[a]!.step(0, dt), -1.2, 1.2);
         const q = clamp(sit.step(0, dt), -1, 1),
           j = (run + shake) * 0.006 * Math.sin(t * 38) * (b.reduced ? 0.2 : 1);
-        rig.body.position.y = q * 0.05 + j + Math.sin(t * 1.6) * 0.004;
+        // Out of sheer joy: it hops and rocks, so that the end of the work is something to see and not only to hear.
+        const up = clamp(leap.step(0, dt), -0.3, 1.2);
+        rig.body.position.y = q * 0.05 + Math.max(0, up) * 0.3 + j + Math.sin(t * 1.6) * 0.004;
         rig.body.scale.set(1 - q * 0.02, 1 + q * 0.03, 1 - q * 0.02);
-        rig.body.rotation.x = Math.sin(t * 7) * shake * 0.008;
+        rig.body.rotation.x = Math.sin(t * 7) * shake * 0.026 * (b.reduced ? 0.3 : 1) - up * 0.06;
         tilt.step(open, dt);
         pivot.rotation.x = Math.max(0, tilt.x);
         if (eyes) {

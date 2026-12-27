@@ -83,7 +83,7 @@ export class Input {
   update(dt: number): void {
     this.calm += dt; if (!this.on) return;
     for (let i = 0; i < this.fingers.length; i++) {
-      const f = this.fingers[i]!, own = this.heroes![f.who], h = this.count === 1 && own.mount ? own.mount : own; f.t += dt; f.quiet += dt; if (f.quiet > LOST) { f.rest = true; f.rx = f.x; f.ry = f.y; } if (f.rest) continue; this.calm = 0; this.used[f.who] = true; own.idle = h.idle = 0;
+      const f = this.fingers[i]!, own = this.heroes![f.who], h = this.count === 1 && own.mount ? own.mount : own; f.t += dt; f.quiet += dt; if (f.quiet > LOST) { f.rest = true; f.rx = f.x; f.ry = f.y; } if (f.rest) continue; this.calm = 0; this.used[f.who] = true; own.idle = h.idle = 0; h.wish.stick = this.count === 2 || f.stick;
       const w = this.work.get(f.who); if (w) { if (f.t > 0.25) w(dt * 0.9, 'hold'); continue; }
       if (f.t < 0.1) continue; this.cam.release(); // A look elsewhere never pulls the world away under a finger that leads.
       // Two players: once the finger slides, it is a little stick. Where it slides is where they go, however far, also past the middle of the screen.

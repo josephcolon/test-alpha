@@ -69,10 +69,19 @@ diffuseColor.rgb = landC;`);
   return m;
 }
 
+/** Do the nine points of two by two cells lie on the surface that their four corners span? */
+function plain(f: ArrayLike<number>, i: number, j: number, eps: number): boolean {
+  const n = j * NX + i, a = f[n]!, b = f[n + 2]!, c = f[n + 2 * NX]!, e = f[n + 2 * NX + 2]!, near = (v: number, w: number): boolean => Math.abs(v - w) < eps;
+  return near(f[n + 1]!, (a + b) / 2) && near(f[n + NX]!, (a + c) / 2) && near(f[n + NX + 2]!, (b + e) / 2) && near(f[n + 2 * NX + 1]!, (c + e) / 2) && near(f[n + NX + 1]!, (a + b + c + e) / 4);
+}
+
 export class TerrainView {
-  readonly group = new Group(); private readonly tiles: BufferGeometry[] = []; private readonly fine: BufferAttribute[] = []; private readonly rough: BufferAttribute[] = []; private far = false; get isFar(): boolean { return this.far; }
+  readonly group = new Group(); private readonly fine: Mesh[] = []; private readonly rough: Mesh[] = []; private far = false; get isFar(): boolean { return this.far; }
+  /** The land in tiles, and all of it in one for pictures so wide that every tile is in them: then a tile is only one more call. */
+  private readonly land: Mesh[] = []; private whole!: Mesh; get isWide(): boolean { return this.whole.visible; }
+  wide(on: boolean): void { if (on === this.whole.visible) return; this.whole.visible = on; for (const m of this.land) m.visible = !on; }
   /** Coarser sand while the camera is far away. */
-  detail(far: boolean): void { if (far === this.far) return; this.far = far; for (let i = 0; i < this.tiles.length; i++) this.tiles[i]!.setIndex(far ? this.rough[i]! : this.fine[i]!); }
+  detail(far: boolean): void { if (far === this.far) return; this.far = far; for (const m of this.fine) m.visible = !far; for (const m of this.rough) m.visible = far; }
   private readonly sand: SandField;
   private readonly pos: BufferAttribute; private readonly nor: BufferAttribute;
   /** R ground height, G water depth, B liveliness, for the water shader. */
@@ -82,7 +91,10 @@ export class TerrainView {
   constructor(sand: SandField, u: TerrainUniforms, look: IsleLook) {
     this.sand = sand;
     const mat = landMaterial(u, look);
-    for (let cj = 0; cj < NZ - 1; cj += CHUNK) for (let ci = 0; ci < NX - 1; ci += WIDE) this.chunk(ci, cj, mat);
+    // The farthest shore is shallow and nearly always in the picture together with the row before it: one tile for both.
+    for (let cj = 0; cj < NZ - 1; cj += cj ? CHUNK : 2 * CHUNK) for (let ci = 0; ci < NX - 1; ci += WIDE) this.chunk(ci, cj, WIDE, cj ? CHUNK : 2 * CHUNK, mat);
+    this.land.push(...(this.group.children as Mesh[]));
+    this.whole = this.chunk(0, 0, NX - 1, NZ - 1, mat, true)!; this.whole.visible = false;
     // The fine sand.
     const P = new Float32Array(SX * SZ * 3), M = new Float32Array(SX * SZ * 3), C = new Float32Array(SX * SZ * 3);
     for (let j = 0; j < SZ; j++) for (let i = 0; i < SX; i++) {
@@ -98,17 +110,23 @@ export class TerrainView {
       for (let j = tj * TD; j < (tj + 1) * TD; j++) for (let i = ti * TW; i < (ti + 1) * TW; i++) { const a = j * SX + i; I[k++] = a; I[k++] = a + SX; I[k++] = a + 1; I[k++] = a + 1; I[k++] = a + SX; I[k++] = a + SX + 1; }
       g.setAttribute('position', this.pos); g.setAttribute('normal', this.nor); g.setAttribute('cover', cover); g.setIndex(new BufferAttribute(I, 1));
       const w = TW * SAND.cell, d = TD * SAND.cell; g.boundingSphere = new Sphere(new Vector3(SAND.x0 + (ti + 0.5) * w, 0.5, SAND.z0 + (tj + 0.5) * d), Math.hypot(w, d) / 2 + 2);
-      const mesh = new Mesh(g, mat); mesh.receiveShadow = true; mesh.name = 'sand'; this.group.add(mesh);
-      // From far away every second row is enough; that is also the grid of the land round it, so the seam stays shut.
-      const L = new Uint16Array((TW * TD * 6) / 4); k = 0; for (let j = tj * TD; j < (tj + 1) * TD; j += 2) for (let i = ti * TW; i < (ti + 1) * TW; i += 2) { const a = j * SX + i, b = a + 2 * SX; L[k++] = a; L[k++] = b; L[k++] = a + 2; L[k++] = a + 2; L[k++] = b; L[k++] = b + 2; }
-      this.fine.push(g.index!); this.rough.push(new BufferAttribute(L, 1)); this.tiles.push(g);
+      const mesh = new Mesh(g, mat); mesh.receiveShadow = true; mesh.name = 'sand'; this.group.add(mesh); this.fine.push(mesh);
+    }
+    // From far away every second row is enough; that is also the grid of the land round it, so the seam stays shut.
+    // Two halves instead of six tiles: from there most of it is in the picture anyway, and every tile is a drawing call.
+    for (let half = 0; half < 2; half++) {
+      const L = new Uint16Array((TW * (SZ - 1) * 6) / 4), g = new BufferGeometry(); let k = 0;
+      for (let j = 0; j < SZ - 1; j += 2) for (let i = half * TW; i < (half + 1) * TW; i += 2) { const a = j * SX + i, b = a + 2 * SX; L[k++] = a; L[k++] = b; L[k++] = a + 2; L[k++] = a + 2; L[k++] = b; L[k++] = b + 2; }
+      g.setAttribute('position', this.pos); g.setAttribute('normal', this.nor); g.setAttribute('cover', cover); g.setIndex(new BufferAttribute(L, 1));
+      const w = TW * SAND.cell, d = (SZ - 1) * SAND.cell; g.boundingSphere = new Sphere(new Vector3(SAND.x0 + (half + 0.5) * w, 0.5, SAND.z0 + d / 2), Math.hypot(w, d) / 2 + 2);
+      const mesh = new Mesh(g, mat); mesh.receiveShadow = true; mesh.name = 'sand'; mesh.visible = false; this.group.add(mesh); this.rough.push(mesh);
     }
     this.sandTexture = new DataTexture(this.texData, SX, SZ, RGBAFormat, HalfFloatType);
     this.sandTexture.magFilter = this.sandTexture.minFilter = LinearFilter;
     this.sand.waterDirty = true; this.sync();
   }
-  private chunk(ci: number, cj: number, mat: MeshLambertMaterial): void {
-    const w = Math.min(WIDE, NX - 1 - ci), d = Math.min(CHUNK, NZ - 1 - cj), idx: number[] = [], map = new Map<number, number>(), pos: number[] = [], nor: number[] = [], cov: number[] = [];
+  private chunk(ci: number, cj: number, wide: number, deep: number, mat: MeshLambertMaterial, thrifty = false): Mesh | null {
+    const w = Math.min(wide, NX - 1 - ci), d = Math.min(deep, NZ - 1 - cj), idx: number[] = [], map = new Map<number, number>(), pos: number[] = [], nor: number[] = [], cov: number[] = [];
     const vert = (i: number, j: number): number => {
       const n = j * NX + i, had = map.get(n);
       if (had !== undefined) return had;
@@ -117,7 +135,19 @@ export class TerrainView {
       pos.push(WORLD.x0 + i * CELL, baseH[n]!, WORLD.z0 + j * CELL); nor.push(nx * q, ny * q, nz * q); cov.push(baseGrass[n]!, basePath[n]!, baseStuff[n]!);
       map.set(n, id); return id;
     };
+    const eaten = new Set<number>();
+    // Seen from far: where four cells lie as flat as one, one is enough.
+    if (thrifty) for (let j = cj; j + 1 < cj + d; j += 2) for (let i = ci; i + 1 < ci + w; i += 2) {
+      const x = WORLD.x0 + i * CELL, z = WORLD.z0 + j * CELL;
+      if (x + 2 * CELL > SAND.x0 && x < SAND.x1 && z + 2 * CELL > SAND.z0 && z < SAND.z1) continue;
+      if (!plain(baseH, i, j, 0.03) || !plain(baseGrass, i, j, 0.06) || !plain(basePath, i, j, 0.06)) continue;
+      for (const n of [j * NX + i, j * NX + i + 1, (j + 1) * NX + i, (j + 1) * NX + i + 1]) eaten.add(n);
+      if (Math.max(baseH[j * NX + i]!, baseH[j * NX + i + 2]!, baseH[(j + 2) * NX + i]!, baseH[(j + 2) * NX + i + 2]!) < -2.4) continue;
+      const a = vert(i, j), b = vert(i + 2, j), c = vert(i, j + 2), e = vert(i + 2, j + 2);
+      idx.push(a, c, b, b, c, e);
+    }
     for (let j = cj; j < cj + d; j++) for (let i = ci; i < ci + w; i++) {
+      if (eaten.has(j * NX + i)) continue;
       const x = WORLD.x0 + i * CELL, z = WORLD.z0 + j * CELL;
       if (x >= SAND.x0 && x < SAND.x1 && z >= SAND.z0 && z < SAND.z1) continue;
       const n = j * NX + i;
@@ -126,11 +156,11 @@ export class TerrainView {
       const a = vert(i, j), b = vert(i + 1, j), c = vert(i, j + 1), e = vert(i + 1, j + 1);
       idx.push(a, c, b, b, c, e);
     }
-    if (!idx.length) return;
+    if (!idx.length) return null;
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3)); g.setAttribute('cover', new BufferAttribute(new Float32Array(cov), 3));
     g.setIndex(idx); g.computeBoundingSphere();
-    const m = new Mesh(g, mat); m.receiveShadow = true; this.group.add(m);
+    const m = new Mesh(g, mat); m.receiveShadow = true; this.group.add(m); return m;
   }
   private normals(i0: number, j0: number, i1: number, j1: number): void {
     const h = this.sand.h, N = this.nor.array as Float32Array, two = 2 * SAND.cell;
@@ -141,8 +171,8 @@ export class TerrainView {
       N[n * 3] = nx * q; N[n * 3 + 1] = two * q; N[n * 3 + 2] = nz * q;
     }
   }
-  /** The index buffers that are not on a geometry right now would be forgotten by a scene-wide clean-up. */
-  dispose(): void { for (let i = 0; i < this.tiles.length; i++) { const g = this.tiles[i]!; for (const x of [this.fine[i]!, this.rough[i]!]) { g.setIndex(x); g.dispose(); } } this.sandTexture.dispose(); }
+  /** Geometries go with the scene; only the texture is ours alone. */
+  dispose(): void { this.sandTexture.dispose(); }
   /** Rows of the sand mesh sent since the start, for the tests. */
   rowsSent = 0;
   /** Sends what changed since the last call. */

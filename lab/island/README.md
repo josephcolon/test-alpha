@@ -7,17 +7,23 @@ Road Home as five small 3D isles and a ferry between them. Nothing here is used 
 | `npm run dev`, `npm run build`, `npm run preview` | dev server; typecheck and one self-contained `dist/index.html`; serve it (port 6011) |
 | `ISLAND_OUT=<dir> npx vite build` | your own build, so lanes do not overwrite each other. `frame.mjs` and `story.mjs` read `ISLAND_OUT` too |
 | `npm run unit` | sand, water, paths, floating (no browser) |
-| `node tests/isles.mjs [isle ...]` | **run this after any change to an isle.** All dry land reachable, 30 held-finger drives per hero, every wish by taps alone, doors in and out, evening, budgets |
-| `node tests/travel.mjs` | ferry, map, landing, what travels along, 20 trips without a leak, odd saves |
+| `node tests/way.mjs [isle] [truck\|unicorn\|two] [seconds] [dir]` | **run this after any change to a step, a wish or steering.** A finger that knows nothing: it follows the arrows, presses the pulsing button, touches the isle with the bird. Real time, from the title. `GROW=2 DONE=a,b` begins later in an isle's story, `LOOK=1300` waits before each picture. No isle: all 15 combinations. `DONE=garage,tower` and `WON=home,farm` start later in the game, `TRACE=1` tells where everybody went, `ONLY=buttons` is a child that never steers, and the query `"&t=0.95"` plays bedtime: home, sleep, the sun. Standing at the place without a button counts as not knowing, and no step may take 45 s |
+| `node tests/first.mjs [dir]` | a new game by taps on the card and the button alone; and the setting "never" |
+| `node tests/hold.mjs` | a finger that presses the arrow at the edge and stays there leads the hero |
+| `node tests/isles.mjs [isle ...] [webkit]` | **run this after any change to an isle.** All dry land reachable, 30 held-finger drives per hero, every wish by taps alone, doors in and out, evening, budgets |
+| `node tests/travel.mjs [webkit]` | ferry, map, landing, what travels along, 20 trips without a leak, odd saves |
 | `node tests/work.mjs [webkit]` | **run this after any change to a door or a workshop.** Every workshop door for one and two players: in with a finger, out by the arrow, draft, finished by taps, worn; boats, riding, reload, odd saves, mashing, twenty visits |
 | `node tests/wishes.mjs [isle ...] [webkit]` | **run this after any change to a wish, a house or the field.** Every house painted, holes, a ball far out at sea, by impatient taps on the picture |
+| `node tests/city-way.mjs [truck] [unicorn] [two]` | the seven stories of the city, tram to ferry, by a child who presses without a pause |
 | `node tests/stages.mjs [isle ...] [webkit]` | a robot that only taps wishes: no wish gets stuck, all three stages come, endless wishes follow (`LOG=1` lists every wish and its seconds) |
 | `node tests/keep.mjs [webkit]` | saves: a new island is saved again, the clock and the evening survive a reload, bedtime, slides that begin on a button, the three-second hold |
 | `node tests/two.mjs [webkit]` | two players: nobody is taken into a workshop, out of it or onto the ferry by the other |
 | `node tests/journey.mjs truck\|unicorn\|two home snow ... [--out dir]` | real time, real touches, from the title: into a workshop, make, wear it, onto the ferry, the next isle |
 | `node tests/snow.mjs [webkit]` | every toy of the snow isle, how they work on each other, and that all of it is there tomorrow |
+| `node tests/tales.mjs [isle ...]` | the adventures and endless stories of farm and snow as data: number of steps, three words at most, pictures, variety |
 | `node tests/snow-play.mjs truck\|unicorn\|two [844x390] [dir]` | its first minutes in real time with real touches: landing, a snow friend, the ice, the sled |
 | `node tests/budget.mjs [isle ...]` | the heaviest pictures of every isle at every stage, both heroes in full dress |
+| `node tests/traps.mjs [isle ...] [step=1.7]` | **nobody gets stuck**: put down anywhere on an isle, bridges and piers too, a tap leads away again |
 | `node tests/smoke.mjs`, `toys.mjs`, `reach.mjs`, `touch.mjs`, `mash.mjs` | the seaside in depth |
 | `node tests/play.mjs truck\|unicorn\|two` | real time, real touches, from the title; nobody is placed |
 | `node tests/frame.mjs`, `node tests/story.mjs` | strict sandbox, budgets, step time; title to lanterns with taps only (`FRAME_PORT=`, `STORY_PORT=`) |
@@ -33,7 +39,7 @@ All of them talk to a running preview; set `PORT=`. Vite allows one `vite previe
 - Everything answers a touch at once, with movement **and** a sound; it must be clear on mute.
 - **Nobody is ever stuck.** Nothing blocks a road until a job is done; leave gaps of at least 2.6 units between solid things; every wish can be granted by tapping its picture.
 - No timers, scores, failure, insects, storms, scary things. No names of people.
-- Budgets, any view, shadows included: 100 draw calls, 150k triangles, step under 3 ms. Nobody has an exception. The most that `tests/budget.mjs` finds at any stage: home 83 calls / 116k, farm 85 / 127k, snow 80 / 121k, city 85 / 132k, seaside 100 / 148k. **The seaside is full**: add there only what you trim elsewhere. How to save is under "Saving pictures".
+- Budgets, any view, shadows included: 100 draw calls, 150k triangles, step under 3 ms. Nobody has an exception. The most that `tests/budget.mjs` finds at any stage: home 80 calls / 116k (the party), farm 88 / 127k, snow 81 / 130k, city 91 / 142k, seaside 92 / 134k. **City and seaside are nearly full**: trim there before you add. How to save is under "Saving pictures".
 
 ## Where things are
 
@@ -43,6 +49,7 @@ All of them talk to a running preview; set `PORT=`. Vite allows one `vite previe
 | `src/app/` | `app.ts` the shell and the loop; `world.ts` one isle, built and thrown away; `trip.ts` ferry, map, sailing; `workshop.ts` the bench inside the game; `map.ts` the picture map; `hooks.ts` `window.__island` |
 | `src/isles/` | `types.ts` (**what an isle is, every field explained**), `index.ts` the list, `shape.ts` tools for `land()`, `looks.ts` lights and greens, `mini.ts`, and one folder per isle |
 | `src/world/` | land, sand, water, ground, doors, ferry, `kit.ts`, `buildings.ts`, `toybox.ts` (loose things) |
+| `src/guide/` | showing the way: adventures, bird, trail, card (see "Showing the way") |
 | `src/life/` | friends, wishes, asks, growing, made things, evening, `looks.ts` what the heroes wear from the workshops |
 | `src/bench/` | the workshops themselves; they have a manual of their own there |
 | `src/toys/` | toys that work on any isle: `build/` shovel, castles, kicking; `paint/` brush, seeds; `dress/` hats and capes |
@@ -142,6 +149,62 @@ Inside a `then` that goes on for a while: `is.folk.whenFree(who, fn)` waits for 
 
 `call: true` points to the wish from the edge of the screen all the time (only bedtime). Without it the screen shows an arrow to the nearest wish when none has been in sight for a second. `passing: true` counts for nothing and is not kept.
 
+## Showing the way
+
+"They don't understand where to go." (DESIGN 9.) At any second there is **one** next step, and nothing else glows or points. `src/guide/`:
+
+| File | |
+|---|---|
+| `adventures.ts` | which adventure, which step; saved per isle (slot `adventures`) |
+| `steps.ts` | ready-made steps, `each(is, has)` for "both have done it" |
+| `types.ts` | `AdventureSpec`, `StepSpec`, every field explained |
+| `words.ts` | the three words for a wish, by its icon. **A new wish icon needs a line here** |
+| `guide.ts`, `side.ts`, `lead.ts` | shows the step; `side.ts` is one hero's half (place, way, icon, strays or not), `lead.ts` how a finger is led and where one stands |
+| `trail.ts`, `bird.ts`, `card.ts`, `mapbird.ts` | the arrows, ring and beam (one draw call), the bird (one), the card with the arrows at the edge, the bird on the map |
+| `thread.ts` | the five lanterns, over all isles (global slot `lanterns`) |
+
+An adventure is data. `isles/home/adventures.ts` is the model:
+
+```ts
+const { step } = is.adventures, pig = () => is.folk.by('pig');
+is.adventures.add({
+  id: 'pig', friend: pig, suits: 'truck', order: 1,
+  lantern: true,                                  // its last step wins the lantern of this isle
+  steps: [
+    step.hello(pig, { picture: 'face:pig', caption: 'say hello' }),
+    step.wish('firstcrop'),                       // any wish of the isle: place, act and help come from its goal
+    step.workshop('barn', 'tractor-shop', { picture: 'wagon', caption: 'build a tractor' }),   // door, project
+    { picture: 'pie', action: 'gift', caption: 'share the pie',                                // or your own
+      target: (who, o) => { is.folk.to(o, x, z, 2); o.then = (w) => give(w); }, done: () => given, help: (w) => give(w) },
+  ],
+  payoff: () => pig().hop(4),
+});
+```
+
+- `target` is asked five times a second and may lead from place to place (seeds, bed, water). `o.then` is what the big button does; without it, being there is enough and the button says hello. `button: 'id'` uses the act of a Thing or Verb instead, which can be held.
+- `done` true at the beginning means ticked and skipped. `can` false: skipped for now. `help` does it for them in plain sight. `own`: only a child decides (the ferry).
+- The next one is chosen by `order`, turns between `suits`, a friend who was not just helped, and nearness. **An isle without adventures works too**: up to three near wishes make one, three finished ones win its lantern, then the ferry. With a `lantern` adventure of its own only that one does.
+- When the authored ones are done: `is.adventures.endless('seek', () => spec or null)`, a small story of 2 to 4 steps made afresh each time. Two of them, then a round of open wishes (the learning ones are among them), and so on.
+- `step.ask(words, () => ask)`: any ask of `life/asks.ts` as a step, made when the step begins (`null`: skipped). A **ball** has to be a wish (`step.wish`): only then does it fly to the friend.
+- `src/guide/tales.ts`: `commonTales(is, shops, hiding places)` gives an isle its make, seek, colour and treasure stories; `hopWith`, `showTo` and `fetchPaint` are steps for the end and the beginning of others. `src/guide/faces.ts`: `faceOf(kind)`, the head of a friend as a picture. `isles/home/growing.ts`: from a seed to a present in five steps.
+- `aboard: true` on a step: it is done from the boat or machine they sit in, and its picture is on the big button all the way.
+- A step with a wish brings it forward (`is.wishes.first`), whatever else that friend was thinking of.
+- The arrow at the edge and the card take a finger that stays down as well (`ui.leads`): it leads like any other. Without that the hero stood still under it (`tests/hold.mjs`).
+- `drive: true` on a step: the way itself is what is done, in a machine (no button; a touch on the card drives without hopping off). `src/guide/parts.ts` has what most steps need: `once`/`grew` (a count from now on), `route` (several places), `part` (a wish of `asks.ts` as a step), `someone`, `anyone`, `answer` (wishes that a story has fulfilled on its way), `nightfall` (a short evening for the last story; whoever sails then arrives in a new morning).
+- A story may let a place rise as its reward: `is.grow.to(stage)` in `payoff`, and the next one asks `when: () => is.grow.stage >= stage`. Do not ask there for the toy itself: it stands a second later, and something else would be told in between. `isles/farm/` and `isles/snow/` keep their steps in `parts.ts`, the authored stories in `adventures.ts`, the endless ones in `tales.ts`. What takes long (a seed, a sheep that runs away) is ready when its step begins.
+- **One button, all the way.** Far from the place the big button is the picture of the step in a calm ring with a nose that points there: a press walks. At the place it pulses with the hand on it and does the act. Buttons of other things show only in free play (9 s after a child did something of its own); the child of two who has done its part has none until the next step.
+- **Where one stands.** Give the thing itself with `folk.face(o, x, z)`: the hero is sent to its left or right side (`beside`), never in front of it. Near enough already, and the good side a long way round: then here is good. Neighbours who stand on it step away.
+- **Arriving** holds a hero for a second, so that nobody shoots past. A finger that lies well beyond the place only passes by.
+- `progress: () => 0..1` on a step draws a ring round its button, for what takes several presses (cuddles, a shower). Presses that move it never count as tries that changed nothing.
+- `o.then = is.folk.sign('icon', fn)` when the act of a goal needs a picture of its own. `'hand'` says nothing: use the thing.
+- Bedtime waits for the end of a story, and so does what a story made grow (`is.grow.rise`). In the evening the way leads home from every isle, and the bird on the map carries a bed. With two, the second one's choice on the map is kept for the next trip (`is.session.later`).
+- A touched picture of another wish becomes the next step; the interrupted adventure waits. Pictures over other friends show only to somebody beside them.
+- Nobody is stuck: after 13 s at the place the button's act happens by itself, after three presses that changed nothing the friend helps, a step without `help` is let go after two such rounds, after 40 s of trying help comes anywhere, after 150 s the step is let go.
+- A finger that points along the arrows is led round corners by them (`character.lane`); any other direction is its own. Two children whose places are far apart are led to the same one.
+- Whoever plays something else is left alone: the way fades to a third. Grown-ups choose always, softly or never ("Show the way"). With never everything is as it was before, with a picture over every friend.
+
+`__island.way` (null while an isle is built) has the step, both heroes' places and the arrows as points of the screen.
+
 ## Growing
 
 ```ts
@@ -156,7 +219,7 @@ is.grow.at(1, { x, z, dist: 28, build: (again) => {                 // in a toy
 is.grow.endless({ id: 'picnic', make: () => ask or null });
 ```
 
-When 60 % of the wishes of a stage are granted the isle blooms to the next one: the camera looks, the parts rise, friends hop, event `bloom`. A bloom waits until nobody is busy or on a trip. `build` runs at once on later visits with `again` true. Put all colliders and wishes of a stage inside `build`. After the last stage that has wishes, `endless` templates keep two wishes open; `commonEndless(is)` adds seven that fit everywhere (`hop`, `ballagain`, `repaint`, `trip`, `seek`, `heap`, `hole`). A template may return null; then another one is asked. `is.grow.stage`, `is.grow.of(isle)`, `is.grow.journey` (all isles).
+When 60 % of the wishes of a stage are granted the isle blooms to the next one: the camera looks, the parts rise, friends hop, event `bloom`. A bloom waits until nobody is busy or on a trip. `build` runs at once on later visits with `again` true. An isle whose adventures lead through its wishes says how many a stage needs instead: `enough: [3, 2, 2]` in the def. Put all colliders and wishes of a stage inside `build`. After the last stage that has wishes, `endless` templates keep two wishes open; `commonEndless(is)` adds seven that fit everywhere (`hop`, `ballagain`, `repaint`, `trip`, `seek`, `heap`, `hole`). A template may return null; then another one is asked. `is.grow.stage`, `is.grow.of(isle)`, `is.grow.journey` (all isles).
 
 All five isles have three stages. Look at `isles/home/stages.ts`, the shortest: `RISES` holds the places, so that `index.ts` keeps its planting off them; `installStages` has one `grow.at` per stage and `commonEndless(is)` last. `raisePavilion(is, id, bandstand(...), x, z)` is `raiseBuilding` for something one can walk under. Up to twelve raised things per isle throw a shadow. These stages are the first layer: **a robot that taps without pause sees everything of an isle in 45 to 80 s (seaside 120 to 140 s)**, and only then the endless wishes. More wishes per stage is the best thing a content lane can add.
 
@@ -239,7 +302,7 @@ Shapes: `ball`, `barrel` (long along x), `wobble`, `float` (stays upright). `sin
 
 - `new Builder()` with `box`, `ball`, `pill`, `tube`, `cone`, `ring`, `lathe`, `eye`, `add(geometry, colour)`; each takes `{ at, rot, scale, seg, pat, color2 }`. `.part('roof')` names what follows. `.mesh()` for one, `instances(builder.build(), max)` for many. `pat: 'glow'` lights up at dusk in `color2`; `pat: 'fixed'` ignores an instance's tint.
 - Keep `seg` low (6 to 12): small things are a few pixels.
-- Materials: `toyMat`, `bigMat` (opens a window when a hero is behind it), `leafMat` (sways). Do not make new ones for ordinary things, and do not put a material on both plain and instanced meshes: `instances()` takes care of that.
+- Materials: `toyMat`, `bigMat` (opens a window when a hero is behind it: for everything taller than a hero that one can walk behind), `leafMat` (sways). Do not make new ones for ordinary things, and do not put a material on both plain and instanced meshes: `instances()` takes care of that.
 - Colours: `PAL` and `DYES` in `render/palette.ts`.
 - `is.fx.burst('star', x, y, z, { n, color, size, out, up, fall, life })`: dot, drop, star, heart, petal, ring. `is.fx.addLight(x, y, z, size, colour, flat)` glows at dusk (64 in all, 23 used).
 - `is.camera.glance(x, z, seconds, distance)` shows something and comes back. `is.camera.shot = { x, y, z, dist, pitch, yaw }` holds a view until set to `null`. `is.camera.lean` belongs to the world (towards the land when they swim, up to the door signs); under a finger it always goes back to nothing, because a picture that moves with the place would lead the hero in circles.
@@ -287,7 +350,11 @@ Text and dots become pictures in `labels.ts` (Andika, lowercase); `job.ts` is an
 
 ## Home
 
-`garden.ts` (soil, plants that also grow while they are away), `hands.ts` (carry, hug, give), `pets.ts`, `treehouse.ts` (a storey for each isle that has grown), `lawn.ts` (everything from `is.made`, to carry and set going), `gifts.ts` (window boxes, lanterns, feasts), `welcome.ts` (the first ten seconds), `life/lullaby.ts` (stars at bedtime). All loose things there are drawn by `pool.ts` in one call: `poolOf(is).slot(corners)`, then `wear(shape)` and `put(...)`.
+`garden.ts` (soil, plants that also grow while they are away), `hands.ts` (carry, hug, give), `pets.ts`, `treehouse.ts` (a storey for each isle that has grown), `lawn.ts` (everything from `is.made`, to carry and set going), `gifts.ts` (window boxes, lanterns, feasts), `adventures.ts` (what they do here one after the other, from the first ten seconds to the party; the model for every isle), `life/lullaby.ts` (stars at bedtime). All loose things there are drawn by `pool.ts` in one call: `poolOf(is).slot(corners)`, then `wear(shape)` and `put(...)`.
+
+## City
+
+`isles/city/adventures.ts` holds the seven stories (tram, house, water, parade, picture, treasure, wheel with the lantern), `tales.ts` the endless ones, `ways.ts` the steps both are made of: `board`, `passengers`, `visit`, `intoCrane`, `lift`, `front`, `splash`, `washHouse`, `music`, `lead`, `wheel` and others. For a story the crane has a plan (`crane.plan`): the magnet glides to the right place by itself and the child presses, once to take and once to let go. Without a plan it is steered by hand as before.
 
 ## Travel
 
